@@ -1,0 +1,561 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		098AB08DF710E94914B2A2D4 /* DockSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 981A8C3289B5B15C38AD48BE /* DockSettings.swift */; };
+		131840878EA294B42DE589E9 /* OwlGlass.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32F9FBF64E5C0BC6B405E2E7 /* OwlGlass.swift */; };
+		176D1C011C3C3CBAAD5C6E10 /* DockSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE181BBE9A5780612D1C8994 /* DockSession.swift */; };
+		1A8EA54DD441262428954629 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28D5302207D6D4960DFEF9D4 /* Models.swift */; };
+		23F1020B4D07E176E385D1F9 /* WindowCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38C78881420552646AA73B7A /* WindowCatalog.swift */; };
+		24485D140289691D62AC94BA /* Shortcut.swift in Sources */ = {isa = PBXBuildFile; fileRef = 546E8533677307DB486661D5 /* Shortcut.swift */; };
+		298E7F3E25EC319542E73529 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 914550C09D32FB70CA89ACC0 /* SettingsView.swift */; };
+		2B03E24E29D8F41C9B06813B /* Panels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4672EF268E9877FF61A9D3AE /* Panels.swift */; };
+		2F1C1AD744832F3A933C2B6D /* SnapLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C678B7A22B6309CFA7CC59E /* SnapLayout.swift */; };
+		305460ABE943A3389015263C /* Desktop.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AC1734328C616DE504ED44C /* Desktop.swift */; };
+		35D5D9DDA0D49AAA466A3249 /* MinimizeButtons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49DDFD249D15A5B5988AD657 /* MinimizeButtons.swift */; };
+		4178A009B8D58F299A99A3A5 /* BarLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DDE01B217449AE68EB6C033 /* BarLayout.swift */; };
+		41A38126A77E0D11DABFBD13 /* MinimizeButtons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49DDFD249D15A5B5988AD657 /* MinimizeButtons.swift */; };
+		54E2DC129A9280DB66D2CB98 /* WindowProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7481B5E2D6730826E8578DB6 /* WindowProbe.swift */; };
+		58C3BDB20B9DC93EEF1564FD /* TaskbarPins.swift in Sources */ = {isa = PBXBuildFile; fileRef = E29FD9627C8B8E64CCC65405 /* TaskbarPins.swift */; };
+		5AD25142D9BE4A3198ADA787 /* WindowProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7481B5E2D6730826E8578DB6 /* WindowProbe.swift */; };
+		5DD6BDB6C8E7FFC83918795F /* HoverPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7ED4895369A4FA6DAEDF1F51 /* HoverPreview.swift */; };
+		625B5A31392C45969F3D3601 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = 75A91CA00DBD6EC0AC555EA8 /* LICENSE */; };
+		68EA8EC44D5ED745CA6622E6 /* LegacyInstallation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9551F930A9D3BC23B0575EB /* LegacyInstallation.swift */; };
+		6D6F179327DFAAFBBE94CCE5 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0F9F7461FAE5D62CB20DE94E /* Assets.xcassets */; };
+		6DBB108720C49EC201D7FB0E /* BarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB5BECA8D2CB659616894057 /* BarView.swift */; };
+		6E77C94D6EA6C0EAA1403B9A /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28D5302207D6D4960DFEF9D4 /* Models.swift */; };
+		6F0F199FED476B8C9C42ACE6 /* WindowArea.swift in Sources */ = {isa = PBXBuildFile; fileRef = C922D26A3700C6D5EF36D2BF /* WindowArea.swift */; };
+		767A06439CDE59765F4F019C /* DragSnapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = EABBC5E6E57FA2C62E1624A8 /* DragSnapper.swift */; };
+		824FA8E3A10AA835DA9B102F /* BarLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DDE01B217449AE68EB6C033 /* BarLayout.swift */; };
+		8B0900B58664B73224B07669 /* DesktopSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55EEBC2406FF9D04478BC37B /* DesktopSession.swift */; };
+		910235B3A6598025A62D0F6C /* UpgradeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5922EBA9704F5C8C7CE8B0C /* UpgradeTests.swift */; };
+		91DE8683D16E62FC1E1B8E48 /* LegacyInstallation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9551F930A9D3BC23B0575EB /* LegacyInstallation.swift */; };
+		92F41C69D1453512F6EA459A /* DockSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 981A8C3289B5B15C38AD48BE /* DockSettings.swift */; };
+		992DD1A7C050FEFC41900592 /* OwlGlassTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09CF20789734EA426B52C665 /* OwlGlassTests.swift */; };
+		9A94B93308A31CAA2CDDDCC1 /* GlobalShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8934BE26A0776F06B24147CD /* GlobalShortcuts.swift */; };
+		9AA5C437BE7CE808D161EA91 /* WindowCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38C78881420552646AA73B7A /* WindowCatalog.swift */; };
+		A02D51E5DB743EABB43E2502 /* LauncherIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BA27F8BAD84A34A05DACBC6 /* LauncherIndex.swift */; };
+		A5FC7DE97FCC28887E1A5525 /* Desktop.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AC1734328C616DE504ED44C /* Desktop.swift */; };
+		AA420998951620B350D273E7 /* LauncherIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BA27F8BAD84A34A05DACBC6 /* LauncherIndex.swift */; };
+		B0C6BB675387E04D23C304AB /* Preferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FC203382E3C94C91507C294 /* Preferences.swift */; };
+		B1DC140A95AD751061C330EF /* TaskbarPins.swift in Sources */ = {isa = PBXBuildFile; fileRef = E29FD9627C8B8E64CCC65405 /* TaskbarPins.swift */; };
+		B72FF591B363B9F2A283428B /* DesktopSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55EEBC2406FF9D04478BC37B /* DesktopSession.swift */; };
+		C39F4862054A38E33CB0C6FE /* OwlGlassIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 922C78C0EBFDB713623AE38C /* OwlGlassIcon.swift */; };
+		C3F7ED22BAD2BD2742253BC4 /* OwlGlassController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A992319C971FCD6CD373B2F7 /* OwlGlassController.swift */; };
+		C8BB909B46A0A90359E3BEE1 /* GlobalShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8934BE26A0776F06B24147CD /* GlobalShortcuts.swift */; };
+		D1DA0E94715A82BD2D113B4E /* Shortcut.swift in Sources */ = {isa = PBXBuildFile; fileRef = 546E8533677307DB486661D5 /* Shortcut.swift */; };
+		E1B3528D8F41ABB6A44826B6 /* LauncherView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D8C9401B6DF0A152C8F3628 /* LauncherView.swift */; };
+		E4432689EE535710CE991B6B /* WindowArea.swift in Sources */ = {isa = PBXBuildFile; fileRef = C922D26A3700C6D5EF36D2BF /* WindowArea.swift */; };
+		EF33C32EA552BCC929CB4637 /* SnapLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C678B7A22B6309CFA7CC59E /* SnapLayout.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		09CF20789734EA426B52C665 /* OwlGlassTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OwlGlassTests.swift; sourceTree = "<group>"; };
+		0F9F7461FAE5D62CB20DE94E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		15AAFD99444217B0407DA696 /* OwlGlassTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OwlGlassTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		1AC1734328C616DE504ED44C /* Desktop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Desktop.swift; sourceTree = "<group>"; };
+		1DDE01B217449AE68EB6C033 /* BarLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarLayout.swift; sourceTree = "<group>"; };
+		1FC203382E3C94C91507C294 /* Preferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Preferences.swift; sourceTree = "<group>"; };
+		28D5302207D6D4960DFEF9D4 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		32F9FBF64E5C0BC6B405E2E7 /* OwlGlass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OwlGlass.swift; sourceTree = "<group>"; };
+		38C78881420552646AA73B7A /* WindowCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowCatalog.swift; sourceTree = "<group>"; };
+		4672EF268E9877FF61A9D3AE /* Panels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Panels.swift; sourceTree = "<group>"; };
+		49DDFD249D15A5B5988AD657 /* MinimizeButtons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MinimizeButtons.swift; sourceTree = "<group>"; };
+		4BA27F8BAD84A34A05DACBC6 /* LauncherIndex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LauncherIndex.swift; sourceTree = "<group>"; };
+		546E8533677307DB486661D5 /* Shortcut.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shortcut.swift; sourceTree = "<group>"; };
+		55EEBC2406FF9D04478BC37B /* DesktopSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopSession.swift; sourceTree = "<group>"; };
+		5D8C9401B6DF0A152C8F3628 /* LauncherView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LauncherView.swift; sourceTree = "<group>"; };
+		6C678B7A22B6309CFA7CC59E /* SnapLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapLayout.swift; sourceTree = "<group>"; };
+		7481B5E2D6730826E8578DB6 /* WindowProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowProbe.swift; sourceTree = "<group>"; };
+		75A91CA00DBD6EC0AC555EA8 /* LICENSE */ = {isa = PBXFileReference; path = LICENSE; sourceTree = "<group>"; };
+		7ED4895369A4FA6DAEDF1F51 /* HoverPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoverPreview.swift; sourceTree = "<group>"; };
+		848DF58CE51CD62EB9D79E7C /* OwlGlass.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OwlGlass.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		8934BE26A0776F06B24147CD /* GlobalShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalShortcuts.swift; sourceTree = "<group>"; };
+		914550C09D32FB70CA89ACC0 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		922C78C0EBFDB713623AE38C /* OwlGlassIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OwlGlassIcon.swift; sourceTree = "<group>"; };
+		981A8C3289B5B15C38AD48BE /* DockSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DockSettings.swift; sourceTree = "<group>"; };
+		A9551F930A9D3BC23B0575EB /* LegacyInstallation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegacyInstallation.swift; sourceTree = "<group>"; };
+		A992319C971FCD6CD373B2F7 /* OwlGlassController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OwlGlassController.swift; sourceTree = "<group>"; };
+		BE181BBE9A5780612D1C8994 /* DockSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DockSession.swift; sourceTree = "<group>"; };
+		C922D26A3700C6D5EF36D2BF /* WindowArea.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowArea.swift; sourceTree = "<group>"; };
+		DB5BECA8D2CB659616894057 /* BarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarView.swift; sourceTree = "<group>"; };
+		E29FD9627C8B8E64CCC65405 /* TaskbarPins.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskbarPins.swift; sourceTree = "<group>"; };
+		EABBC5E6E57FA2C62E1624A8 /* DragSnapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DragSnapper.swift; sourceTree = "<group>"; };
+		F5922EBA9704F5C8C7CE8B0C /* UpgradeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpgradeTests.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		068190BE43A19DB7FE5B21DB /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				09CF20789734EA426B52C665 /* OwlGlassTests.swift */,
+				F5922EBA9704F5C8C7CE8B0C /* UpgradeTests.swift */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		07942E4E00B21184FD0DAF08 /* Interface */ = {
+			isa = PBXGroup;
+			children = (
+				DB5BECA8D2CB659616894057 /* BarView.swift */,
+				EABBC5E6E57FA2C62E1624A8 /* DragSnapper.swift */,
+				7ED4895369A4FA6DAEDF1F51 /* HoverPreview.swift */,
+				5D8C9401B6DF0A152C8F3628 /* LauncherView.swift */,
+				922C78C0EBFDB713623AE38C /* OwlGlassIcon.swift */,
+				4672EF268E9877FF61A9D3AE /* Panels.swift */,
+				914550C09D32FB70CA89ACC0 /* SettingsView.swift */,
+			);
+			path = Interface;
+			sourceTree = "<group>";
+		};
+		434E73F2DC5E60E670384EDC /* OwlGlass */ = {
+			isa = PBXGroup;
+			children = (
+				0F9F7461FAE5D62CB20DE94E /* Assets.xcassets */,
+				BE181BBE9A5780612D1C8994 /* DockSession.swift */,
+				32F9FBF64E5C0BC6B405E2E7 /* OwlGlass.swift */,
+				A992319C971FCD6CD373B2F7 /* OwlGlassController.swift */,
+				1FC203382E3C94C91507C294 /* Preferences.swift */,
+				E3EF050313FF3BE27CCD1244 /* Core */,
+				07942E4E00B21184FD0DAF08 /* Interface */,
+				E79520FFAAE35A61D556380A /* Tracking */,
+			);
+			path = OwlGlass;
+			sourceTree = "<group>";
+		};
+		976FD0BA24EB9C72B466960E /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				848DF58CE51CD62EB9D79E7C /* OwlGlass.app */,
+				15AAFD99444217B0407DA696 /* OwlGlassTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		99B25C1F997D973CFEAE0B2E = {
+			isa = PBXGroup;
+			children = (
+				75A91CA00DBD6EC0AC555EA8 /* LICENSE */,
+				434E73F2DC5E60E670384EDC /* OwlGlass */,
+				068190BE43A19DB7FE5B21DB /* Tests */,
+				976FD0BA24EB9C72B466960E /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		E3EF050313FF3BE27CCD1244 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				1DDE01B217449AE68EB6C033 /* BarLayout.swift */,
+				981A8C3289B5B15C38AD48BE /* DockSettings.swift */,
+				4BA27F8BAD84A34A05DACBC6 /* LauncherIndex.swift */,
+				A9551F930A9D3BC23B0575EB /* LegacyInstallation.swift */,
+				28D5302207D6D4960DFEF9D4 /* Models.swift */,
+				546E8533677307DB486661D5 /* Shortcut.swift */,
+				6C678B7A22B6309CFA7CC59E /* SnapLayout.swift */,
+				E29FD9627C8B8E64CCC65405 /* TaskbarPins.swift */,
+				C922D26A3700C6D5EF36D2BF /* WindowArea.swift */,
+				38C78881420552646AA73B7A /* WindowCatalog.swift */,
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+		E79520FFAAE35A61D556380A /* Tracking */ = {
+			isa = PBXGroup;
+			children = (
+				1AC1734328C616DE504ED44C /* Desktop.swift */,
+				55EEBC2406FF9D04478BC37B /* DesktopSession.swift */,
+				8934BE26A0776F06B24147CD /* GlobalShortcuts.swift */,
+				49DDFD249D15A5B5988AD657 /* MinimizeButtons.swift */,
+				7481B5E2D6730826E8578DB6 /* WindowProbe.swift */,
+			);
+			path = Tracking;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		97EF84F7430B1AF39771B831 /* OwlGlassTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1D4C42699A66E2A54CA63552 /* Build configuration list for PBXNativeTarget "OwlGlassTests" */;
+			buildPhases = (
+				E14E81F3BA8513A3BC6F7E6F /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = OwlGlassTests;
+			packageProductDependencies = (
+			);
+			productName = OwlGlassTests;
+			productReference = 15AAFD99444217B0407DA696 /* OwlGlassTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		A1ABCBA8B8BA550BF92BF105 /* OwlGlass */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7F5827C9E682ABCDD72E821A /* Build configuration list for PBXNativeTarget "OwlGlass" */;
+			buildPhases = (
+				111AE0EBB4D9A78C39DC7D7E /* Sources */,
+				BC9D3C3F891BCFB0DE8BDF50 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = OwlGlass;
+			packageProductDependencies = (
+			);
+			productName = OwlGlass;
+			productReference = 848DF58CE51CD62EB9D79E7C /* OwlGlass.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		3DB99B94707927B451927520 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					97EF84F7430B1AF39771B831 = {
+						ProvisioningStyle = Manual;
+					};
+					A1ABCBA8B8BA550BF92BF105 = {
+						ProvisioningStyle = Manual;
+					};
+				};
+			};
+			buildConfigurationList = BF37A20B7A25283124A29FA0 /* Build configuration list for PBXProject "OwlGlass" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 99B25C1F997D973CFEAE0B2E;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 976FD0BA24EB9C72B466960E /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A1ABCBA8B8BA550BF92BF105 /* OwlGlass */,
+				97EF84F7430B1AF39771B831 /* OwlGlassTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		BC9D3C3F891BCFB0DE8BDF50 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6D6F179327DFAAFBBE94CCE5 /* Assets.xcassets in Resources */,
+				625B5A31392C45969F3D3601 /* LICENSE in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		111AE0EBB4D9A78C39DC7D7E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				824FA8E3A10AA835DA9B102F /* BarLayout.swift in Sources */,
+				6DBB108720C49EC201D7FB0E /* BarView.swift in Sources */,
+				305460ABE943A3389015263C /* Desktop.swift in Sources */,
+				8B0900B58664B73224B07669 /* DesktopSession.swift in Sources */,
+				176D1C011C3C3CBAAD5C6E10 /* DockSession.swift in Sources */,
+				92F41C69D1453512F6EA459A /* DockSettings.swift in Sources */,
+				767A06439CDE59765F4F019C /* DragSnapper.swift in Sources */,
+				C8BB909B46A0A90359E3BEE1 /* GlobalShortcuts.swift in Sources */,
+				5DD6BDB6C8E7FFC83918795F /* HoverPreview.swift in Sources */,
+				A02D51E5DB743EABB43E2502 /* LauncherIndex.swift in Sources */,
+				E1B3528D8F41ABB6A44826B6 /* LauncherView.swift in Sources */,
+				91DE8683D16E62FC1E1B8E48 /* LegacyInstallation.swift in Sources */,
+				35D5D9DDA0D49AAA466A3249 /* MinimizeButtons.swift in Sources */,
+				6E77C94D6EA6C0EAA1403B9A /* Models.swift in Sources */,
+				131840878EA294B42DE589E9 /* OwlGlass.swift in Sources */,
+				C3F7ED22BAD2BD2742253BC4 /* OwlGlassController.swift in Sources */,
+				C39F4862054A38E33CB0C6FE /* OwlGlassIcon.swift in Sources */,
+				2B03E24E29D8F41C9B06813B /* Panels.swift in Sources */,
+				B0C6BB675387E04D23C304AB /* Preferences.swift in Sources */,
+				298E7F3E25EC319542E73529 /* SettingsView.swift in Sources */,
+				24485D140289691D62AC94BA /* Shortcut.swift in Sources */,
+				2F1C1AD744832F3A933C2B6D /* SnapLayout.swift in Sources */,
+				B1DC140A95AD751061C330EF /* TaskbarPins.swift in Sources */,
+				6F0F199FED476B8C9C42ACE6 /* WindowArea.swift in Sources */,
+				9AA5C437BE7CE808D161EA91 /* WindowCatalog.swift in Sources */,
+				5AD25142D9BE4A3198ADA787 /* WindowProbe.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E14E81F3BA8513A3BC6F7E6F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4178A009B8D58F299A99A3A5 /* BarLayout.swift in Sources */,
+				A5FC7DE97FCC28887E1A5525 /* Desktop.swift in Sources */,
+				B72FF591B363B9F2A283428B /* DesktopSession.swift in Sources */,
+				098AB08DF710E94914B2A2D4 /* DockSettings.swift in Sources */,
+				9A94B93308A31CAA2CDDDCC1 /* GlobalShortcuts.swift in Sources */,
+				AA420998951620B350D273E7 /* LauncherIndex.swift in Sources */,
+				68EA8EC44D5ED745CA6622E6 /* LegacyInstallation.swift in Sources */,
+				41A38126A77E0D11DABFBD13 /* MinimizeButtons.swift in Sources */,
+				1A8EA54DD441262428954629 /* Models.swift in Sources */,
+				992DD1A7C050FEFC41900592 /* OwlGlassTests.swift in Sources */,
+				D1DA0E94715A82BD2D113B4E /* Shortcut.swift in Sources */,
+				EF33C32EA552BCC929CB4637 /* SnapLayout.swift in Sources */,
+				58C3BDB20B9DC93EEF1564FD /* TaskbarPins.swift in Sources */,
+				910235B3A6598025A62D0F6C /* UpgradeTests.swift in Sources */,
+				E4432689EE535710CE991B6B /* WindowArea.swift in Sources */,
+				23F1020B4D07E176E385D1F9 /* WindowCatalog.swift in Sources */,
+				54E2DC129A9280DB66D2CB98 /* WindowProbe.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		29D12351A5C1822928CF39CB /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.nadimkobeissi.owlglass.tests;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		42EECECAAA2B89305E1977B0 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = OwlGlass;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_LSUIElement = YES;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Nadim Kobeissi";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.nadimkobeissi.owlglass;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		49D09D221C18BA328E8529D9 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.nadimkobeissi.owlglass.tests;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		8CB6A35AC4CAEB51A31E8BEC /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		8F02B4C446F7346785A00125 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = OwlGlass;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_LSUIElement = YES;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Nadim Kobeissi";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.nadimkobeissi.owlglass;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		984C77F483862D2DFC69F914 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		1D4C42699A66E2A54CA63552 /* Build configuration list for PBXNativeTarget "OwlGlassTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				49D09D221C18BA328E8529D9 /* Debug */,
+				29D12351A5C1822928CF39CB /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		7F5827C9E682ABCDD72E821A /* Build configuration list for PBXNativeTarget "OwlGlass" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8F02B4C446F7346785A00125 /* Debug */,
+				42EECECAAA2B89305E1977B0 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		BF37A20B7A25283124A29FA0 /* Build configuration list for PBXProject "OwlGlass" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				984C77F483862D2DFC69F914 /* Debug */,
+				8CB6A35AC4CAEB51A31E8BEC /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 3DB99B94707927B451927520 /* Project object */;
+}

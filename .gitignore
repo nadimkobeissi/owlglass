@@ -1,0 +1,33 @@
+# Local builds, profiles and Xcode state
+/.build/
+/build/
+/dist/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcarchive/
+*.xcresult/
+*.dSYM/
+*.dSYM.zip
+*.app/
+*.profraw
+*.profdata
+*.trace/
+*.log
+.DS_Store
+
+# Local signing materials and environment overrides
+.env
+.env.*
+!.env.example
+*.p12
+*.p8
+*.pem
+*.cer
+*.key
+*.mobileprovision
+*.provisionprofile
+*.local.xcconfig
+
+# Exploratory artwork is separate from the checked-in app icon and screenshots.
+/Documentation/IconProposals/

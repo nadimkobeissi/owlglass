@@ -1,0 +1,146 @@
+// SPDX-FileCopyrightText: 2026 Nadim Kobeissi
+// SPDX-License-Identifier: GPL-3.0-only
+
+import Foundation
+
+/// A snapshot of WindowServer geometry. No window names or screen pixels are read.
+struct SpaceSnapshot: Sendable {
+    struct Frame: Sendable {
+        let rect: CGRect
+        let onScreen: Bool
+    }
+    var byApp: [pid_t: [Frame]] = [:]
+
+    func overlaps(in area: WindowArea) -> [pid_t: [CGRect]] {
+        byApp.compactMapValues { frames in
+            let visible = frames.compactMap { $0.onScreen && area.overlapsBar($0.rect) ? $0.rect : nil }
+            return visible.isEmpty ? nil : visible
+        }
+    }
+
+    // AX doesn't publish a WindowServer ID. Geometry is only a visibility hint:
+    // keep unknowns and ambiguous matches, and never use it to target an action.
+    func contains(_ window: WindowInfo, of app: RunningApp) -> Bool {
+        guard !app.hidden, !window.minimized, let rect = window.frame, let frames = byApp[app.id]
+        else { return true }
+        var found = false
+        for frame in frames where frame.rect.matches(rect) {
+            if frame.onScreen { return true }
+            found = true
+        }
+        return !found
+    }
+}
+
+/// AX notifications can arrive early, or be omitted by an app. Recheck a
+/// changed obstruction immediately and once after settling. An unchanged
+/// full-screen or fixed-size window must not cause continuous AX writes.
+struct PlacementChecks {
+    private var last: [pid_t: [CGRect]] = [:]
+    private var retries: [pid_t: ContinuousClock.Instant] = [:]
+
+    mutating func due(
+        _ overlaps: [pid_t: [CGRect]], afterRelease: Bool = false, now: ContinuousClock.Instant = .now
+    ) -> Set<pid_t> {
+        var result: Set<pid_t> = []
+        retries = retries.filter { overlaps[$0.key] != nil }
+        for (pid, frames) in overlaps {
+            if afterRelease || last[pid] != frames {
+                result.insert(pid)
+                retries[pid] = now + .milliseconds(300)
+            } else if let deadline = retries[pid], deadline <= now {
+                result.insert(pid)
+                retries[pid] = nil
+            }
+        }
+        last = overlaps
+        return result
+    }
+}
+
+extension CGRect {
+    func matches(_ other: CGRect, tolerance: CGFloat = 2) -> Bool {
+        abs(minX - other.minX) <= tolerance && abs(minY - other.minY) <= tolerance
+            && abs(width - other.width) <= tolerance && abs(height - other.height) <= tolerance
+    }
+}
+
+enum WindowRead: Sendable {
+    case windows([WindowInfo])
+    case unavailable
+    case retry
+}
+
+struct WindowCatalog {
+    private var windows: [pid_t: [WindowInfo]] = [:]
+    private var unsupported: Set<pid_t> = []
+    private var order: [Entry.ID] = []
+    // Include windows on other Spaces so changing Spaces never expires a pin.
+    var knownWindowIDs: Set<UUID> { Set(windows.values.lazy.flatMap { $0 }.map(\.id)) }
+
+    mutating func update(_ read: WindowRead, for pid: pid_t) {
+        switch read {
+        case .windows(let list):
+            windows[pid] = list
+            unsupported.remove(pid)
+        case .unavailable:
+            windows.removeValue(forKey: pid)
+            unsupported.insert(pid)
+        case .retry:
+            // A short AX timeout shouldn't remove a working button.
+            if windows[pid] == nil { unsupported.insert(pid) }
+        }
+    }
+
+    /// Reorder this display's buttons without moving windows on other displays.
+    mutating func reorder(_ ids: [Entry.ID]) {
+        let moving = Set(ids)
+        let indices = order.indices.filter { moving.contains(order[$0]) }
+        guard moving.count == ids.count, indices.count == ids.count else { return }
+        for (index, id) in zip(indices, ids) { order[index] = id }
+    }
+
+    mutating func remove(_ pid: pid_t) {
+        windows.removeValue(forKey: pid)
+        unsupported.remove(pid)
+    }
+
+    mutating func entries(
+        apps: [RunningApp], front: pid_t?, trusted: Bool, space: SpaceSnapshot
+    ) -> [Entry] {
+        var result: [Entry] = []
+        var ids: Set<Entry.ID> = []
+        for app in apps {
+            let foreground = front == app.id && !app.hidden
+            if !trusted || unsupported.contains(app.id) {
+                let item = Entry(app: app, window: nil, active: foreground)
+                if ids.insert(item.id).inserted { result.append(item) }
+                continue
+            }
+            for window in windows[app.id] ?? [] {
+                let item = Entry(app: app, window: window, active: foreground && window.focused && !window.minimized)
+                if ids.insert(item.id).inserted { result.append(item) }
+            }
+        }
+        // AX returns the frontmost window first. Retain the original button order
+        // through focus changes, minimization, title changes and Space switches.
+        order.removeAll { !ids.contains($0) }
+        let existing = Set(order)
+        order.append(contentsOf: result.map(\.id).filter { !existing.contains($0) })
+        let byID = Dictionary(uniqueKeysWithValues: result.map { ($0.id, $0) })
+        return order.compactMap { byID[$0] }.filter { entry in
+            guard let window = entry.window else { return true }
+            return space.contains(window, of: entry.app)
+        }
+    }
+}
+
+enum DesktopSelection {
+    static func targets(in entries: [Entry]) -> [Entry] {
+        let eligible = entries.filter { !$0.subdued && $0.window?.fullScreen == false }
+        var seen = Set<pid_t>()
+        // Keep the focused window for its app, and hide that app last.
+        return (eligible.filter(\.active) + eligible.filter { !$0.active })
+            .filter { seen.insert($0.app.id).inserted }.reversed()
+    }
+}

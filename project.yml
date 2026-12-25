@@ -1,0 +1,50 @@
+# SPDX-FileCopyrightText: 2026 Nadim Kobeissi
+# SPDX-License-Identifier: GPL-3.0-only
+
+name: OwlGlass
+options:
+  deploymentTarget:
+    macOS: "26.0"
+  developmentLanguage: en
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    GENERATE_INFOPLIST_FILE: YES
+    MARKETING_VERSION: 1.0.0
+    CURRENT_PROJECT_VERSION: 1
+targets:
+  OwlGlass:
+    type: application
+    platform: macOS
+    sources:
+      - path: OwlGlass
+      - path: LICENSE
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nadimkobeissi.owlglass
+        INFOPLIST_KEY_CFBundleDisplayName: OwlGlass
+        INFOPLIST_KEY_LSUIElement: YES
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
+        INFOPLIST_KEY_NSHumanReadableCopyright: Copyright © 2026 Nadim Kobeissi
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_HARDENED_RUNTIME: YES
+        ENABLE_APP_SANDBOX: NO
+  OwlGlassTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [OwlGlass/Core, OwlGlass/Tracking, Tests]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nadimkobeissi.owlglass.tests
+schemes:
+  OwlGlass:
+    build:
+      targets:
+        OwlGlass: all
+        OwlGlassTests: [test]
+    test:
+      targets: [OwlGlassTests]

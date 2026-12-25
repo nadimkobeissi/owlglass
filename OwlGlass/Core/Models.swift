@@ -1,0 +1,111 @@
+// SPDX-FileCopyrightText: 2026 Nadim Kobeissi
+// SPDX-License-Identifier: GPL-3.0-only
+
+import Foundation
+
+struct WindowInfo: Identifiable, Equatable, Sendable {
+    let id: UUID
+    let title: String
+    var frame: CGRect?
+    let minimized: Bool
+    let focused: Bool
+    let canClose: Bool
+    var fullScreen = false
+    var minimizeButton: CGRect?
+}
+
+struct RunningApp: Identifiable, Equatable, Sendable {
+    let id: pid_t
+    let name: String
+    let url: URL?
+    let hidden: Bool
+}
+
+struct Entry: Identifiable, Equatable, Sendable {
+    enum ID: Hashable {
+        case window(UUID)
+        case application(pid_t)
+    }
+
+    let app: RunningApp
+    let window: WindowInfo?
+    let active: Bool
+
+    var id: ID { window.map { .window($0.id) } ?? .application(app.id) }
+    var title: String { window?.title.nonEmpty ?? app.name }
+    var subdued: Bool { app.hidden || window?.minimized == true }
+    func sameButton(as other: Entry, displays: [Display]) -> Bool {
+        guard app == other.app, active == other.active, id == other.id else { return false }
+        guard let a = window, let b = other.window else { return true }
+        guard a.title == b.title, a.minimized == b.minimized, a.canClose == b.canClose,
+            a.focused == b.focused, a.fullScreen == b.fullScreen,
+            (a.minimizeButton == nil) == (b.minimizeButton == nil)
+        else { return false }
+        return displays.count <= 1 || a.frame == b.frame
+            || Display.bestMatch(a.frame, in: displays) == Display.bestMatch(b.frame, in: displays)
+    }
+    var status: String {
+        if window?.minimized == true { return "Minimized" }
+        if app.hidden { return "Hidden" }
+        if active { return "Active" }
+        return window == nil ? "Running" : "Open"
+    }
+}
+
+extension String {
+    var nonEmpty: String? { isEmpty ? nil : self }
+}
+
+struct Display: Identifiable, Equatable, Sendable {
+    let id: UInt32
+    let frame: CGRect
+    let visible: CGRect
+    let primaryTop: CGFloat
+
+    /// Accessibility and WindowServer use a top-left origin on the primary display.
+    var quartz: CGRect {
+        CGRect(x: frame.minX, y: primaryTop - frame.maxY, width: frame.width, height: frame.height)
+    }
+
+    static func bestMatch(_ rect: CGRect?, in displays: [Display]) -> UInt32? {
+        guard let rect else { return displays.first?.id }
+        func overlap(_ display: Display) -> CGFloat {
+            let area = display.quartz.intersection(rect)
+            return area.isNull ? 0 : area.width * area.height
+        }
+        return displays.max { overlap($0) < overlap($1) }?.id
+    }
+}
+
+enum DisplayMode: String, CaseIterable {
+    case separate = "Windows on each display"
+    case mirror = "All windows on every display"
+    case primary = "Main display only"
+}
+
+enum Density: String, CaseIterable {
+    case standard = "Regular"
+    case compact = "Compact"
+
+    var height: CGFloat { self == .standard ? 58 : 46 }
+    var icon: CGFloat { self == .standard ? 32 : 26 }
+    var button: CGFloat { height - 12 }
+    var itemWidth: CGFloat { self == .standard ? 182 : 154 }
+}
+
+enum Appearance: String, CaseIterable {
+    case system = "System"
+    case light = "Light"
+    case dark = "Dark"
+}
+
+struct ApplicationItem: Identifiable, Equatable, Sendable {
+    let url: URL
+    let name: String
+    var id: URL { url }
+    init(url: URL, name: String? = nil) {
+        self.url = url
+        let label = FileManager.default.displayName(atPath: url.path)
+        self.name = name ?? (label.hasSuffix(".app") ? String(label.dropLast(4)) : label)
+    }
+}

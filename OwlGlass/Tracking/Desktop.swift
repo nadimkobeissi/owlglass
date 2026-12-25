@@ -1,0 +1,477 @@
+// SPDX-FileCopyrightText: 2026 Nadim Kobeissi
+// SPDX-License-Identifier: GPL-3.0-only
+
+import AppKit
+import ApplicationServices
+import Observation
+
+extension SpaceSnapshot {
+    @concurrent static func current(visibleOnly: Bool = false, owners: Set<pid_t>? = nil) async -> SpaceSnapshot {
+        var result = SpaceSnapshot()
+        var options: CGWindowListOption = .excludeDesktopElements
+        if visibleOnly { options.insert(.optionOnScreenOnly) }
+        guard
+            let rows = CGWindowListCopyWindowInfo(options, kCGNullWindowID)
+                as? [[String: Any]]
+        else { return result }
+        for row in rows {
+            guard let pid = row[kCGWindowOwnerPID as String] as? pid_t,
+                owners?.contains(pid) != false,
+                let layer = row[kCGWindowLayer as String] as? Int,
+                layer == 0 || (visibleOnly && layer > 0),
+                let bounds = row[kCGWindowBounds as String] as? NSDictionary,
+                let frame = CGRect(dictionaryRepresentation: bounds)
+            else { continue }
+            let onScreen = visibleOnly || row[kCGWindowIsOnscreen as String] as? Bool == true
+            result.byApp[pid, default: []].append(Frame(rect: frame, onScreen: onScreen))
+        }
+        return result
+    }
+}
+
+@Observable @MainActor
+final class Desktop {
+    private(set) var trusted = AXIsProcessTrusted()
+    private(set) var entries: [Entry] = []
+    // Keep the high-frequency AX frames out of the SwiftUI view graph.
+    // Hover capture and snapping always consult the latest entries.
+    private(set) var buttons: [Entry] = []
+    private(set) var knownWindowIDs = Set<UUID>()
+    private(set) var displays: [Display] = []
+    private(set) var apps: [RunningApp] = []
+    private(set) var canCapture = false
+    let desktopSession = DesktopSession()
+    var showingDesktop: Bool { desktopSession.showing }
+
+    @ObservationIgnored private var catalog = WindowCatalog()
+    @ObservationIgnored private var space = SpaceSnapshot()
+    @ObservationIgnored private(set) var area = WindowArea()
+    @ObservationIgnored private var probes: [pid_t: WindowProbe] = [:]
+    @ObservationIgnored private var reading: Set<pid_t> = []
+    @ObservationIgnored private var pending: Set<pid_t> = []
+    @ObservationIgnored private var changes: [pid_t: Set<CFHashCode>] = [:]
+    @ObservationIgnored private var batch: Task<Void, Never>?
+    @ObservationIgnored private var scan: Task<Void, Never>?
+    @ObservationIgnored private var publication: Task<Void, Never>?
+    @ObservationIgnored private var releaseMonitor: Any?
+    @ObservationIgnored private var releaseCheck: Task<Void, Never>?
+    @ObservationIgnored private var placementWatch: Task<Void, Never>?
+    @ObservationIgnored private var finalReads: Set<pid_t> = []
+    @ObservationIgnored private var checks = PlacementChecks()
+    @ObservationIgnored private var reconcile = false
+    @ObservationIgnored private var workspaceChanged = false
+    @ObservationIgnored private var tokens: [NotificationCenter.ObservationToken] = []
+    @ObservationIgnored private var front: pid_t?
+
+    isolated deinit {
+        if let releaseMonitor { NSEvent.removeMonitor(releaseMonitor) }
+        placementWatch?.cancel()
+        releaseCheck?.cancel()
+    }
+
+    func start() {
+        let center = NSWorkspace.shared.notificationCenter
+        tokens = [
+            center.addObserver(for: NSWorkspace.DidActivateApplicationMessage.self) { [weak self] event in
+                self?.schedule(event.application.processIdentifier)
+            },
+            center.addObserver(for: NSWorkspace.DidLaunchApplicationMessage.self) { [weak self] event in
+                self?.schedule(event.application.processIdentifier)
+            },
+            center.addObserver(for: NSWorkspace.DidTerminateApplicationMessage.self) { [weak self] event in
+                self?.remove(event.application.processIdentifier)
+                self?.schedule()
+            },
+            center.addObserver(for: NSWorkspace.DidHideApplicationMessage.self) { [weak self] event in
+                self?.schedule(event.application.processIdentifier)
+            },
+            center.addObserver(for: NSWorkspace.DidUnhideApplicationMessage.self) { [weak self] event in
+                self?.desktopSession.didUnhide(event.application.processIdentifier)
+                self?.schedule(event.application.processIdentifier)
+            },
+            center.addObserver(for: NSWorkspace.DidWakeMessage.self) { [weak self] _ in
+                self?.schedule()
+            },
+            center.addObserver(for: NSWorkspace.ActiveSpaceDidChangeMessage.self) { [weak self] _ in
+                await self?.spaceChanged()
+            },
+        ]
+        if #available(macOS 27, *) {
+            tokens.append(
+                NotificationCenter.default.addObserver(
+                    for: NSApplication.DidChangeScreenParametersMessage.self
+                ) { [weak self] _ in self?.schedule() })
+        } else {
+            Task { [weak self] in
+                for await _ in NotificationCenter.default.notifications(
+                    named: NSApplication.didChangeScreenParametersNotification)
+                {
+                    self?.schedule()
+                }
+            }
+        }
+        Task { [weak self] in
+            for await event in WindowEvents.changes.stream {
+                self?.schedule(event.pid, windowsOnly: true, changed: event.changed)
+            }
+        }
+        Task { [weak self] in
+            while let trusted = self?.trusted, !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(trusted ? 5 : 2), tolerance: .milliseconds(300))
+                self?.schedule()
+            }
+        }
+        refresh(all: true)
+    }
+
+    private func monitorPlacement() {
+        if !trusted {
+            if let releaseMonitor { NSEvent.removeMonitor(releaseMonitor) }
+            releaseMonitor = nil
+            releaseCheck?.cancel()
+            placementWatch?.cancel()
+            placementWatch = nil
+            finalReads.removeAll()
+            checks = PlacementChecks()
+            return
+        }
+        if placementWatch == nil {
+            placementWatch = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(650), tolerance: .milliseconds(100))
+                    await self?.checkPlacement()
+                }
+            }
+        }
+        if releaseMonitor == nil {
+            releaseMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { [weak self] _ in
+                Task { @MainActor in self?.checkAfterRelease() }
+            }
+        }
+    }
+
+    private func checkAfterRelease() {
+        releaseCheck?.cancel()
+        releaseCheck = Task { [weak self] in
+            // Let the other app commit its last drag or live resize.
+            try? await Task.sleep(for: .milliseconds(55))
+            await self?.checkPlacement(afterRelease: true)
+        }
+    }
+
+    /// Also catches background windows moved with Command and apps which
+    /// omit AX move/resize events. Only read AX for affected processes.
+    private func checkPlacement(afterRelease: Bool = false) async {
+        guard trusted, !area.bars.isEmpty, !Task.isCancelled else { return }
+        let visible = await SpaceSnapshot.current(visibleOnly: true, owners: Set(probes.keys))
+        guard trusted, !Task.isCancelled else { return }
+        let affected = checks.due(visible.overlaps(in: area), afterRelease: afterRelease)
+        for pid in affected where probes[pid] != nil {
+            // Replace stale visibility hints for the recheck, retaining
+            // off-Space entries from the last complete WindowServer scan.
+            let offSpace = space.byApp[pid]?.filter { !$0.onScreen } ?? []
+            space.byApp[pid] = offSpace + (visible.byApp[pid] ?? [])
+            if afterRelease { finalReads.insert(pid) }
+            changes[pid] = nil
+            if reading.contains(pid) { pending.insert(pid) } else { read(pid) }
+        }
+    }
+
+    private func spaceChanged() async {
+        schedule()
+        // Mission Control may send its notification before the transition ends.
+        try? await Task.sleep(for: .milliseconds(450))
+        schedule()
+    }
+
+    private func schedule(_ pid: pid_t? = nil, windowsOnly: Bool = false, changed: CFHashCode? = nil) {
+        if !windowsOnly { workspaceChanged = true }
+        if let pid {
+            if let changed {
+                // An outstanding full read always wins over a partial one.
+                if !pending.contains(pid) || changes[pid] != nil { changes[pid, default: []].insert(changed) }
+            } else {
+                changes[pid] = nil
+            }
+            pending.insert(pid)
+        } else {
+            reconcile = true
+        }
+        flushSoon()
+    }
+
+    private func flushSoon() {
+        guard batch == nil else { return }
+        batch = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(32))
+            guard let self else { return }
+            batch = nil
+            let all = reconcile
+            let updateWorkspace = workspaceChanged
+            reconcile = false
+            workspaceChanged = false
+            refresh(all: all, updateWorkspace: updateWorkspace)
+        }
+    }
+
+    private func remove(_ pid: pid_t) {
+        probes.removeValue(forKey: pid)
+        reading.remove(pid)
+        pending.remove(pid)
+        changes[pid] = nil
+        finalReads.remove(pid)
+        desktopSession.terminated(pid)
+        catalog.remove(pid)
+    }
+
+    private func readWorkspace() {
+        let workspace = NSWorkspace.shared
+        let running = workspace.runningApplications.compactMap { app -> RunningApp? in
+            guard app.activationPolicy == .regular, app.processIdentifier > 0,
+                app.processIdentifier != ProcessInfo.processInfo.processIdentifier,
+                !app.isTerminated, let name = app.localizedName
+            else { return nil }
+            return RunningApp(id: app.processIdentifier, name: name, url: app.bundleURL, hidden: app.isHidden)
+        }
+        if apps != running { apps = running }
+        let foreground = workspace.frontmostApplication?.processIdentifier
+        if let foreground, foreground != front { pending.insert(foreground) }
+        front = foreground
+        let primaryTop = NSScreen.screens.first?.frame.maxY ?? 0
+        let screens = NSScreen.screens.compactMap { screen -> Display? in
+            guard let id = screen.cgDirectDisplayID else { return nil }
+            return Display(id: id, frame: screen.frame, visible: screen.visibleFrame, primaryTop: primaryTop)
+        }
+        if displays != screens {
+            displays = screens
+            buttons = entries
+        }
+    }
+
+    private func refresh(all: Bool, updateWorkspace: Bool = true) {
+        if all {
+            let permission = AXIsProcessTrusted()
+            if permission != trusted {
+                trusted = permission
+                probes.removeAll()
+                reading.removeAll()
+                catalog = WindowCatalog()
+            }
+            monitorPlacement()
+        }
+        // A live resize can emit many events. Avoid synchronous Launch
+        // Services queries for every running background process on each.
+        if updateWorkspace { readWorkspace() }
+
+        let onlyDetails = !updateWorkspace && !all && !pending.isEmpty && pending.allSatisfy { changes[$0] != nil }
+        let live = Set(apps.map(\.id))
+        for pid in probes.keys where !live.contains(pid) { remove(pid) }
+        if trusted {
+            for pid in live where probes[pid] == nil {
+                probes[pid] = WindowProbe(pid: pid)
+                pending.insert(pid)
+            }
+            if all {
+                pending.formUnion(live)
+                changes.removeAll(keepingCapacity: true)
+            }
+            pending.formIntersection(live)
+            changes = changes.filter { live.contains($0.key) }
+            for pid in pending.subtracting(reading) { read(pid) }
+        } else {
+            pending.removeAll()
+            changes.removeAll()
+        }
+        guard !onlyDetails, trusted else {
+            if !trusted { publish() }
+            return
+        }
+        if all { publish() } else { queuePublication() }
+        // WindowServer enumeration is relatively expensive. Read once per
+        // burst even when several apps continuously change their titles.
+        guard scan == nil else { return }
+        scan = Task { [weak self] in
+            if !all { try? await Task.sleep(for: .milliseconds(120)) }
+            guard let owners = self?.probes.keys else { return }
+            let snapshot = await SpaceSnapshot.current(owners: Set(owners))
+            guard let self else { return }
+            scan = nil
+            space = snapshot
+            queuePublication()
+        }
+    }
+
+    private func read(_ pid: pid_t) {
+        guard let probe = probes[pid] else { return }
+        pending.remove(pid)
+        reading.insert(pid)
+        let afterRelease = finalReads.remove(pid) != nil
+        let changed = changes.removeValue(forKey: pid)
+        Task { [weak self] in
+            guard let self, probes[pid] === probe, let app = apps.first(where: { $0.id == pid }) else { return }
+            let result = await probe.read(
+                area: area, owner: app, space: space, afterRelease: afterRelease,
+                changed: changed)
+            guard probes[pid] === probe else { return }
+            reading.remove(pid)
+            catalog.update(result, for: pid)
+            queuePublication()
+            if pending.contains(pid) { flushSoon() }
+        }
+    }
+
+    private func queuePublication() {
+        guard publication == nil else { return }
+        publication = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(16))
+            self?.publication = nil
+            self?.publish()
+        }
+    }
+
+    private func publish() {
+        let known = catalog.knownWindowIDs
+        if knownWindowIDs != known { knownWindowIDs = known }
+        let list = catalog.entries(apps: apps, front: front, trusted: trusted, space: space)
+        guard list != entries else { return }
+        entries = list
+        if !list.elementsEqual(buttons, by: { $0.sameButton(as: $1, displays: displays) }) { buttons = list }
+    }
+
+    func reserve(_ barFrames: [CGRect]) {
+        let next = WindowArea(displays: displays, barFrames: barFrames)
+        guard next != area else { return }
+        area = next
+        checks = PlacementChecks()
+        if trusted { schedule() }
+    }
+
+    func reorder(_ items: [Entry]) {
+        catalog.reorder(items.map(\.id))
+        publish()
+    }
+
+    func movedWindow(_ candidates: [DragCandidate], to point: CGPoint) async -> DragCandidate? {
+        let visible = await SpaceSnapshot.current(visibleOnly: true, owners: Set(candidates.map(\.owner)))
+        // A process can own multiple overlapping windows of exactly the
+        // same size. Verify the moved window's AX identity before snapping.
+        for candidate in candidates {
+            guard !Task.isCancelled, trusted else { return nil }
+            guard
+                visible.byApp[candidate.owner]?.contains(where: {
+                    candidate.follows($0.rect, pointer: point, area: area)
+                }) == true, let actual = await probes[candidate.owner]?.currentFrame(of: candidate.id),
+                candidate.follows(actual, pointer: point, area: area)
+            else { continue }
+            return candidate
+        }
+        return nil
+    }
+
+    func snap(_ position: SnapPosition, owner: pid_t? = nil, window: UUID? = nil, display: Display.ID? = nil) {
+        guard trusted else {
+            requestAccessibility()
+            return
+        }
+        guard let pid = owner ?? NSWorkspace.shared.frontmostApplication?.processIdentifier,
+            let probe = probes[pid]
+        else {
+            NSSound.beep()
+            return
+        }
+        Task {
+            let success = await probe.snap(position, in: area, display: display, window: window)
+            if !success && window == nil { NSSound.beep() }
+            schedule(pid, windowsOnly: true)
+        }
+    }
+
+    func toggleDesktop() {
+        guard trusted || showingDesktop else {
+            requestAccessibility()
+            return
+        }
+        desktopSession.toggle(entries)
+        schedule()
+    }
+
+    func promptForPlacementIfNeeded() {
+        let defaults = UserDefaults.standard
+        let key = "didRequestWindowPlacement"
+        guard !trusted, !defaults.bool(forKey: key) else { return }
+        defaults.set(true, forKey: key)
+        promptForAccessibility()
+    }
+
+    private func promptForAccessibility() {
+        // The SDK declares kAXTrustedCheckOptionPrompt as a mutable global.
+        let options = ["AXTrustedCheckOptionPrompt": true]
+        _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
+    }
+
+    func requestAccessibility() {
+        promptForAccessibility()
+        openPrivacy("Accessibility")
+    }
+
+    func checkCaptureAccess() {
+        canCapture = CGPreflightScreenCaptureAccess()
+    }
+
+    func requestCapture() {
+        if !CGRequestScreenCaptureAccess() { openPrivacy("ScreenCapture") }
+        checkCaptureAccess()
+    }
+
+    private func openPrivacy(_ pane: String) {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_\(pane)") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    func select(_ entry: Entry, toggle: Bool = true) {
+        let current = entries.first { $0.id == entry.id } ?? entry
+        let minimize =
+            toggle && current.active && NSWorkspace.shared.frontmostApplication?.processIdentifier == current.app.id
+        if current.window != nil {
+            perform(minimize ? .minimize : .raise, entry: current)
+        } else if let app = NSRunningApplication(processIdentifier: current.app.id) {
+            if minimize {
+                app.hide()
+            } else {
+                if app.isHidden { app.unhide() }
+                if NSApp.isActive { NSApp.yieldActivation(to: app) }
+                if !app.activate(), let url = current.app.url { launch(url) }
+            }
+        }
+    }
+
+    func perform(_ command: WindowCommand, entry: Entry) {
+        let pid = entry.app.id
+        guard let id = entry.window?.id, let probe = probes[pid],
+            let app = NSRunningApplication(processIdentifier: pid)
+        else { return }
+        if command == .raise, NSApp.isActive { NSApp.yieldActivation(to: app) }
+        Task {
+            let success = await probe.perform(command, on: id)
+            if command == .raise {
+                if app.isHidden { app.unhide() }
+                app.activate()
+            }
+            if !success { NSSound.beep() }
+            schedule(pid)
+            try? await Task.sleep(for: .milliseconds(320))
+            schedule(pid)
+        }
+    }
+
+    func launch(_ url: URL) {
+        Task {
+            do {
+                _ = try await NSWorkspace.shared.openApplication(at: url, configuration: .init())
+            } catch {
+                NSApp.presentError(error)
+            }
+        }
+    }
+}

@@ -1,0 +1,16 @@
+name: Feature request
+description: Suggest an improvement to OwlGlass.
+body:
+  - type: textarea
+    id: task
+    attributes:
+      label: What are you trying to do?
+      description: Describe your window management workflow and where it gets difficult.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: How would you like OwlGlass to behave?
+    validations:
+      required: true
