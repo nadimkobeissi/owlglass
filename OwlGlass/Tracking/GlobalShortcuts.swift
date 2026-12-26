@@ -26,12 +26,12 @@ private func receiveHotKey(_: EventHandlerCallRef?, _ event: EventRef?, _: Unsaf
 final class GlobalShortcuts {
     fileprivate static weak var current: GlobalShortcuts?
     nonisolated static let minimizeID = 12
-    private(set) var keys: SnapShortcuts
-    private(set) var recording: SnapCommand?
+    private(set) var keys: ShortcutBindings
+    private(set) var recording: ShortcutAction?
     private(set) var message: String?
     @ObservationIgnored var invoke: (Int) -> Void = { _ in }
     @ObservationIgnored private var installed: EventHandlerRef?
-    @ObservationIgnored private var registrations: [EventHotKeyRef] = []
+    @ObservationIgnored private var registrations: [Int: (key: Shortcut, handle: EventHotKeyRef)] = [:]
     @ObservationIgnored private var monitor: Any?
     @ObservationIgnored private var slots = 0
     @ObservationIgnored private var numbers = false
@@ -39,14 +39,16 @@ final class GlobalShortcuts {
     @ObservationIgnored private var minimize = false
 
     init() {
-        keys = SnapShortcuts.load(from: .standard)
+        keys = ShortcutBindings.load(from: .standard)
     }
 
     func start() {
+        guard installed == nil else { return }
         Self.current = self
         var type = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         let status = InstallEventHandler(GetApplicationEventTarget(), receiveHotKey, 1, &type, nil, &installed)
         if status != noErr { message = "Couldn’t install the global shortcut handler." }
+        refresh()
     }
 
     func stop() {
@@ -68,7 +70,7 @@ final class GlobalShortcuts {
         refresh()
     }
 
-    func record(_ command: SnapCommand) {
+    func record(_ command: ShortcutAction) {
         if recording == command {
             cancel()
             return
@@ -89,7 +91,7 @@ final class GlobalShortcuts {
         refresh()
     }
 
-    func clear(_ command: SnapCommand) {
+    func clear(_ command: ShortcutAction) {
         stopRecording()
         keys[command] = nil
         save()
@@ -97,7 +99,7 @@ final class GlobalShortcuts {
 
     func reset() {
         stopRecording()
-        keys = SnapShortcuts()
+        keys = ShortcutBindings()
         save()
     }
 
@@ -150,30 +152,38 @@ final class GlobalShortcuts {
             key.code, key.mask, hotKey, GetApplicationEventTarget(),
             OptionBits(kEventHotKeyExclusive), &handle)
         guard status == noErr, let handle else { return false }
-        registrations.append(handle)
+        registrations[id] = (key, handle)
         return true
     }
 
     private func unregister() {
-        for handle in registrations { UnregisterEventHotKey(handle) }
+        for item in registrations.values { UnregisterEventHotKey(item.handle) }
         registrations.removeAll()
     }
 
     private func refresh() {
         guard recording == nil, installed != nil else { return }
-        unregister()
-        var conflicts: [String] = []
-        if trusted {
-            if minimize && !register(.minimize, id: Self.minimizeID) { conflicts.append("⌘M") }
-            for command in SnapCommand.allCases {
-                if let key = keys[command], !register(key, id: command.rawValue) { conflicts.append(key.description) }
-            }
+        var desired: [(Int, Shortcut)] = []
+        for command in ShortcutAction.allCases where command == .launcher || trusted {
+            if let key = keys[command] { desired.append((command.rawValue, key)) }
+        }
+        // An explicit binding takes precedence over OwlGlass's default ⌘M handling.
+        if trusted && minimize && !desired.contains(where: { $0.1.matches(.minimize) }) {
+            desired.append((Self.minimizeID, .minimize))
         }
         if numbers {
-            for index in 0..<slots {
-                let key = Shortcut.number(index)
-                if !register(key, id: index + 1) { conflicts.append(key.description) }
-            }
+            for index in 0..<slots { desired.append((index + 1, .number(index))) }
+        }
+
+        // Keep the launcher registered continuously as focus or the number
+        // of taskbar items changes. Also retain a newly recorded key.
+        for (id, item) in registrations where !desired.contains(where: { $0.0 == id && $0.1.matches(item.key) }) {
+            UnregisterEventHotKey(item.handle)
+            registrations[id] = nil
+        }
+        var conflicts: [String] = []
+        for (id, key) in desired where registrations[id] == nil {
+            if !register(key, id: id) { conflicts.append(key.description) }
         }
         message = conflicts.isEmpty ? nil : "Unavailable shortcuts — " + conflicts.joined(separator: ", ")
     }

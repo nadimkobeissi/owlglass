@@ -9,5 +9,6 @@ When updating, copy the same upstream files, update the revision and license her
 - Use explicit `(void)` prototypes in MediaRemote.h and MediaRemote.m for Clang.
 - Exit the run loop at EOF on the command pipe in MediaRemoteAdapter.m. This replaces the upstream five-second parent process poll.
 - Deliver playback notifications on the adapter's serial queue so simultaneous updates cannot race when replacing the pending work. Emit `NIL` when a session loses its title to clear stale playback controls.
+- Accept the `refresh` command to return a fresh snapshot when a player does not report a seek or play/pause change. Discard callbacks from superseded requests.
 
 Test the stream format, controls, shutdown and missing-helper fallback.

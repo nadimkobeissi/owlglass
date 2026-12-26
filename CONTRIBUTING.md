@@ -54,7 +54,8 @@ Run relevant interactive checks one at a time in a logged-in macOS session. They
 | --- | --- |
 | `make check-controls` | The test app’s own minimize buttons, snapping, minimization and restoration |
 | `make check-desktop` | Hiding and restoring two test processes, repeated clicks and previously hidden apps |
-| `make check-drag` | Taskbar panel events, pin menus, reordering, drag cancellation, popup clipping and interrupted resizing |
+| `make check-drag` | Taskbar panel events, pin menus, reordering, drag cancellation, popup resizing, launcher focus, dismissal, calculations and keyboard selection |
+| `make check-launcher` | Search ranking, duplicate filenames, punctuation, accents and hidden files in the live Spotlight index. Creates a temporary folder in the checkout, asks Spotlight to index it and removes it afterward. |
 | `make check-placement` | A separate test window moved and resized against the running OwlGlass taskbar |
 | `make benchmark` | CPU time in the running OwlGlass process during 360 moves with 12 windows |
 | `make benchmark-titles` | The same workload with 360 title changes on a stationary window |

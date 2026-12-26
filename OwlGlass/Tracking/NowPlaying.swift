@@ -7,11 +7,14 @@ import Observation
 
 @MainActor @Observable
 final class NowPlaying {
-    private(set) var track: Playback?
+    private var playback = PlaybackState()
+    var track: Playback? { playback.track }
     private(set) var issue: String?
     @ObservationIgnored private var remote: MediaRemoteStream?
     @ObservationIgnored private var listener: Task<Void, Never>?
     @ObservationIgnored private var refresh: Task<Void, Never>?
+    @ObservationIgnored private var confirmation: Task<Void, Never>?
+    @ObservationIgnored private var commandID = 0
     @ObservationIgnored private var choice = PlayerChoice.off
     @ObservationIgnored private var direct: (player: PlayerChoice, pid: pid_t)?
     private let automation = PlayerAutomation()
@@ -19,6 +22,7 @@ final class NowPlaying {
     isolated deinit {
         listener?.cancel()
         refresh?.cancel()
+        confirmation?.cancel()
     }
 
     func start(_ selection: PlayerChoice) {
@@ -40,20 +44,46 @@ final class NowPlaying {
                 let stream = try session.start()
                 try await MediaRemoteStream.read(stream) { [weak self] item in
                     guard let self, !Task.isCancelled else { return }
-                    refresh?.cancel()
-                    direct = nil
-                    remote = item == nil ? nil : session
-                    track = item
-                    issue = nil
-                    if item == nil { refreshPlayers() }
+                    receiveRemote(item, from: session)
                 }
             } catch {
                 if Task.isCancelled { return }
             }
             guard !Task.isCancelled, let self else { return }
             remote = nil
-            track = nil
-            refreshPlayers()
+            refreshPlayers(delay: .zero)
+        }
+    }
+
+    private func receiveRemote(_ item: Playback?, from session: MediaRemoteStream) {
+        guard let item else {
+            // A transient empty snapshot during a seek or track change should
+            // not collapse the card and resize the entire dashboard.
+            guard remote != nil else {
+                refreshPlayers()
+                return
+            }
+            guard refresh == nil else { return }
+            refresh = Task { [weak self] in
+                do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
+                self?.remote = nil
+                self?.refreshPlayers(delay: .zero)
+            }
+            return
+        }
+        refresh?.cancel()
+        refresh = nil
+        direct = nil
+        remote = session
+        receive(item)
+        issue = nil
+    }
+
+    private func receive(_ item: Playback?) {
+        playback.receive(item)
+        if !playback.pending {
+            confirmation?.cancel()
+            confirmation = nil
         }
     }
 
@@ -64,13 +94,14 @@ final class NowPlaying {
         refresh = nil
         direct = nil
         remote = nil
-        track = nil
+        commandID += 1
+        receive(nil)
         issue = nil
         choice = .off
     }
 
     /// Coalesce bursts of player notifications. Automatic mode never asks to automate an app.
-    func refreshPlayers(delay: Duration = .milliseconds(120)) {
+    func refreshPlayers(delay: Duration = .milliseconds(120), retryEmpty: Bool = true) {
         guard remote == nil, choice != .off else { return }
         refresh?.cancel()
         refresh = Task { [weak self, choice, automation] in
@@ -94,9 +125,33 @@ final class NowPlaying {
                 if Task.isCancelled { return }
             }
             guard let self, !Task.isCancelled else { return }
+            // Music and Spotify can briefly report no track between songs.
+            if retryEmpty, result == nil, errorText == nil, direct != nil {
+                refreshPlayers(delay: .milliseconds(250), retryEmpty: false)
+                return
+            }
             direct = result.map { ($0.1, $0.2) }
-            track = result?.0
+            receive(result?.0)
             issue = errorText
+        }
+    }
+
+    private func anticipate(_ command: PlaybackCommand) {
+        commandID += 1
+        guard playback.apply(command) else { return }
+        confirmation?.cancel()
+        confirmation = Task { [weak self] in
+            do {
+                // Most players notify us first. Ask once if they stay silent.
+                try await Task.sleep(for: .milliseconds(450))
+                if let remote = self?.remote {
+                    try? remote.requestSnapshot()
+                } else {
+                    self?.refreshPlayers(delay: .zero)
+                }
+                try await Task.sleep(for: .milliseconds(900))
+            } catch { return }
+            self?.playback.revert()
         }
     }
 
@@ -104,21 +159,25 @@ final class NowPlaying {
         if let remote {
             do {
                 try remote.send(command)
+                anticipate(command)
                 return
             } catch {
                 listener?.cancel()
                 self.remote = nil
-                track = nil
+                receive(nil)
                 refreshPlayers()
             }
         } else if let direct {
-            Task { [weak self, automation] in
+            anticipate(command)
+            Task { [weak self, automation, commandID] in
                 do {
                     try await automation.send(command, player: direct.player, pid: direct.pid)
-                    guard let self, self.direct?.pid == direct.pid else { return }
+                    guard let self, self.direct?.pid == direct.pid, self.commandID == commandID else { return }
                     self.refreshPlayers()
                 } catch {
-                    guard let self, self.direct?.pid == direct.pid else { return }
+                    guard let self, self.direct?.pid == direct.pid, self.commandID == commandID else { return }
+                    self.confirmation?.cancel()
+                    self.playback.revert()
                     self.issue = "Couldn’t control \(direct.player.rawValue)"
                 }
             }

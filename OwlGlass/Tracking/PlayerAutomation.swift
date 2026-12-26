@@ -20,7 +20,7 @@ actor PlayerAutomation {
         guard let title = try get("pnam", of: track, from: target).stringValue, !title.isEmpty else { return nil }
         let artist = try? get("pArt", of: track, from: target).stringValue
         let duration = (try? get("pDur", of: track, from: target).doubleValue) ?? 0
-        let elapsed = (try? get("pPos", from: target).doubleValue) ?? 0
+        let elapsed = try? get("pPos", from: target).doubleValue
         let timestamp = Date()
         var artwork: Data?
         if choice == .music {

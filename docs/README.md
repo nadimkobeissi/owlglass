@@ -8,6 +8,14 @@ The **Get OwlGlass** button opens build instructions. The fallback link, install
 
 The taskbar shows fictional windows and the visitor’s local time. Choose Large, Regular, Compact or Mini to compare sizes. The website scales the preview to fit the viewport. The FAQ lists the Mac app’s actual heights in points.
 
+Choose **Try it live** or click a floating window to open the desktop demo. Drag a title bar to the top to fill the desktop, or to either side on wider screens to snap to a half. The toolbar also offers these layouts. Click an active task to minimize it, click it again to restore it, or use **Show desktop** to hide all the windows together. Press Escape to close an open panel, then Escape again to leave the demo.
+
+`desktop.js` uses the same sample windows as the taskbar previews. Only the windows on the page move. The site respects the browser’s reduced motion preference.
+
+Click the owl, press Option–Space if your browser receives the shortcut, or scroll to **Search or calculate**. Try `Photos` to see two files with the same name in different folders. Choose **Folder Access…** to filter the sample folders. Try `2026` for a name search or `1+1` for an answer alongside a matching file.
+
+`launcher.js` searches only the examples on the page. It never requests file access or saves search history. Clicking a calculation result or pressing Return with the result selected copies the answer. If the browser blocks clipboard access, the demo selects the answer for manual copying.
+
 Click the clock or scroll to **Your day in the taskbar** to try the dashboard. Both views share one panel so a timer keeps running when the popup closes. On narrow screens the dashboard is available in the page even when the clock is hidden.
 
 `dashboard.js` uses fictional tracks, events and reminders. Playback and timer alerts are silent. Changes stay in memory until the page reloads. The demo never connects to a player, requests macOS permissions or writes to Calendar or Reminders.
@@ -17,6 +25,14 @@ Click the clock or scroll to **Your day in the taskbar** to try the dashboard. B
 - `assets/owlglass.webp` and `assets/favicon.png` come from the app’s icon set.
 - `assets/apps/` contains small versions of the macOS app icons shown in the taskbar demo.
 - `assets/dawn.webp` and `assets/night.webp` are 1672 × 941 wallpapers created with the built-in image generation tool and encoded as WebP. The night image uses the dawn image as its reference.
+- `assets/tahoe.webp` is an original illustration of Lake Tahoe for the sample Safari window. The built-in image generation tool produced the image, which was encoded as a 1200 × 800 WebP.
+
+<details>
+<summary>Lake Tahoe prompt</summary>
+
+An editorial landscape photograph of a Lake Tahoe summer day, horizontal 3:2 composition. From a high vantage point looking diagonally down into a small pristine turquoise cove, one bright vermilion red canoe floating on the translucent water near the center, one pine-covered granite headland extending from the right, pale ivory boulders visible through the shallow water along the shore, lake fading into cobalt blue and distant blue Sierra ridges in the upper quarter of frame. Clean graphic silhouettes, crisp golden sunlight, subtle ripples, beautiful fine detail, lively saturated natural colors, strong contrast between warm rocks and cool water. Scenic travel magazine photography, readable at a small size. No people, lettering, graphics, UI, borders, or watermark.
+
+</details>
 
 <details>
 <summary>Dawn wallpaper prompt</summary>

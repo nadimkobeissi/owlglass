@@ -52,6 +52,9 @@ targets:
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: Show your schedule and add events from the clock dashboard.
         INFOPLIST_KEY_NSRemindersFullAccessUsageDescription: Show, add and complete reminders from the clock dashboard.
         INFOPLIST_KEY_NSAppleEventsUsageDescription: Show and control playback in Music or Spotify when you select that player.
+        INFOPLIST_KEY_NSDocumentsFolderUsageDescription: Include files and folders from Documents in launcher search results.
+        INFOPLIST_KEY_NSDesktopFolderUsageDescription: Include files and folders from your Desktop in launcher search results.
+        INFOPLIST_KEY_NSDownloadsFolderUsageDescription: Include files and folders from Downloads in launcher search results.
         INFOPLIST_KEY_CFBundleDisplayName: OwlGlass
         INFOPLIST_KEY_LSUIElement: YES
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities

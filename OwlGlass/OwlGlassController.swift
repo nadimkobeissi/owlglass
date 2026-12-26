@@ -11,6 +11,7 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
     let dock = DockSession()
     let shortcuts = GlobalShortcuts()
     let minimizeButtons = MinimizeButtons()
+    var settingsTab = SettingsView.Tab.general
     @ObservationIgnored private var snapper: DragSnapper?
     private(set) var applications: [ApplicationItem] = []
     @ObservationIgnored private var bars: [Display.ID: BarController] = [:]
@@ -98,8 +99,12 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
             if let target = minimizeTarget { desktop.perform(.minimize, entry: target) }
             return
         }
-        if let command = SnapCommand(rawValue: id) {
-            desktop.snap(command.position)
+        if id == ShortcutAction.launcher.rawValue {
+            openLauncher()
+            return
+        }
+        if let position = ShortcutAction(rawValue: id)?.position {
+            desktop.snap(position)
             return
         }
         guard id >= 1,
@@ -152,7 +157,7 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
         case .launcher:
             let state = LauncherState(app: self)
             panel.navigate = state.move
-            panel.host(LauncherView(state: state))
+            panel.host(LauncherView(state: state, open: openResult))
             discoverApplications()
         case .dashboard:
             timer.finishIfDue()
@@ -164,6 +169,25 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
                 })
         }
         panel.present()
+    }
+
+    func openResult(_ hit: SearchHit) {
+        dismissPopup()
+        switch hit {
+        case .window(let entry): desktop.select(entry, toggle: false)
+        case .application(let item): desktop.launch(item.url)
+        case .folder(let url), .file(let url):
+            Task {
+                do {
+                    _ = try await NSWorkspace.shared.open(url, configuration: .init())
+                } catch {
+                    NSApp.presentError(error)
+                }
+            }
+        case .calculation(let value):
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(value, forType: .string)
+        }
     }
 
     private func discoverApplications() {
@@ -219,8 +243,9 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
         settings.setFrameOrigin(destination.origin)
     }
 
-    func showSettings() {
+    func showSettings(_ tab: SettingsView.Tab? = nil) {
         dismissPopup()
+        if let tab { settingsTab = tab }
         if settings == nil {
             let controller = NSHostingController(rootView: SettingsView(app: self))
             let window = NSWindow(contentViewController: controller)
@@ -246,7 +271,7 @@ struct BarMenu: View {
         if app.dock.failed {
             Button("Retry Hiding the Dock", systemImage: "arrow.clockwise") { app.dock.start() }
         }
-        Button("Search Windows and Apps…", systemImage: "magnifyingglass") { app.openLauncher() }
+        Button("Open Launcher…", systemImage: "magnifyingglass") { app.openLauncher() }
         Button(app.desktop.showingDesktop ? "Restore Windows" : "Show Desktop", systemImage: "desktopwindow") {
             app.dismissPopup()
             app.desktop.toggleDesktop()

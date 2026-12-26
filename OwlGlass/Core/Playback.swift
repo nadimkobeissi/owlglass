@@ -33,20 +33,27 @@ enum PlaybackCommand: Sendable {
 }
 
 struct Playback: Sendable {
+    struct ID: Hashable {
+        let player: String
+        let title: String
+        let artist: String
+    }
+
     let source: String
     let bundleID: String?
     let title: String
     let artist: String
-    let duration: TimeInterval
-    let elapsed: TimeInterval
-    let timestamp: Date
-    let rate: Double
-    let artwork: Data?
+    fileprivate(set) var duration: TimeInterval
+    fileprivate(set) var elapsed: TimeInterval?
+    fileprivate(set) var timestamp: Date
+    fileprivate(set) var rate: Double
+    fileprivate(set) var artwork: Data?
+    var id: ID { ID(player: bundleID ?? source, title: title, artist: artist) }
     var playing: Bool { rate != 0 }
 
     init(
         source: String, bundleID: String?, title: String, artist: String, duration: TimeInterval,
-        elapsed: TimeInterval, timestamp: Date, rate: Double, artwork: Data?
+        elapsed: TimeInterval?, timestamp: Date, rate: Double, artwork: Data?
     ) {
         self.source = source
         self.bundleID = bundleID
@@ -56,14 +63,14 @@ struct Playback: Sendable {
         // the microsecond timebase out of the slider and Duration formatter.
         let limit = Double(Int64.max) / 1e6
         self.duration = (0...limit).contains(duration) ? duration : 0
-        self.elapsed = (0...limit).contains(elapsed) ? elapsed : 0
+        self.elapsed = elapsed.flatMap { (0...limit).contains($0) ? $0 : nil }
         self.timestamp = timestamp
         self.rate = rate.isFinite ? rate : 0
         self.artwork = artwork
     }
 
     func position(at date: Date) -> TimeInterval {
-        max(0, min(duration, elapsed + max(0, date.timeIntervalSince(timestamp)) * rate))
+        max(0, min(duration, (elapsed ?? 0) + max(0, date.timeIntervalSince(timestamp)) * rate))
     }
 
     /// The adapter sends one complete snapshot per line. All times are in microseconds.
@@ -86,10 +93,88 @@ struct Playback: Sendable {
         return Playback(
             source: item.applicationName ?? "Now Playing", bundleID: item.bundleIdentifier,
             title: item.title, artist: item.artist ?? "", duration: (item.durationMicros ?? 0) / 1e6,
-            elapsed: (item.elapsedTimeMicros ?? 0) / 1e6,
+            elapsed: item.elapsedTimeMicros.map { $0 / 1e6 },
             timestamp: item.timestampEpochMicros.map { Date(timeIntervalSince1970: $0 / 1e6) } ?? now,
-            rate: item.isPlaying ? (item.playbackRate ?? 1) : 0,
+            rate: item.isPlaying ? (item.playbackRate == 0 ? 1 : item.playbackRate ?? 1) : 0,
             artwork: item.artworkDataBase64.flatMap { Data(base64Encoded: $0) })
+    }
+}
+
+/// Keep the playhead anchored to the user's last action until the player
+/// confirms it. A seek and a toggle can be in flight at the same time.
+struct PlaybackState {
+    private(set) var track: Playback?
+    private(set) var pending = false
+    private var reported: Playback?
+    private var measurement: (timestamp: Date, elapsed: TimeInterval)?
+    private var resumeRate = 1.0
+
+    mutating func receive(_ item: Playback?, at now: Date = .now) {
+        guard var update = item else {
+            self = PlaybackState()
+            return
+        }
+        // A late response can even belong to the previous song. Timebases
+        // are comparable within a player, but not across different players.
+        if track?.id.player == update.id.player, let measurement, update.elapsed != nil,
+            update.timestamp < min(measurement.timestamp, now)
+        {
+            return
+        }
+        if let current = track, let previous = reported, current.id == update.id {
+            if let elapsed = update.elapsed, let measurement, (update.timestamp, elapsed) == measurement {
+                update.elapsed = nil
+            }
+            if update.duration == 0 { update.duration = current.duration }
+            if update.artwork == nil { update.artwork = current.artwork }
+            if let elapsed = update.elapsed {
+                measurement = (update.timestamp, elapsed)
+            } else {
+                // A rate change can arrive with an old or missing timebase.
+                // Advance from the last real report, never a speculative seek.
+                update.elapsed = previous.position(at: now)
+                update.timestamp = now
+            }
+            reported = update
+            let position = current.position(at: now)
+            let drift = abs(update.position(at: now) - position)
+            if pending && (update.playing != current.playing || drift > 1) { return }
+            if drift < 0.35 && current.playing == update.playing {
+                // Don't let rounding in successive reports move the thumb backwards.
+                update.elapsed = position
+                update.timestamp = now
+            }
+        } else {
+            measurement = update.elapsed.map { (update.timestamp, $0) }
+            reported = update
+            resumeRate = 1
+        }
+        pending = false
+        if update.playing { resumeRate = update.rate }
+        track = update
+    }
+
+    mutating func apply(_ command: PlaybackCommand, at now: Date = .now) -> Bool {
+        guard var current = track else { return false }
+        switch command {
+        case .toggle:
+            current.elapsed = current.position(at: now)
+            current.rate = current.playing ? 0 : resumeRate
+        case .seek(let seconds):
+            guard seconds.isFinite, current.duration > 0 else { return false }
+            current.elapsed = min(current.duration, max(0, seconds))
+        case .previous, .next: return false
+        }
+        current.timestamp = now
+        track = current
+        pending = true
+        return true
+    }
+
+    mutating func revert() {
+        guard pending else { return }
+        track = reported
+        pending = false
     }
 }
 

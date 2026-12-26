@@ -43,6 +43,7 @@ final class OwlGlassApp: NSObject, NSApplicationDelegate {
         item.menu = NSHostingMenu(rootView: BarMenu(app: controller))
         statusItem = item
         controller.start()
+        if CommandLine.arguments.contains("--search-settings") { controller.showSettings(.search) }
         if CommandLine.arguments.contains("--restore-login-item") { restoreLoginItem() }
     }
 

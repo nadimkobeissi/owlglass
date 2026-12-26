@@ -4,8 +4,6 @@
   column-gap: 8%;
 }
 .dashboard-guide { grid-column: 1; }
-.dashboard-guide h3 { margin-top: 30px; font-size: 22px; }
-.dashboard-guide p { margin-top: 8px; }
 .dashboard-example {
   grid-area: 1 / 2 / 3;
   align-self: center;
@@ -25,32 +23,6 @@
 .dashboard-stage:empty { visibility: hidden; }
 .dashboard:has(.dashboard-panel[hidden]) { display: block; }
 .dashboard-example:has(.dashboard-panel[hidden]) { display: none; }
-
-/* Leave the desktop clear for the open clock panel. */
-.dashboard-hint, .close-hint { display: none; }
-.hero:has(.dashboard-popup:not([hidden])) :is(.intro > :not(h1), nav) { visibility: hidden; }
-.hero:has(.dashboard-popup:not([hidden])) h1 { clip-path: inset(50%); }
-.hero:has(.dashboard-popup:not([hidden])) .dashboard-hint {
-  display: block;
-  position: absolute;
-  top: 18cqh;
-  left: max(8%, (100% - 1080px) / 2);
-  width: min(40%, 100% - 560px, 560px);
-  text-align: left;
-  animation: appear .18s ease-out;
-}
-.dashboard-hint h2 { font-size: clamp(32px, 4vw, 58px); }
-.dashboard-hint p {
-  max-width: 20em;
-  margin-top: 14px;
-  font-size: clamp(17px, 1.65vw, 22px);
-  letter-spacing: -.01em;
-  line-height: 1.45;
-  color: #333e51;
-}
-.dark .dashboard-hint p { color: #e4ecff; }
-.dashboard-popup:not([hidden]) + .demo-tools .hint span { display: none; }
-.dashboard-popup:not([hidden]) + .demo-tools .hint .close-hint { display: inline; }
 
 /* The same panel fits the page and the space above the taskbar clock. */
 .dashboard-panel {
@@ -324,12 +296,6 @@
   .dashboard-example { margin-top: 40px; }
   .dashboard-stage { min-height: 0; padding-block: 36px; }
   .dashboard-panel .quick-add input, #dashboard-settings :is(input, select) { font-size: 16px; }
-  .hero:has(.dashboard-popup:not([hidden])) .dashboard-hint {
-    left: max(5%, 50% - 315px);
-    top: 15cqh;
-    width: min(210px, 100% - 520px);
-  }
-  .dashboard-hint p { font-size: 15px; }
 }
 @media (max-width: 520px) {
   .dashboard-stage, .dark .dashboard-stage { background: none; padding: 0; }

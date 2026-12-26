@@ -6,31 +6,69 @@ import Testing
 
 @Suite("OwlGlass upgrades")
 struct UpgradeTests {
+    @Test func launcherDefaultAndSavedOverridesSurviveUpgrades() throws {
+        let suite = "com.nadimkobeissi.owlglass.tests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let launcher = try #require(ShortcutBindings().launcher)
+        #expect(launcher.description == "⌥Space")
+        #expect(ShortcutAction.launcher.position == nil)
+        #expect(ShortcutBindings.load(from: defaults).launcher == launcher)
+        let custom = try #require(Shortcut.recorded(code: 0, flags: [.control, .option], text: "a"))
+        defaults.set(try JSONEncoder().encode(["right": custom]), forKey: "snapShortcuts")
+        var keys = ShortcutBindings.load(from: defaults)
+        #expect(keys.launcher == launcher)
+        #expect(keys.left == nil && keys.right == custom && keys.fill == nil)
+        #expect(keys.conflict(for: launcher, command: .left, numbers: true) != nil)
+        #expect(keys.conflict(for: custom, command: .launcher, numbers: true) != nil)
+        #expect(keys.conflict(for: .number(0), command: .launcher, numbers: true) != nil)
+        #expect(keys.conflict(for: launcher, command: .launcher, numbers: true) == nil)
+
+        keys[.launcher] = nil
+        keys.save(to: defaults)
+        #expect(ShortcutBindings.load(from: defaults) == keys)
+        keys[.launcher] = ShortcutBindings().left
+        keys.save(to: defaults)
+        #expect(ShortcutBindings.load(from: defaults) == keys)
+    }
+
+    @Test func existingOptionSpaceBindingWinsOverLauncherDefault() throws {
+        let suite = "com.nadimkobeissi.owlglass.tests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let space = try #require(ShortcutBindings().launcher)
+        defaults.set(try JSONEncoder().encode(["fill": space]), forKey: "snapShortcuts")
+        let keys = ShortcutBindings.load(from: defaults)
+        #expect(keys.launcher == nil)
+        #expect(keys.fill == space)
+    }
+
     @Test func addsFillWithoutResettingCustomOrClearedShortcuts() throws {
         let suite = "com.nadimkobeissi.owlglass.tests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let custom = try #require(Shortcut.recorded(code: 0, flags: [.control, .command], text: "a"))
         defaults.set(try JSONEncoder().encode(["left": custom]), forKey: "halfShortcuts")
-        var keys = SnapShortcuts.load(from: defaults)
+        var keys = ShortcutBindings.load(from: defaults)
         #expect(keys.left == custom)
         #expect(keys.right == nil)
-        #expect(keys.fill == SnapShortcuts().fill)
+        #expect(keys.fill == ShortcutBindings().fill)
+        #expect(keys.launcher == ShortcutBindings().launcher)
         keys[.fill] = nil
         keys.save(to: defaults)
-        #expect(SnapShortcuts.load(from: defaults) == keys)
-        keys[.fill] = SnapShortcuts().right
+        #expect(ShortcutBindings.load(from: defaults) == keys)
+        keys[.fill] = ShortcutBindings().right
         keys.save(to: defaults)
-        #expect(SnapShortcuts.load(from: defaults) == keys)
+        #expect(ShortcutBindings.load(from: defaults) == keys)
     }
 
     @Test func existingShortcutHasPriorityOverNewDefault() throws {
         let suite = "com.nadimkobeissi.owlglass.tests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let up = try #require(SnapShortcuts().fill)
+        let up = try #require(ShortcutBindings().fill)
         defaults.set(try JSONEncoder().encode(["right": up]), forKey: "halfShortcuts")
-        let keys = SnapShortcuts.load(from: defaults)
+        let keys = ShortcutBindings.load(from: defaults)
         #expect(keys.right == up)
         #expect(keys.fill == nil)
     }

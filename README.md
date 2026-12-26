@@ -26,7 +26,7 @@ make run
 To build without launching, run `make build`. The app is written to `dist/OwlGlass.app`. You can also open `OwlGlass.xcodeproj`, select the **OwlGlass** scheme, and choose **Run**.
 
 1. In **System Settings → Privacy & Security → Accessibility**, enable **OwlGlass**. If it’s missing, [use the + button](https://support.apple.com/guide/mac-help/allow-accessibility-apps-to-access-your-mac-mh43185/mac) to add the copy you just built. **Fit windows…** on the taskbar opens these settings.
-2. Click the owl on the taskbar to search windows and applications. Use ↑ and ↓ to select, Return to open, or Escape to dismiss.
+2. Press **⌥Space** (Option–Space) or click the owl on the taskbar to search or calculate. Use ↑ and ↓ to select, Return to open, or Escape to dismiss.
 3. Open the **menu bar owl → Settings** to choose a display layout, change the bar size or appearance, customize shortcuts, or enable **Open at Login**. Under **Taskbar → Size**, choose Large, Regular (default), Compact, or Mini.
 
 Keep one copy in a stable location. If macOS asks again after a rebuild, see [local signing](CONTRIBUTING.md#local-signing).
@@ -45,6 +45,16 @@ Keep one copy in a stable location. If macOS asks again after a rebuild, see [lo
 | Show or restore the desktop | Click the narrow strip at the far right. Click again to restore the apps OwlGlass hid. Apps you had already hidden stay hidden. |
 | Open the dashboard | Click the clock. Click it again or press Escape to close. |
 
+### Launcher
+
+Matching apps appear first, followed by open windows, folders and files. OwlGlass uses Spotlight to find folders and files by name. Each result shows its parent folder so you can distinguish items with the same name. Return opens a folder in Finder or a file in its default app. Broad searches show up to 100 folders and 100 files. Add more of the name to narrow the results.
+
+If files are missing, click **Folder Access…** in the launcher or open **Settings → Search**. Click **Allow Access…** beside Documents, Desktop or Downloads and approve the macOS prompt if it appears. Search again to see matches from that folder. If you already declined, use **Open Files & Folders Settings…** to change your choice for OwlGlass. Locations excluded from Spotlight are unavailable.
+
+Enter an expression like `(18 + 7) * 4` or `15% * 80` for an instant answer. Press Return or click the result to copy it. A number on its own still works as a search.
+
+To change or clear **⌥Space**, go to **Settings → Shortcuts → Open Launcher**. If another app already uses that combination, you can still open the launcher with the owl.
+
 ### Clock dashboard
 
 The greeting uses the first name on your Mac account. Click the gear to change it, select a player or hide individual sections.
@@ -54,17 +64,20 @@ The greeting uses the first name on your Mac account. Click the gear to change i
 - **Reminders** shows incomplete items. Today includes overdue reminders. Click a circle to complete an item. New reminders go to your default list. Today sets the due date to today and Upcoming sets it to tomorrow. All leaves the date blank unless you include a time, which sets it for today.
 - **Calendar** opens to the current week. Click the month to expand it, then pick a day to see its events. Enter `Lunch 13:00` and press Return to create a one-hour event on that day in your default calendar. Enter just a title for an all-day event.
 
-### Window shortcuts
+### Keyboard shortcuts
 
 | Default | Action |
 | --- | --- |
+| ⌥Space | Open or close the launcher. |
 | ⌃⌥← | Left Half |
 | ⌃⌥→ | Right Half |
 | ⌃⌥↑ | Fill Screen |
 | ⌥1 through ⌥9 | Activate the corresponding taskbar item on the display under the pointer, counting pinned apps first. Repeat to cycle through a group. |
 | ⌘M | Minimize the focused window in supported apps. |
 
-In **Settings → Shortcuts**, click any of the first three bindings to record a new combination. Escape cancels and Delete clears it. You can disable the numbered shortcuts separately.
+In **Settings → Shortcuts**, click the binding for the launcher or a window position to record a new combination. Escape cancels and Delete clears it. You can disable the numbered shortcuts separately.
+
+You can assign common Mac shortcuts if macOS makes them available. Your binding takes priority over an app’s usual command while OwlGlass is running. Assigning ⌘M also overrides OwlGlass’s default minimize shortcut.
 
 **Fill Screen** uses the available area above the taskbar on the window’s own display and stays in the current Space. You can also drag a window to either side for a half, to a corner for a quarter, or to the top to fill. Release when the preview appears. The same layouts are in the window’s **Move & Resize** menu.
 
@@ -72,6 +85,7 @@ In **Settings → Shortcuts**, click any of the first three bindings to record a
 
 - **Accessibility** lets OwlGlass track, move, resize and control individual windows. Without it, you get one button per running app and windows can extend behind the bar. OwlGlass runs outside the App Sandbox.
 - **Screen Recording** is optional. Hover thumbnails are off by default. When enabled, OwlGlass uses ScreenCaptureKit for a single preview and falls back to text if it can’t identify the window.
+- **Files and Folders** permissions are requested individually when you choose a folder in Search settings. Launcher searches use the local Spotlight index. OwlGlass does not store search history or read document contents to match names.
 - **Calendar and Reminders** ask for full access separately when you click **Connect Calendar** or **Connect Reminders**. OwlGlass uses EventKit to read and update these items. You can use the date grid without granting access.
 - **Playback** in Automatic mode uses a separate helper while the dashboard player is visible. It uses system Perl and the private MediaRemote framework, which can change with macOS updates. If system metadata is unavailable, OwlGlass tries already authorized players, then uses media keys with Accessibility. Selecting Music or Spotify directly can request **Automation** permission for the running player. Select **Off** to disable playback integration.
 - **Local data** includes preferences, keyboard shortcuts, pinned application paths and the Dock recovery file. Window titles and preview images stay in memory. OwlGlass has no analytics or network service.

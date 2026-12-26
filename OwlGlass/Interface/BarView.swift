@@ -163,8 +163,8 @@ struct BarView: View {
             .frame(width: side, height: side)
             .modifier(Rollover())
         }
-        .accessibilityLabel("Search windows and applications")
-        .help("Search windows and applications")
+        .accessibilityLabel("Open launcher")
+        .help(app.shortcuts.keys.launcher.map { "Open launcher (\($0.description))" } ?? "Open launcher")
     }
 
     private var pinned: some View {

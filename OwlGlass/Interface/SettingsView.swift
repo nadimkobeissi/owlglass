@@ -33,34 +33,40 @@ struct AccessView: View {
 }
 
 struct SettingsView: View {
-    private enum Tab: String, CaseIterable {
+    enum Tab: String, CaseIterable {
         case general = "General"
+        case search = "Search"
         case shortcuts = "Shortcuts"
         case about = "About"
     }
 
-    let app: OwlGlassController
+    @Bindable var app: OwlGlassController
     @State private var login = SMAppService.mainApp.status
     @State private var loginError: String?
-    @State private var selection = Tab.general
+    // Keep the last explicit check across tab switches. Only macOS persists
+    // permission decisions, and opening Settings must never trigger a prompt.
+    @State private var checking: SearchFolder?
+    @State private var allowed: Set<SearchFolder> = []
+    @State private var errors: [SearchFolder: String] = [:]
 
     var body: some View {
         VStack(spacing: 0) {
-            Picker("Settings", selection: $selection) {
+            Picker("Settings", selection: $app.settingsTab) {
                 ForEach(Tab.allCases, id: \.self) { tab in
                     Text(tab.rawValue).tag(tab)
                 }
             }
-            .labelsHidden().pickerStyle(.segmented).frame(width: 306)
+            .labelsHidden().pickerStyle(.segmented).frame(width: 392)
             .padding(.vertical, 12)
-            switch selection {
+            switch app.settingsTab {
             case .general: general
+            case .search: search
             case .shortcuts: ShortcutSettings(app: app)
             case .about: AboutView()
             }
         }
         .frame(width: 510, height: 610)
-        .onChange(of: selection) { app.shortcuts.cancel() }
+        .onChange(of: app.settingsTab) { app.shortcuts.cancel() }
     }
 
     private var general: some View {
@@ -166,6 +172,75 @@ struct SettingsView: View {
     }
 }
 
+extension SettingsView {
+    private var search: some View {
+        Form {
+            Section {
+                Label("Find files and folders by name", systemImage: "magnifyingglass")
+                    .font(.headline)
+                Text(
+                    "The launcher uses Spotlight. Check the folders you want to include. macOS asks for permission only if needed."
+                )
+                .foregroundStyle(.secondary)
+            }
+            Section("Folder access") {
+                ForEach(SearchFolder.allCases, id: \.self) { folder in
+                    LabeledContent {
+                        if checking == folder {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            if allowed.contains(folder) {
+                                Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                            }
+                            Button(allowed.contains(folder) || errors[folder] != nil ? "Check Again" : "Allow Access…")
+                            {
+                                request(folder)
+                            }
+                            .disabled(checking != nil)
+                            .accessibilityLabel("Check access to \(folder.rawValue)")
+                        }
+                    } label: {
+                        Label(folder.rawValue, systemImage: "folder")
+                        if let error = errors[folder] { Text(error).foregroundStyle(.secondary) }
+                    }
+                }
+            }
+            Section {
+                Button("Open Files & Folders Settings…") {
+                    if let url = URL(
+                        string: "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders")
+                    {
+                        NSWorkspace.shared.open(url)
+                    }
+                }
+            } footer: {
+                Text(
+                    "If you declined a request, enable the folder under OwlGlass in System Settings, then search again."
+                )
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func request(_ folder: SearchFolder) {
+        guard checking == nil else { return }
+        checking = folder
+        allowed.remove(folder)
+        errors[folder] = nil
+        Task {
+            defer { checking = nil }
+            do {
+                try await SearchFolder.requestAccess(to: folder.url)
+                allowed.insert(folder)
+            } catch let error as POSIXError where error.code == .EPERM || error.code == .EACCES {
+                errors[folder] = "Access denied. Check System Settings."
+            } catch {
+                errors[folder] = error.localizedDescription
+            }
+        }
+    }
+}
+
 private struct AboutView: View {
     private static let repository = URL(string: "https://github.com/nadimkobeissi/owlglass")!
 
@@ -223,9 +298,10 @@ private struct AboutView: View {
     }
 }
 
-extension SnapCommand {
+extension ShortcutAction {
     fileprivate var symbol: String {
         switch self {
+        case .launcher: "magnifyingglass"
         case .left: "rectangle.lefthalf.filled"
         case .right: "rectangle.righthalf.filled"
         case .fill: "rectangle.inset.filled"
@@ -251,7 +327,7 @@ private struct ShortcutSettings: View {
             }
 
             Section {
-                ForEach(SnapCommand.allCases, id: \.self) { command in
+                ForEach(ShortcutAction.allCases, id: \.self) { command in
                     HStack {
                         Label(command.title, systemImage: command.symbol)
                         Spacer()
@@ -282,7 +358,7 @@ private struct ShortcutSettings: View {
                         .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
                 }
             } header: {
-                Text("Move the focused window")
+                Text("Launcher and window shortcuts")
             } footer: {
                 Text(
                     shortcuts.recording != nil

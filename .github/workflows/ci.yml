@@ -48,6 +48,7 @@ jobs:
           test -x "$app/Contents/Frameworks/MediaRemoteAdapter.framework/MediaRemoteAdapter"
           cmp ThirdParty/MediaRemoteAdapter/run.pl "$app/Contents/Resources/run.pl"
           cmp ThirdParty/MediaRemoteAdapter/MediaRemoteAdapter-LICENSE.txt "$app/Contents/Resources/MediaRemoteAdapter-LICENSE.txt"
-          for key in NSCalendarsFullAccessUsageDescription NSRemindersFullAccessUsageDescription NSAppleEventsUsageDescription; do
+          for key in NSCalendarsFullAccessUsageDescription NSRemindersFullAccessUsageDescription NSAppleEventsUsageDescription \
+            NSDocumentsFolderUsageDescription NSDesktopFolderUsageDescription NSDownloadsFolderUsageDescription; do
             test -n "$(plutil -extract "$key" raw "$app/Contents/Info.plist")"
           done

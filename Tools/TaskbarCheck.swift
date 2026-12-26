@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import AppKit
+import Carbon.HIToolbox
 
 /// Exercise the production panel with AppKit events delivered only to the
 /// test window. No global input, other apps, or real user pins are needed.
@@ -108,9 +109,88 @@ final class TaskbarCheck: NSObject, NSApplicationDelegate {
         check("Cancel by dragging away", bar.contents.pins.count == 1)
         await drag(pin(0), task(3))
         check("Unpin app", bar.contents.pins.isEmpty)
+        await checkLauncherLifecycle(at: bar)
         bar.close()
         await checkPopup()
+        await checkLauncher()
         exit(failures == 0 ? 0 : 1)
+    }
+
+    private func checkLauncherLifecycle(at bar: BarController) async {
+        controller.togglePopup(.launcher, at: bar)
+        defer { controller.dismissPopup() }
+        try? await Task.sleep(for: .milliseconds(260))
+        guard let panel = NSApp.windows.compactMap({ $0 as? TaskbarPopup }).first(where: \.isVisible),
+            let editor = panel.firstResponder as? NSTextView
+        else {
+            check("Controller presents a focused launcher", false)
+            return
+        }
+        editor.insertText("1+1", replacementRange: editor.selectedRange())
+        try? await Task.sleep(for: .milliseconds(40))
+        press(kVK_Escape, "\u{1B}", in: panel)
+        try? await Task.sleep(for: .milliseconds(80))
+        check("Escape dismisses with a pending search", !panel.isVisible && !bar.presenting)
+        controller.dismissPopup()
+        controller.togglePopup(.launcher, at: bar)
+        try? await Task.sleep(for: .milliseconds(160))
+        let current = NSApp.windows.compactMap { $0 as? TaskbarPopup }.first(where: \.isVisible)
+        check("Reopening starts with an empty search", (current?.firstResponder as? NSTextView)?.string == "")
+        controller.togglePopup(.launcher, at: bar)
+        check("A second invocation closes the launcher", current?.isVisible == false && !bar.presenting)
+    }
+
+    private func press(_ code: Int, _ characters: String, in panel: TaskbarPopup) {
+        guard
+            let event = NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
+                context: nil, characters: characters, charactersIgnoringModifiers: characters,
+                isARepeat: false, keyCode: UInt16(code))
+        else { exit(2) }
+        panel.sendEvent(event)
+    }
+
+    private func checkLauncher() async {
+        let panel = TaskbarPopup(.launcher)
+        let state = LauncherState(app: controller)
+        var submitted: SearchHit?
+        panel.navigate = state.move
+        panel.place(at: CGRect(x: 120, y: 180, width: 440, height: 508))
+        panel.host(LauncherView(state: state) { submitted = $0 })
+        panel.present()
+        defer { panel.close() }
+        try? await Task.sleep(for: .milliseconds(260))
+        guard let editor = panel.firstResponder as? NSTextView else {
+            check("Launcher focuses search on open", false)
+            return
+        }
+
+        editor.insertText("1+1", replacementRange: editor.selectedRange())
+        try? await Task.sleep(for: .milliseconds(60))
+        check("Launcher calculates as you type", state.current == .calculation("2"))
+
+        // Simulate a result arriving after the field has installed its submit handler.
+        let item = ApplicationItem(url: URL(filePath: "/System/Applications/Preview.app"), name: "1+1")
+        controller.preferences.pinList = PinList(applications: [item])
+        defer { controller.preferences.pinList = PinList() }
+        try? await Task.sleep(for: .milliseconds(100))
+        press(kVK_DownArrow, "\u{F701}", in: panel)
+        check("Down arrow selects the new result", state.current == .application(item))
+        press(kVK_Return, "\r", in: panel)
+        try? await Task.sleep(for: .milliseconds(60))
+        check("Return submits the highlighted result", submitted == .application(item))
+        press(kVK_DownArrow, "\u{F701}", in: panel)
+        check("Down wraps to the first result", state.current == .calculation("2"))
+        press(kVK_UpArrow, "\u{F700}", in: panel)
+        check("Up wraps to the last result", state.current == .application(item))
+        editor.selectAll(nil)
+        editor.insertText("15% * 80", replacementRange: editor.selectedRange())
+        try? await Task.sleep(for: .milliseconds(40))
+        check("An edit clears the prior selection", state.current == .calculation("12") && state.selection == nil)
+        press(kVK_Return, "\r", in: panel)
+        try? await Task.sleep(for: .milliseconds(60))
+        check("Return submits the latest calculation", submitted == .calculation("12"))
     }
 
     private func checkPopup() async {

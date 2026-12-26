@@ -42,6 +42,7 @@
 		6F0F199FED476B8C9C42ACE6 /* WindowArea.swift in Sources */ = {isa = PBXBuildFile; fileRef = C922D26A3700C6D5EF36D2BF /* WindowArea.swift */; };
 		767A06439CDE59765F4F019C /* DragSnapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = EABBC5E6E57FA2C62E1624A8 /* DragSnapper.swift */; };
 		77171225E828D07B002459DF /* DashboardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 492A05A7C9DF6FF2C844B3B7 /* DashboardTests.swift */; };
+		7B8EDE17289924ACF428A4C1 /* Calculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5DE10771CDC9EAF9817A2DF /* Calculator.swift */; };
 		824FA8E3A10AA835DA9B102F /* BarLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DDE01B217449AE68EB6C033 /* BarLayout.swift */; };
 		86B2006832042767299E9703 /* MediaRemoteAdapter-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 89378A933715FE1F31858A3B /* MediaRemoteAdapter-LICENSE.txt */; };
 		8B0900B58664B73224B07669 /* DesktopSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55EEBC2406FF9D04478BC37B /* DesktopSession.swift */; };
@@ -57,9 +58,12 @@
 		9AA5C437BE7CE808D161EA91 /* WindowCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38C78881420552646AA73B7A /* WindowCatalog.swift */; };
 		A02D51E5DB743EABB43E2502 /* LauncherIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BA27F8BAD84A34A05DACBC6 /* LauncherIndex.swift */; };
 		A0A504283DD7482DFA54A2D8 /* Agenda.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DECE6643EA23FD21F6692E9 /* Agenda.swift */; };
+		A0F7E771F061901813B48EC0 /* SpotlightTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B9F6F55EF778CA1AA5882EB /* SpotlightTests.swift */; };
+		A19AE94A30C645668397DC0D /* Calculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5DE10771CDC9EAF9817A2DF /* Calculator.swift */; };
 		A5FC7DE97FCC28887E1A5525 /* Desktop.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AC1734328C616DE504ED44C /* Desktop.swift */; };
 		AA420998951620B350D273E7 /* LauncherIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BA27F8BAD84A34A05DACBC6 /* LauncherIndex.swift */; };
 		AD7463CD2BEF96990F73C80C /* MediaRemoteStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55324FEB5414EFC0D2B3C98E /* MediaRemoteStream.swift */; };
+		AEF3A5A61179EAC0B271476A /* SpotlightSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0F4835F1EE6CB845CF19FB7 /* SpotlightSearch.swift */; };
 		B0365B959A9941CBD204508D /* MediaRemoteAdapter.h in Headers */ = {isa = PBXBuildFile; fileRef = D863E75CF1F9D5D031D6CCAA /* MediaRemoteAdapter.h */; };
 		B0C6BB675387E04D23C304AB /* Preferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FC203382E3C94C91507C294 /* Preferences.swift */; };
 		B1DC140A95AD751061C330EF /* TaskbarPins.swift in Sources */ = {isa = PBXBuildFile; fileRef = E29FD9627C8B8E64CCC65405 /* TaskbarPins.swift */; };
@@ -71,6 +75,7 @@
 		C5702B7C9268F4AA6686385A /* MediaRemoteStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55324FEB5414EFC0D2B3C98E /* MediaRemoteStream.swift */; };
 		C8BB909B46A0A90359E3BEE1 /* GlobalShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8934BE26A0776F06B24147CD /* GlobalShortcuts.swift */; };
 		CE684641783105B4297A8E50 /* run.pl in Resources */ = {isa = PBXBuildFile; fileRef = B5979EFAFCC9137FF138B695 /* run.pl */; };
+		CF88965FFE8CEA147F72FEA1 /* SpotlightSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0F4835F1EE6CB845CF19FB7 /* SpotlightSearch.swift */; };
 		D1DA0E94715A82BD2D113B4E /* Shortcut.swift in Sources */ = {isa = PBXBuildFile; fileRef = 546E8533677307DB486661D5 /* Shortcut.swift */; };
 		D9C18271BCA2673B5D8FEC2A /* AgendaStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61C709F0205A89099041108F /* AgendaStore.swift */; };
 		DFFB564550DAF1F58735B516 /* PlayerCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A3133A9A3A503AC853A2000 /* PlayerCard.swift */; };
@@ -141,6 +146,7 @@
 		84FDB505B9A5FC84F854CC2C /* MediaRemoteAdapter.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = MediaRemoteAdapter.m; sourceTree = "<group>"; };
 		8934BE26A0776F06B24147CD /* GlobalShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalShortcuts.swift; sourceTree = "<group>"; };
 		89378A933715FE1F31858A3B /* MediaRemoteAdapter-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "MediaRemoteAdapter-LICENSE.txt"; sourceTree = "<group>"; };
+		8B9F6F55EF778CA1AA5882EB /* SpotlightTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpotlightTests.swift; sourceTree = "<group>"; };
 		8DE8C77899607BBDA6CF4E2F /* TimerCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerCard.swift; sourceTree = "<group>"; };
 		914550C09D32FB70CA89ACC0 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		922C78C0EBFDB713623AE38C /* OwlGlassIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OwlGlassIcon.swift; sourceTree = "<group>"; };
@@ -155,10 +161,12 @@
 		C84EAF3846C69E33DF671397 /* MediaRemoteAdapterKeys.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = MediaRemoteAdapterKeys.m; sourceTree = "<group>"; };
 		C922D26A3700C6D5EF36D2BF /* WindowArea.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowArea.swift; sourceTree = "<group>"; };
 		D25762BD2FE2B1B6C47D38FD /* MediaRemote.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MediaRemote.h; sourceTree = "<group>"; };
+		D5DE10771CDC9EAF9817A2DF /* Calculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Calculator.swift; sourceTree = "<group>"; };
 		D863E75CF1F9D5D031D6CCAA /* MediaRemoteAdapter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MediaRemoteAdapter.h; sourceTree = "<group>"; };
 		DB5BECA8D2CB659616894057 /* BarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarView.swift; sourceTree = "<group>"; };
 		E29FD9627C8B8E64CCC65405 /* TaskbarPins.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskbarPins.swift; sourceTree = "<group>"; };
 		EABBC5E6E57FA2C62E1624A8 /* DragSnapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DragSnapper.swift; sourceTree = "<group>"; };
+		F0F4835F1EE6CB845CF19FB7 /* SpotlightSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpotlightSearch.swift; sourceTree = "<group>"; };
 		F5922EBA9704F5C8C7CE8B0C /* UpgradeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpgradeTests.swift; sourceTree = "<group>"; };
 		F958595C3DBDD0D0FCD71715 /* Countdown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Countdown.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -181,6 +189,7 @@
 			children = (
 				492A05A7C9DF6FF2C844B3B7 /* DashboardTests.swift */,
 				09CF20789734EA426B52C665 /* OwlGlassTests.swift */,
+				8B9F6F55EF778CA1AA5882EB /* SpotlightTests.swift */,
 				F5922EBA9704F5C8C7CE8B0C /* UpgradeTests.swift */,
 			);
 			path = Tests;
@@ -257,6 +266,7 @@
 			children = (
 				9DECE6643EA23FD21F6692E9 /* Agenda.swift */,
 				1DDE01B217449AE68EB6C033 /* BarLayout.swift */,
+				D5DE10771CDC9EAF9817A2DF /* Calculator.swift */,
 				F958595C3DBDD0D0FCD71715 /* Countdown.swift */,
 				981A8C3289B5B15C38AD48BE /* DockSettings.swift */,
 				4BA27F8BAD84A34A05DACBC6 /* LauncherIndex.swift */,
@@ -283,6 +293,7 @@
 				49DDFD249D15A5B5988AD657 /* MinimizeButtons.swift */,
 				253A78E3B91261F632CDD453 /* NowPlaying.swift */,
 				13E6886776163DFA794DDF78 /* PlayerAutomation.swift */,
+				F0F4835F1EE6CB845CF19FB7 /* SpotlightSearch.swift */,
 				7481B5E2D6730826E8578DB6 /* WindowProbe.swift */,
 			);
 			path = Tracking;
@@ -444,6 +455,7 @@
 				D9C18271BCA2673B5D8FEC2A /* AgendaStore.swift in Sources */,
 				824FA8E3A10AA835DA9B102F /* BarLayout.swift in Sources */,
 				6DBB108720C49EC201D7FB0E /* BarView.swift in Sources */,
+				7B8EDE17289924ACF428A4C1 /* Calculator.swift in Sources */,
 				2ED76A92D64CA6BD13341BE6 /* Countdown.swift in Sources */,
 				BD73A04EAF76839E6C0C98D8 /* DashboardView.swift in Sources */,
 				305460ABE943A3389015263C /* Desktop.swift in Sources */,
@@ -471,6 +483,7 @@
 				298E7F3E25EC319542E73529 /* SettingsView.swift in Sources */,
 				24485D140289691D62AC94BA /* Shortcut.swift in Sources */,
 				2F1C1AD744832F3A933C2B6D /* SnapLayout.swift in Sources */,
+				AEF3A5A61179EAC0B271476A /* SpotlightSearch.swift in Sources */,
 				B1DC140A95AD751061C330EF /* TaskbarPins.swift in Sources */,
 				B81A5EE06FE5C4B809838F7F /* TimerCard.swift in Sources */,
 				6F0F199FED476B8C9C42ACE6 /* WindowArea.swift in Sources */,
@@ -486,6 +499,7 @@
 				4FA947095EC4DDDC9D4CC2BF /* Agenda.swift in Sources */,
 				8E2BCBD059FCD08446A9B660 /* AgendaStore.swift in Sources */,
 				4178A009B8D58F299A99A3A5 /* BarLayout.swift in Sources */,
+				A19AE94A30C645668397DC0D /* Calculator.swift in Sources */,
 				39D5B5C522427F59EB5D3181 /* Countdown.swift in Sources */,
 				77171225E828D07B002459DF /* DashboardTests.swift in Sources */,
 				A5FC7DE97FCC28887E1A5525 /* Desktop.swift in Sources */,
@@ -503,6 +517,8 @@
 				93E6721AAEF3A4D792179038 /* PlayerAutomation.swift in Sources */,
 				D1DA0E94715A82BD2D113B4E /* Shortcut.swift in Sources */,
 				EF33C32EA552BCC929CB4637 /* SnapLayout.swift in Sources */,
+				CF88965FFE8CEA147F72FEA1 /* SpotlightSearch.swift in Sources */,
+				A0F7E771F061901813B48EC0 /* SpotlightTests.swift in Sources */,
 				58C3BDB20B9DC93EEF1564FD /* TaskbarPins.swift in Sources */,
 				910235B3A6598025A62D0F6C /* UpgradeTests.swift in Sources */,
 				E4432689EE535710CE991B6B /* WindowArea.swift in Sources */,
@@ -550,6 +566,9 @@
 				INFOPLIST_KEY_LSUIElement = YES;
 				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Show and control playback in Music or Spotify when you select that player.";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Show your schedule and add events from the clock dashboard.";
+				INFOPLIST_KEY_NSDesktopFolderUsageDescription = "Include files and folders from your Desktop in launcher search results.";
+				INFOPLIST_KEY_NSDocumentsFolderUsageDescription = "Include files and folders from Documents in launcher search results.";
+				INFOPLIST_KEY_NSDownloadsFolderUsageDescription = "Include files and folders from Downloads in launcher search results.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Nadim Kobeissi";
 				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "Show, add and complete reminders from the clock dashboard.";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -676,6 +695,9 @@
 				INFOPLIST_KEY_LSUIElement = YES;
 				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Show and control playback in Music or Spotify when you select that player.";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Show your schedule and add events from the clock dashboard.";
+				INFOPLIST_KEY_NSDesktopFolderUsageDescription = "Include files and folders from your Desktop in launcher search results.";
+				INFOPLIST_KEY_NSDocumentsFolderUsageDescription = "Include files and folders from Documents in launcher search results.";
+				INFOPLIST_KEY_NSDownloadsFolderUsageDescription = "Include files and folders from Downloads in launcher search results.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Nadim Kobeissi";
 				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "Show, add and complete reminders from the clock dashboard.";
 				LD_RUNPATH_SEARCH_PATHS = (

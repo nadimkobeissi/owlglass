@@ -134,6 +134,135 @@ struct PlaybackTests {
         #expect(paused.position(at: .now) == 4)
     }
 
+    private let start = Date(timeIntervalSince1970: 1000)
+
+    private func snapshot(
+        _ position: Double, rate: Double = 1, after seconds: Double = 0, player: String = "Sample",
+        title: String = "Test", duration: Double = 200, artwork: Data? = nil
+    ) -> Playback {
+        Playback(
+            source: player, bundleID: player, title: title, artist: "Artist",
+            duration: duration, elapsed: position, timestamp: start.addingTimeInterval(seconds), rate: rate,
+            artwork: artwork)
+    }
+
+    @Test func seekDoesNotBounceBackWhileThePlayerCatchesUp() {
+        var state = PlaybackState()
+        state.receive(snapshot(10), at: start)
+        _ = state.apply(.seek(120), at: start)
+        #expect(state.track?.position(at: start) == 120)
+        state.receive(snapshot(10.25, after: 0.25), at: start.addingTimeInterval(0.25))
+        #expect(state.pending)
+        #expect(state.track?.position(at: start.addingTimeInterval(0.5)) == 120.5)
+        state.receive(snapshot(120.4, after: 0.5), at: start.addingTimeInterval(0.5))
+        #expect(!state.pending)
+        state.receive(snapshot(10.1, after: 0.1), at: start.addingTimeInterval(0.6))
+        #expect(state.track?.position(at: start.addingTimeInterval(1)) == 121)
+    }
+
+    @Test func pauseResumeKeepsPositionAndPlaybackSpeed() {
+        var state = PlaybackState()
+        state.receive(snapshot(10, rate: 1.5), at: start)
+        _ = state.apply(.toggle, at: start.addingTimeInterval(2))
+        #expect(state.track?.playing == false)
+        #expect(state.track?.position(at: start.addingTimeInterval(4)) == 13)
+        state.receive(snapshot(13, rate: 0, after: 2), at: start.addingTimeInterval(3))
+        #expect(!state.pending)
+        _ = state.apply(.toggle, at: start.addingTimeInterval(5))
+        #expect(state.track?.playing == true)
+        #expect(state.track?.position(at: start.addingTimeInterval(7)) == 16)
+    }
+
+    @Test func overlappingControlsKeepTheLastSeekAndPlayState() {
+        var state = PlaybackState()
+        state.receive(snapshot(10), at: start)
+        _ = state.apply(.seek(80), at: start)
+        _ = state.apply(.toggle, at: start.addingTimeInterval(0.25))
+        _ = state.apply(.seek(45), at: start.addingTimeInterval(0.5))
+        let now = start.addingTimeInterval(1)
+        state.receive(snapshot(80, after: 0.25), at: now)
+        state.receive(snapshot(80.25, rate: 0, after: 0.5), at: now)
+        #expect(state.track?.position(at: now) == 45 && state.track?.playing == false)
+        #expect(state.pending)
+        state.receive(snapshot(45, rate: 0, after: 0.75), at: now)
+        #expect(!state.pending)
+        state.revert()
+        #expect(state.track?.position(at: now) == 45)
+    }
+
+    @Test func ignoredCommandsAndSourceChangesReconcile() {
+        var state = PlaybackState()
+        state.receive(snapshot(30, rate: 0), at: start)
+        _ = state.apply(.seek(320), at: start)
+        #expect(state.track?.elapsed == 200)
+        state.revert()
+        #expect(state.track?.elapsed == 30)
+        _ = state.apply(.toggle, at: start)
+        state.receive(snapshot(17, rate: 0, player: "Other"), at: start)
+        #expect(!state.pending)
+        #expect(state.track?.elapsed == 17 && state.track?.playing == false)
+        state.receive(nil)
+        #expect(state.track == nil)
+        let toggled = state.apply(.toggle)
+        #expect(!toggled)
+    }
+
+    @Test func transientMetadataGapsKeepTheCardStable() {
+        var state = PlaybackState()
+        let artwork = Data([1, 2, 3])
+        state.receive(snapshot(5, artwork: artwork), at: start)
+        state.receive(snapshot(5, rate: 0, duration: 0), at: start.addingTimeInterval(9))
+        #expect(state.track?.position(at: start.addingTimeInterval(10)) == 14)
+        #expect(state.track?.artwork == artwork)
+        #expect(state.track?.duration == 200)
+        state.receive(snapshot(0, player: "Live", duration: 0), at: start)
+        #expect(state.track?.duration == 0 && state.track?.artwork == nil)
+        let sought = state.apply(.seek(5))
+        #expect(!sought)
+    }
+
+    @Test func repeatedTimestampsAndMissingPositionsPreserveProgress() throws {
+        var state = PlaybackState()
+        state.receive(snapshot(5), at: start)
+        state.receive(snapshot(5, rate: 0), at: start.addingTimeInterval(10))
+        state.receive(snapshot(5, rate: 0), at: start.addingTimeInterval(11))
+        #expect(state.track?.elapsed == 15)
+        state.receive(snapshot(5), at: start.addingTimeInterval(20))
+        let now = start.addingTimeInterval(22)
+        let data = Data(
+            #"{"payload":{"title":"Test","artist":"Artist","bundleIdentifier":"Sample","isPlaying":true,"playbackRate":0}}"#
+                .utf8)
+        state.receive(try Playback.decode(data, now: now), at: now)
+        #expect(state.track?.playing == true)
+        #expect(state.track?.position(at: now) == 17)
+        #expect(state.track?.duration == 200)
+    }
+
+    @Test func pauseAloneDoesNotConfirmAnIgnoredSeek() {
+        var state = PlaybackState()
+        state.receive(snapshot(30), at: start)
+        let now = start.addingTimeInterval(2)
+        _ = state.apply(.seek(100), at: now)
+        _ = state.apply(.toggle, at: now)
+        state.receive(snapshot(30, rate: 0), at: now)
+        #expect(state.pending)
+        #expect(state.track?.elapsed == 100)
+        state.revert()
+        #expect(state.track?.elapsed == 32)
+        #expect(state.track?.playing == false)
+    }
+
+    @Test func lateReportAfterSkipCannotRestorePreviousTrack() {
+        var state = PlaybackState()
+        state.receive(snapshot(42), at: start)
+        let now = start.addingTimeInterval(1)
+        state.receive(snapshot(0, after: 1, title: "Next"), at: now)
+        state.receive(snapshot(42), at: now)
+        #expect(state.track?.title == "Next")
+        state.receive(snapshot(5, player: "Other", title: "New source"), at: now)
+        #expect(state.track?.title == "New source")
+    }
+
     @Test func arbitraryPipeBoundariesAndClear() {
         let data = Data("\(sample)\nNIL\n\(sample)\n".utf8)
         for width in [1, 7, 64, data.count] {

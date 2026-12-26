@@ -12,7 +12,7 @@ ifneq ($(strip $(DEVELOPMENT_TEAM)),)
 SIGNING = CODE_SIGN_IDENTITY="Apple Development" DEVELOPMENT_TEAM="$(DEVELOPMENT_TEAM)"
 endif
 
-.PHONY: build run test icons check-placement check-controls check-desktop check-drag benchmark benchmark-titles lint
+.PHONY: build run test icons check-placement check-controls check-desktop check-drag check-launcher benchmark benchmark-titles lint
 build:
 	$(XCODE) -configuration Release $(SIGNING) CONFIGURATION_BUILD_DIR="$(CURDIR)/dist" build
 
@@ -48,6 +48,11 @@ check-drag:
 	mkdir -p .build
 	xcrun --sdk macosx swiftc -swift-version 6 -parse-as-library OwlGlass/Core/*.swift OwlGlass/Tracking/*.swift OwlGlass/Interface/*.swift OwlGlass/Preferences.swift OwlGlass/DockSession.swift OwlGlass/OwlGlassController.swift Tools/TaskbarCheck.swift -o .build/TaskbarCheck
 	.build/TaskbarCheck
+
+check-launcher:
+	mkdir -p .build
+	xcrun --sdk macosx swiftc -swift-version 6 -parse-as-library OwlGlass/Core/*.swift OwlGlass/Tracking/SpotlightSearch.swift Tools/LauncherCheck.swift -o .build/LauncherCheck
+	.build/LauncherCheck
 
 lint:
 	xcrun swift-format lint --strict --recursive OwlGlass Tests Tools

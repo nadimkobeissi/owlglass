@@ -195,8 +195,13 @@ static void processNowPlayingInfo(NSDictionary *nowPlayingInfo, BOOL isPlaying, 
 // Fetches all necessary information (track info, playing state, PID)
 // and passes it to the processing function.
 static void fetchAndProcess(int pid) {
+    // The callbacks share our serial queue, but different fetches can finish
+    // out of order. Never publish an older snapshot over a newer request.
+    static uint64_t latest = 0;
+    uint64_t request = ++latest;
     MRMediaRemoteGetNowPlayingInfo(_queue, ^(CFDictionaryRef information) {
         @autoreleasepool {
+            if (request != latest) return;
             if (information == NULL) {
                 printOut(@"NIL");
                 return;
@@ -204,7 +209,9 @@ static void fetchAndProcess(int pid) {
             NSDictionary *infoDict = [(__bridge NSDictionary *)information copy];
             MRMediaRemoteGetNowPlayingApplicationIsPlaying(_queue, ^(Boolean isPlaying) {
                 @autoreleasepool {
+                    if (request != latest) return;
                     void (^processWithPid)(int) = ^(int finalPid) {
+                        if (request != latest) return;
                         if (finalPid > 0) {
                             __block bool appFound = false;
                             appForPID(finalPid, ^(NSRunningApplication *process) {
@@ -246,7 +253,9 @@ static void executeInlineCommand(NSString *line) {
     NSArray<NSString *> *parts = [trimmed componentsSeparatedByString:@" "];
     NSString *cmd = parts[0];
 
-    if ([cmd isEqualToString:@"play"]) {
+    if ([cmd isEqualToString:@"refresh"]) {
+        fetchAndProcess(0);
+    } else if ([cmd isEqualToString:@"play"]) {
         MRMediaRemoteSendCommand(kMRPlay, nil);
     } else if ([cmd isEqualToString:@"pause"]) {
         MRMediaRemoteSendCommand(kMRPause, nil);

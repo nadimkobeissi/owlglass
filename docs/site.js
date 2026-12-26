@@ -5,11 +5,13 @@ appearance.addEventListener('click', () => {
 });
 
 const setup = document.querySelector('dialog');
-document.querySelector('.get').addEventListener('click', event => {
-  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-  event.preventDefault();
-  setup.showModal();
-});
+for (const link of document.querySelectorAll('[aria-haspopup="dialog"]')) {
+  link.addEventListener('click', event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    setup.showModal();
+  });
+}
 setup.addEventListener('click', event => {
   if (event.target !== setup) return;
   const { left, right, top, bottom } = setup.getBoundingClientRect();
@@ -24,18 +26,22 @@ const preview = demo.querySelector('.preview');
 const thumbnails = document.querySelector('#thumbnails').content;
 const launcher = demo.querySelector('.launcher');
 const search = demo.querySelector('#search');
-const input = search.querySelector('input');
-const results = search.querySelector('.results');
+const launcherDemo = setupLauncher(document.querySelector('.launcher-panel'), tasks, activate);
 const clock = demo.querySelector('.clock');
 const dashboardPopup = demo.querySelector('.dashboard-popup');
 const stage = document.querySelector('.dashboard-stage');
 const panel = stage.querySelector('.dashboard-panel');
 const dashboard = setupDashboard(panel, clock);
+const workspace = setupDesktop(document.querySelector('.hero'), tasks, thumbnails, activate, closePopups);
 let previewTimer;
 
 function closePopups() {
   clearTimeout(previewTimer);
-  preview.hidden = search.hidden = true;
+  preview.hidden = true;
+  if (!search.hidden) {
+    search.hidden = true;
+    launcherDemo.restore();
+  }
   if (!dashboardPopup.hidden) {
     dashboardPopup.hidden = true;
     stage.append(panel);
@@ -64,14 +70,15 @@ function showPreview(task) {
   preview.hidden = false;
 }
 
-function activate(task, toggle) {
+function activate(task, toggle, previewWindow = true) {
   closePopups();
-  const minimize = toggle && task.getAttribute('aria-pressed') === 'true';
+  const minimize = toggle && !workspace.cleared && task.getAttribute('aria-pressed') === 'true';
   tasks.forEach(item => item.setAttribute('aria-pressed', item === task && !minimize));
   task.classList.toggle('minimized', minimize);
   demo.querySelector(':scope > [role="status"]').textContent = task.textContent.trim() +
     (minimize ? ' minimized' : ' active');
-  showPreview(task);
+  workspace.select(task, minimize);
+  if (previewWindow && !workspace.playing) showPreview(task);
 }
 
 for (const task of tasks) {
@@ -94,53 +101,20 @@ for (const task of tasks) {
   task.addEventListener('click', () => activate(task, true));
 }
 
-// The launcher searches only the example windows on this page.
-function filterWindows() {
-  const query = input.value.trim().toLowerCase();
-  results.replaceChildren();
-  for (const task of tasks) {
-    const title = task.textContent.trim();
-    const app = task.dataset.app;
-    if (!(title + ' ' + app).toLowerCase().includes(query)) continue;
-    const result = document.createElement('button');
-    const icon = task.querySelector('img').cloneNode();
-    icon.width = icon.height = 32;
-    icon.alt = '';
-    const subtitle = document.createElement('small');
-    subtitle.textContent = title === app ? '' : app;
-    result.append(icon, title, subtitle);
-    result.addEventListener('click', () => {
-      task.focus({ preventScroll: true });
-      activate(task, false);
-    });
-    results.append(result);
-  }
-  search.querySelector('p').hidden = results.childElementCount > 0;
-}
-
-launcher.addEventListener('click', () => {
+function toggleLauncher() {
   const open = search.hidden;
   closePopups();
-  if (!open) return;
-  search.hidden = false;
-  launcher.setAttribute('aria-expanded', 'true');
-  input.value = '';
-  filterWindows();
-  input.focus();
-});
-input.addEventListener('input', filterWindows);
-search.addEventListener('keydown', event => {
-  if (event.key === 'Enter' && event.target === input) {
-    event.preventDefault();
-    results.firstElementChild?.click();
+  if (!open) {
+    launcher.focus({ preventScroll: true });
     return;
   }
-  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-  event.preventDefault();
-  const items = [input, ...results.children];
-  const next = items.indexOf(event.target) + (event.key === 'ArrowDown' ? 1 : -1);
-  items[(next + items.length) % items.length].focus({ preventScroll: true });
-});
+  search.hidden = false;
+  launcher.setAttribute('aria-expanded', 'true');
+  launcherDemo.show(search);
+  demo.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  search.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+}
+launcher.addEventListener('click', toggleLauncher);
 
 const compactView = window.matchMedia('(max-width: 680px)');
 let clockTimer;
@@ -205,8 +179,23 @@ document.addEventListener('focusin', event => {
   else if (!dashboardPopup.hidden && !dashboardPopup.contains(event.target) && event.target !== clock) closePopups();
 });
 document.addEventListener('keydown', event => {
+  if (event.isComposing || event.defaultPrevented || setup.open) return;
+  if ((event.code === 'Space' || event.key === ' ') && event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+    if (!search.contains(event.target) && event.target.closest?.('input, select, textarea, [contenteditable]')) return;
+    event.preventDefault();
+    if (!event.repeat) toggleLauncher();
+    return;
+  }
   if (event.key !== 'Escape') return;
-  if (!search.hidden) launcher.focus({ preventScroll: true });
+  if (workspace.playing && search.hidden && dashboardPopup.hidden && !event.target.closest?.('.content')) {
+    workspace.leave();
+    return;
+  }
+  if (!search.hidden) {
+    // Keep the search field's native Escape action from clearing the restored example.
+    event.preventDefault();
+    launcher.focus({ preventScroll: true });
+  }
   if (!dashboardPopup.hidden) clock.focus({ preventScroll: true });
   closePopups();
 });

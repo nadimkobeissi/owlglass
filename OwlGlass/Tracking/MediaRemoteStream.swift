@@ -65,6 +65,10 @@ final class MediaRemoteStream {
         try input.fileHandleForWriting.write(contentsOf: Data((command.message + "\n").utf8))
     }
 
+    func requestSnapshot() throws {
+        try input.fileHandleForWriting.write(contentsOf: Data("refresh\n".utf8))
+    }
+
     func stop() {
         output.fileHandleForReading.readabilityHandler = nil
         try? input.fileHandleForWriting.close()

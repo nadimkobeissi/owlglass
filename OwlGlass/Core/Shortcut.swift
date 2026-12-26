@@ -35,7 +35,7 @@ struct Shortcut: Codable, Equatable, Sendable {
         if flags.contains(.shift) { mask |= UInt32(shiftKey) }
         let symbols = [
             kVK_LeftArrow: "←", kVK_RightArrow: "→", kVK_DownArrow: "↓",
-            kVK_UpArrow: "↑", kVK_Space: "Space", kVK_Return: "↩",
+            kVK_UpArrow: "↑", kVK_Space: "Space", kVK_Tab: "Tab", kVK_Return: "↩",
         ]
         guard let label = symbols[code] ?? text?.uppercased(), !label.isEmpty,
             label.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) })
@@ -44,32 +44,43 @@ struct Shortcut: Codable, Equatable, Sendable {
     }
 }
 
-enum SnapCommand: Int, CaseIterable, Sendable {
+enum ShortcutAction: Int, CaseIterable, Sendable {
     // Hotkey IDs 1–9 select taskbar entries and 12 is reserved for minimize.
+    case launcher = 14
     case left = 10
     case right = 11
     case fill = 13
 
-    var position: SnapPosition {
+    var position: SnapPosition? {
         switch self {
+        case .launcher: nil
         case .left: .left
         case .right: .right
         case .fill: .fill
         }
     }
 
-    var title: String { self == .fill ? "Fill Screen" : position.rawValue }
+    var title: String {
+        switch self {
+        case .launcher: "Open Launcher"
+        case .left: SnapPosition.left.rawValue
+        case .right: SnapPosition.right.rawValue
+        case .fill: "Fill Screen"
+        }
+    }
 }
 
-struct SnapShortcuts: Codable, Equatable {
-    private static let defaultsKey = "snapShortcuts"
+struct ShortcutBindings: Codable, Equatable {
+    private static let defaultsKey = "shortcutBindings"
+    var launcher: Shortcut? = Shortcut(code: UInt32(kVK_Space), mask: UInt32(optionKey), key: "Space")
     var left: Shortcut? = Shortcut(code: UInt32(kVK_LeftArrow), mask: UInt32(controlKey | optionKey), key: "←")
     var right: Shortcut? = Shortcut(code: UInt32(kVK_RightArrow), mask: UInt32(controlKey | optionKey), key: "→")
     var fill: Shortcut? = Shortcut(code: UInt32(kVK_UpArrow), mask: UInt32(controlKey | optionKey), key: "↑")
 
-    subscript(_ command: SnapCommand) -> Shortcut? {
+    subscript(_ command: ShortcutAction) -> Shortcut? {
         get {
             switch command {
+            case .launcher: launcher
             case .left: left
             case .right: right
             case .fill: fill
@@ -77,6 +88,7 @@ struct SnapShortcuts: Codable, Equatable {
         }
         set {
             switch command {
+            case .launcher: launcher = newValue
             case .left: left = newValue
             case .right: right = newValue
             case .fill: fill = newValue
@@ -89,13 +101,17 @@ struct SnapShortcuts: Codable, Equatable {
         if let data = defaults.data(forKey: defaultsKey) {
             return (try? decoder.decode(Self.self, from: data)) ?? Self()
         }
-        // Only the two-command format needs a new default. An absent key in
-        // the current format means the user deliberately cleared that shortcut.
-        guard let data = defaults.data(forKey: "halfShortcuts"),
+        // Only supply defaults for actions that didn't exist in the old format.
+        // Missing bindings for existing actions were deliberately cleared.
+        let snap = defaults.data(forKey: "snapShortcuts")
+        guard let data = snap ?? defaults.data(forKey: "halfShortcuts"),
             var previous = try? decoder.decode(Self.self, from: data)
         else { return Self() }
-        if let key = Self().fill, previous.conflict(for: key, command: .fill, numbers: false) == nil {
-            previous.fill = key
+        let added: [ShortcutAction] = snap == nil ? [.fill, .launcher] : [.launcher]
+        for action in added {
+            if let key = Self()[action], previous.conflict(for: key, command: action, numbers: false) == nil {
+                previous[action] = key
+            }
         }
         previous.save(to: defaults)
         return previous
@@ -105,23 +121,14 @@ struct SnapShortcuts: Codable, Equatable {
         if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.defaultsKey) }
     }
 
-    func conflict(for proposed: Shortcut, command: SnapCommand, numbers: Bool) -> String? {
-        for other in SnapCommand.allCases where other != command {
+    func conflict(for proposed: Shortcut, command: ShortcutAction, numbers: Bool) -> String? {
+        for other in ShortcutAction.allCases where other != command {
             if let key = self[other], proposed.matches(key) {
                 return "\(other.title) already uses this shortcut."
             }
         }
         if numbers && Shortcut.digits.indices.contains(where: { proposed.matches(.number($0)) }) {
             return "Turn off ⌥1–9 first to use that shortcut."
-        }
-        if proposed.mask == UInt32(cmdKey)
-            && [
-                kVK_ANSI_M, kVK_ANSI_Q, kVK_ANSI_H, kVK_ANSI_W, kVK_Tab, kVK_Space,
-                kVK_ANSI_C, kVK_ANSI_V, kVK_ANSI_X, kVK_ANSI_Z, kVK_ANSI_A,
-            ]
-            .contains(Int(proposed.code))
-        {
-            return "Choose a shortcut that leaves common Mac commands available."
         }
         return nil
     }

@@ -4,12 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>OwlGlass — A taskbar for your Mac</title>
-  <meta name="description" content="Switch and snap windows, pin apps, and open Now Playing, timers, Reminders and Calendar from the clock. OwlGlass is a free, open-source taskbar for macOS 26 and later.">
+  <meta name="description" content="Switch windows, find apps and files, calculate, and check your calendar. OwlGlass is a free, open-source taskbar with a launcher and clock dashboard for macOS 26 and later.">
   <link rel="icon" href="assets/favicon.png">
   <link rel="preload" href="assets/dawn.webp" as="image">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="desktop.css">
+  <link rel="stylesheet" href="launcher.css">
   <link rel="stylesheet" href="dashboard.css">
+  <script src="launcher.js" defer></script>
   <script src="dashboard.js" defer></script>
+  <script src="desktop.js" defer></script>
   <script src="site.js" defer></script>
 </head>
 <body>
@@ -22,6 +26,7 @@
         </a>
         <nav aria-label="Main">
           <a href="#features">Features</a>
+          <a href="#launcher">Launcher</a>
           <a href="#dashboard">Dashboard</a>
           <a href="#faq">FAQ</a>
           <a class="github" href="https://github.com/nadimkobeissi/owlglass">
@@ -30,6 +35,9 @@
               <path d="M3.5 12.5 12.5 3.5m-8 0h8v8"/>
             </svg>
           </a>
+          <button class="leave-demo" hidden>Exit demo
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m3 3 10 10M13 3 3 13"/></svg>
+          </button>
           <button class="appearance" type="button" role="switch" aria-label="Dark mode" aria-checked="false">
             <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="12" r="4.3"/>
@@ -43,25 +51,61 @@
       </header>
 
       <div class="intro">
-        <img class="app-icon" src="assets/owlglass.webp" alt="" width="160" height="160" fetchpriority="high">
-        <h1 id="headline">A taskbar for your Mac.</h1>
-        <p>Switch and snap windows, pin apps, and check your calendar from the taskbar.</p>
-        <a href="https://github.com/nadimkobeissi/owlglass" class="primary get" aria-haspopup="dialog">
-          <svg width="21" height="24" viewBox="0 0 24 28" aria-hidden="true">
-            <path fill="currentColor" stroke="none" d="M19.39 14.81c.04 4.15 3.65 5.53 3.69 5.55-.03.1-.58 1.98-1.9 3.93-1.14 1.68-2.34 3.35-4.21 3.39-1.84.03-2.44-1.1-4.55-1.1-2.1 0-2.77 1.06-4.51 1.13-1.81.07-3.19-1.82-4.34-3.48C1.21 20.82-.6 14.61 1.8 10.42a6.72 6.72 0 0 1 5.68-3.44c1.77-.03 3.45 1.2 4.54 1.2 1.08 0 3.12-1.49 5.26-1.27.9.04 3.42.37 5.04 2.77-.13.08-2.97 1.74-2.93 5.13ZM15.85 4.68C16.81 3.52 17.46 1.91 17.28.3c-1.38.06-3.05.93-4.04 2.08-.89 1.03-1.67 2.68-1.46 4.26 1.54.12 3.11-.79 4.07-1.96Z"/>
-          </svg>
-          Get OwlGlass
-        </a>
+        <h1 id="headline">Every window. <span>One taskbar.</span></h1>
+        <p>Switch and snap windows, find files, and plan your day from one place on your Mac.</p>
+        <div class="hero-actions">
+          <a href="https://github.com/nadimkobeissi/owlglass" class="primary get" aria-haspopup="dialog">
+            <svg width="21" height="24" viewBox="0 0 24 28" aria-hidden="true">
+              <path fill="currentColor" stroke="none" d="M19.39 14.81c.04 4.15 3.65 5.53 3.69 5.55-.03.1-.58 1.98-1.9 3.93-1.14 1.68-2.34 3.35-4.21 3.39-1.84.03-2.44-1.1-4.55-1.1-2.1 0-2.77 1.06-4.51 1.13-1.81.07-3.19-1.82-4.34-3.48C1.21 20.82-.6 14.61 1.8 10.42a6.72 6.72 0 0 1 5.68-3.44c1.77-.03 3.45 1.2 4.54 1.2 1.08 0 3.12-1.49 5.26-1.27.9.04 3.42.37 5.04 2.77-.13.08-2.97 1.74-2.93 5.13ZM15.85 4.68C16.81 3.52 17.46 1.91 17.28.3c-1.38.06-3.05.93-4.04 2.08-.89 1.03-1.67 2.68-1.46 4.26 1.54.12 3.11-.79 4.07-1.96Z"/>
+            </svg>
+            Get OwlGlass
+          </a>
+          <button class="try-demo" aria-controls="desktop" hidden>
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m8 8 6.5 14 2-5.5 5.5-2Z" fill="currentColor"/>
+              <path d="M7 1v2m-6 4h2M2.5 2.5 4 4m8-1-1.5 1.5M3 12l1.5-1.5"/>
+            </svg>
+            Try it live
+          </button>
+        </div>
         <p class="requirements">Free &amp; open source <span>·</span> macOS 26+</p>
       </div>
 
+      <div class="arrange" role="group" aria-label="Arrange demo windows" hidden>
+        <button data-layout="left" title="Left half">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M5 7h6v10H5Z" fill="currentColor" stroke="none"/></svg>
+          Left
+        </button>
+        <button data-layout="fill" title="Fill screen">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M5 7h14v10H5Z" fill="currentColor" stroke="none"/></svg>
+          Fill
+        </button>
+        <button data-layout="right" title="Right half">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M13 7h6v10h-6Z" fill="currentColor" stroke="none"/></svg>
+          Right
+        </button>
+        <button data-layout="restore" title="Restore window size">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="8" width="15" height="13" rx="3"/><path d="M8 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2"/></svg>
+          Restore
+        </button>
+        <button class="show-desktop" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="15" rx="3"/><path d="M12 18v3m-4 0h8"/></svg>
+          <span>Show desktop</span>
+        </button>
+      </div>
+      <div id="desktop" aria-label="Sample desktop" role="group"></div>
+
+      <div class="launcher-hint">
+        <h2>Launcher</h2>
+        <p>Try <b>Photos</b> to search the sample apps, windows, folders and files. Enter <b>15% × 80</b> to calculate a tip.</p>
+      </div>
       <div class="dashboard-hint">
         <h2>Clock dashboard</h2>
         <p>Start a timer, check off a reminder or add an event. This silent demo uses sample data.</p>
       </div>
       <div class="demo" role="region" aria-label="Interactive OwlGlass taskbar demo">
         <div class="taskbar glass">
-          <button class="launcher" aria-label="Search demo windows and apps" aria-expanded="false" aria-controls="search">
+          <button class="launcher" aria-label="Open launcher" aria-keyshortcuts="Alt+Space" title="Open Launcher (⌥Space)" aria-expanded="false" aria-controls="search">
             <img src="assets/owlglass.webp" width="52" height="52" alt="">
           </button>
           <div class="windows" role="group" aria-label="Example windows">
@@ -108,16 +152,7 @@
           </div>
         </div>
 
-        <div class="glass popup" id="search" hidden>
-          <label>
-            <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
-              <circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>
-            </svg>
-            <input type="search" aria-label="Search demo windows and apps" placeholder="Search windows and apps" autocomplete="off">
-          </label>
-          <div class="results"></div>
-          <p hidden>No matching windows</p>
-        </div>
+        <div class="popup" id="search" hidden></div>
         <div class="popup dashboard-popup" id="calendar" hidden></div>
 
         <div class="demo-tools">
@@ -126,8 +161,10 @@
               <path d="m8.6 8.6 5.8 13 1.8-5.3 5.4-1.9Z" fill="currentColor"/>
               <path d="M6.8 1.6v2.2M1.6 6.8h2.2M3 3l1.5 1.5m6.8-1.4L10 4.5M4.5 10 3 11.5"/>
             </svg>
-            <span class="pointer-hint">Hover to preview. Click the clock for the dashboard.</span>
-            <span class="touch-hint">Tap a window or <a href="#dashboard">try the dashboard</a></span>
+            <span class="pointer-hint">Hover to preview. Try the owl or the clock.</span>
+            <span class="touch-hint">Tap the owl to search or <a href="#dashboard">try the dashboard</a></span>
+            <span class="arrange-hint">Drag a title bar or click a task to switch.</span>
+            <span class="launcher-close-hint">Use the owl or press Escape to close.</span>
             <span class="close-hint">Click the clock or press Escape to close.</span>
           </p>
           <fieldset class="sizes">
@@ -143,31 +180,36 @@
     </section>
 
     <section class="features content" id="features" aria-labelledby="features-heading">
-      <h2 id="features-heading">Every window within reach.</h2>
+      <span class="section-name">Taskbar</span>
+      <h2 id="features-heading">Make room for work.</h2>
       <div class="feature-list">
         <article>
-          <svg viewBox="0 0 48 48" width="46" height="46" aria-hidden="true">
-            <rect x="4" y="16" width="31" height="25" rx="5"/>
-            <path d="M13 11a5 5 0 0 1 5-5h21a5 5 0 0 1 5 5v15a5 5 0 0 1-4 5M5 24h29"/>
-          </svg>
+          <div class="feature-art switch-art" aria-hidden="true">
+            <span><img src="assets/apps/notes.webp" alt="">Trip plans</span>
+            <span><img src="assets/apps/safari.webp" alt="">Lake Tahoe</span>
+            <svg viewBox="0 0 32 32"><path d="M6 3v23l6.5-6 4.8 9.5 4.7-2.4-5-9.4 9-.7Z"/></svg>
+          </div>
           <h3>Switch by window</h3>
           <p>Each window gets its own icon and title. Click to bring it forward, then click again to minimize it.</p>
           <p class="keys"><kbd>⌥</kbd><kbd>1</kbd> Switch to the first item</p>
         </article>
         <article>
-          <svg viewBox="0 0 48 48" width="46" height="46" aria-hidden="true">
-            <path d="m28 5 15 15-1.5 1.5a5 5 0 0 1-5.6 1L28 32a9.4 9.4 0 0 1-2.6 8L8 22.6a9.4 9.4 0 0 1 8-2.6l9.5-7.9a5 5 0 0 1 1-5.6L28 5ZM16.7 31.3 5 43"/>
-          </svg>
+          <div class="feature-art pin-art" aria-hidden="true">
+            <img src="assets/owlglass.webp" alt="">
+            <svg viewBox="0 0 100 70">
+              <path d="M95 60Q77 3 6 26" stroke-dasharray="4 7"/>
+              <path d="m15 12-10 14 16 6"/>
+            </svg>
+            <img src="assets/apps/photos.webp" alt="">
+          </div>
           <h3>Pin your favorites</h3>
           <p>Drag a window onto the owl to pin it. Hold Option as you drag to keep the whole app pinned, even after a restart.</p>
           <p class="keys"><kbd>⌥</kbd><b>+</b><kbd>Drag</kbd> Pin an app</p>
         </article>
         <article>
-          <svg viewBox="0 0 48 48" width="46" height="46" aria-hidden="true">
-            <rect x="3" y="8" width="42" height="32" rx="6"/>
-            <path d="M24 8v32"/>
-            <path fill="currentColor" stroke="none" opacity=".18" d="M24 8H9a6 6 0 0 0-6 6v20a6 6 0 0 0 6 6h15Z"/>
-          </svg>
+          <div class="feature-art snap-art" aria-hidden="true">
+            <span></span>
+          </div>
           <h3>Snap into place</h3>
           <p>Drag a window to either side for half the screen, a corner for a quarter, or the top to fill the space above the bar.</p>
           <p class="keys"><kbd>⌃</kbd><kbd>⌥</kbd><kbd>←</kbd> Move to the left half</p>
@@ -176,8 +218,8 @@
           <svg viewBox="0 0 48 48" width="46" height="46" aria-hidden="true">
             <circle cx="20" cy="20" r="15"/><path d="m31 31 12 12"/>
           </svg>
-          <h3>Find a window or app</h3>
-          <p>Click the owl and type a title or app name. Use the arrow keys to browse matches, then press Return to open one.</p>
+          <h3>Open the launcher</h3>
+          <p>Click the owl or press ⌥Space to search apps, windows, folders and files. Type an expression to get an instant answer.</p>
         </article>
         <article>
           <svg viewBox="0 0 48 48" width="46" height="46" aria-hidden="true">
@@ -196,8 +238,61 @@
       </div>
     </section>
 
+    <section class="launcher-feature content" id="launcher" aria-labelledby="launcher-heading">
+      <div class="launcher-intro">
+        <span class="section-name">Launcher</span>
+        <h2 id="launcher-heading">Search or calculate.</h2>
+        <p>Press <kbd>⌥ Option</kbd><kbd>Space</kbd> from any app to open the launcher on the display under your pointer. Press the shortcut again or hit Escape to close.</p>
+      </div>
+      <div class="launcher-stage">
+        <div class="launcher-panel glass" role="group" aria-label="Interactive launcher with sample files" hidden>
+          <div class="search-field">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>
+            </svg>
+            <input type="search" role="combobox" aria-label="Search sample apps, windows, folders and files or calculate"
+              placeholder="Search or calculate" autocomplete="off" spellcheck="false" autocapitalize="off"
+              aria-controls="matches" aria-expanded="true" aria-autocomplete="list" aria-describedby="search-help">
+            <button type="button" class="clear-search" aria-label="Clear search" hidden>×</button>
+          </div>
+          <div class="queries" role="group" aria-label="Try a sample search or calculation">
+            <span>Samples</span>
+            <button>Photos</button>
+            <button>2026</button>
+            <button>15% × 80</button>
+          </div>
+          <div class="results" id="matches" role="listbox" aria-label="Launcher results"></div>
+          <p class="no-matches" role="status" hidden></p>
+          <div class="folder-options" id="folder-options" hidden>
+            <b>Folder access</b>
+            <span>Choose folders to include in this demo. Only sample files are searched.</span>
+            <label>Documents <input type="checkbox" value="Documents" checked></label>
+            <label>Desktop <input type="checkbox" value="Desktop" checked></label>
+            <label>Downloads <input type="checkbox" value="Downloads" checked></label>
+          </div>
+          <div class="search-feedback" role="status"></div>
+          <div class="launcher-actions">
+            <button class="folder-access" aria-controls="folder-options" aria-expanded="false">
+              <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><use href="#folder-icon"/><path d="M12 10v7m-3.5-3.5h7"/></svg>
+              <span>Folder Access…</span>
+            </button>
+            <span id="search-help"><span class="navigate">↑↓ Navigate</span> <span class="submit-action">↵ Open</span></span>
+          </div>
+        </div>
+      </div>
+      <div class="launcher-guide">
+        <h3>Find the right match</h3>
+        <p>Start typing to see apps, windows, folders and files in that order. Use ↑ and ↓ to select a result and Return to open it. Folders open in Finder and files open in their default apps.</p>
+        <h3>Search by name</h3>
+        <p>OwlGlass uses Spotlight to find files and folders by name. Try several words in any order, with or without accents. In the demo, the paths under <strong>Lake photos.zip</strong> tell you which copy is on the Desktop.</p>
+        <h3>Copy an answer</h3>
+        <p>Type <samp>(18 + 7) * 4</samp> to see <strong>100</strong> above any matching names. Click the answer or press Return to copy it. A number on its own, like <samp>2026</samp>, stays a search.</p>
+      </div>
+    </section>
+
     <section class="dashboard content" id="dashboard" aria-labelledby="dashboard-heading">
       <div class="dashboard-intro">
+        <span class="section-name">Clock dashboard</span>
         <h2 id="dashboard-heading">Your day in the taskbar.</h2>
         <p>Click the clock to open the dashboard. Click again or press Escape to close it. The greeting uses your Mac account’s first name. Use the gear to change it or hide sections you don’t use.</p>
       </div>
@@ -322,7 +417,14 @@
     </section>
 
     <section class="faq content" id="faq" aria-labelledby="faq-heading">
-      <h2 id="faq-heading">Good to know.</h2>
+      <div class="faq-intro">
+        <span class="section-name">FAQ</span>
+        <h2 id="faq-heading">Good to know.</h2>
+        <a class="install" href="https://github.com/nadimkobeissi/owlglass" aria-haspopup="dialog">
+          Get OwlGlass
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+        </a>
+      </div>
       <div>
         <details>
           <summary>How do I install OwlGlass?</summary>
@@ -335,8 +437,28 @@
         <details>
           <summary>Which permissions does it need?</summary>
           <p>Enable <strong>Accessibility</strong> so OwlGlass can list, move and resize individual windows. Without it, you’ll see one button per app. Optional <strong>Screen Recording</strong> access enables hover thumbnails, which are off by default.</p>
+          <p>The launcher shortcut works without Accessibility. OwlGlass requests <strong>Files and Folders</strong> access separately for Documents, Desktop and Downloads when you choose each folder in Settings → Search.</p>
           <p><strong>Connect Calendar</strong> and <strong>Connect Reminders</strong> each request full access separately. You can browse dates and use timers without connecting either one. Review access in System Settings → Privacy &amp; Security.</p>
           <p>Choosing Music or Spotify directly can prompt for <strong>Automation</strong> access to the running player. Automatic mode won’t ask for it.</p>
+        </details>
+        <details>
+          <summary>Why is a file missing from the launcher?</summary>
+          <p>Choose <strong>Folder Access…</strong> in the launcher or open <strong>Settings → Search</strong>. Click <strong>Allow Access…</strong> beside Documents, Desktop or Downloads, approve the macOS prompt, then search again.</p>
+          <p>If you declined earlier, choose <strong>Open Files &amp; Folders Settings…</strong> and enable the folder under OwlGlass. Use <strong>Check Again</strong> to verify access. You can also launch OwlGlass with <samp>--search-settings</samp> to open the Search tab directly.</p>
+          <p>Spotlight must index the location. Indexed iCloud Drive and other cloud files can appear. OwlGlass skips hidden paths, app contents and most system and Library files.</p>
+          <p>Broad searches show up to 100 folders and 100 files. Try a more specific name, without the parent path. Within each group, exact names come first, followed by names that start with your query.</p>
+        </details>
+        <details>
+          <summary>Can I change Option–Space?</summary>
+          <p>Yes. In <strong>Settings → Shortcuts → Open Launcher</strong>, click the binding and press a combination with Control, Option or Command. Escape cancels and Delete clears it. <strong>Restore Default Shortcuts</strong> resets the launcher and window shortcuts together.</p>
+          <p>You can assign common Mac shortcuts such as ⌘Space if macOS makes them available. Each shortcut can have one OwlGlass action. To assign ⌥1 through ⌥9, first turn off <strong>Use ⌥1–9 for taskbar items</strong>.</p>
+          <p>If another app uses ⌥Space, click the taskbar owl or choose <strong>Open Launcher…</strong> from the menu bar owl. Upgrades keep your custom and cleared window shortcuts. If a window shortcut already uses ⌥Space, the launcher starts unassigned.</p>
+        </details>
+        <details>
+          <summary>What can I calculate in the launcher?</summary>
+          <p>Use parentheses, addition, subtraction, multiplication (<samp>*</samp> or <samp>×</samp>), division (<samp>/</samp> or <samp>÷</samp>), percentages and integer powers like <samp>2^8</samp>. For example, <samp>15% * 80</samp> gives <strong>12</strong>.</p>
+          <p>Use decimal points or your region’s decimal comma. Scientific notation like <samp>1.25E3</samp> works in expressions, and exponents for <samp>^</samp> can range from −128 to 128.</p>
+          <p>Try <samp>1+1</samp> in the demo to see the answer above <strong>1+1.pdf</strong>. Incomplete expressions and division by zero still search for matching names.</p>
         </details>
         <details>
           <summary>Where are new events and reminders saved?</summary>
@@ -372,7 +494,8 @@
         </details>
         <details>
           <summary>Does OwlGlass collect any data?</summary>
-          <p>OwlGlass has no analytics or network service. Window titles and previews stay in memory. Dashboard preferences, shortcuts, pinned app paths and Dock recovery information stay on your Mac. Calendar and Reminders use the accounts you’ve configured in macOS.</p>
+          <p>OwlGlass has no analytics or network service. The launcher matches names locally without reading document contents or saving search history. The website demo uses sample files and never searches your Mac.</p>
+          <p>Window titles and previews stay in memory. Dashboard preferences, shortcuts, pinned app paths and Dock recovery information stay on your Mac. Calendar and Reminders use the accounts you’ve configured in macOS.</p>
         </details>
       </div>
     </section>
@@ -386,6 +509,18 @@
   </footer>
 
   <svg width="0" height="0" class="sr-only" aria-hidden="true">
+    <symbol id="folder-icon" viewBox="0 0 24 24">
+      <path d="M2 6a2 2 0 0 1 2-2h5l2 2h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z"/>
+    </symbol>
+    <symbol id="file-icon" viewBox="0 0 24 24">
+      <path d="M5 4a2 2 0 0 1 2-2h7l5 5v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2ZM14 2v6h5M8.5 12h7m-7 4h7"/>
+    </symbol>
+    <symbol id="result-icon" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M8 10h8m-8 4h8" stroke="var(--paper)"/>
+    </symbol>
+    <symbol id="copy-icon" viewBox="0 0 24 24">
+      <rect x="8" y="8" width="12" height="14" rx="2"/><path d="M5 16H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/>
+    </symbol>
     <symbol id="timer-icon" viewBox="0 0 24 24">
       <circle cx="12" cy="14" r="8.5"/><path d="M12 9v5l3 2M10 2h4m-2 0v3m6 3 2-2"/>
     </symbol>
@@ -404,7 +539,7 @@
     <div data-app="Safari" class="webpage">Lake Tahoe</div>
     <div data-app="Notes" class="note">
       <b>Trip plans</b>
-      <p>Pick up the rental car</p><p>Pack a picnic</p><p>Charge the camera</p>
+      <p>Book the cabin</p><p>Pack a picnic</p><p>Charge the camera</p>
     </div>
     <div data-app="Photos" class="photo"></div>
     <div data-app="Mail" class="list">

@@ -26,7 +26,7 @@ struct PlayerCard: View {
                             sourceMenu
                         }
                         Transport(track: track, send: player.send)
-                            .id(track.title)
+                            .id(track.id)
                     }
                 }
                 .padding(12)
@@ -155,22 +155,31 @@ private struct Transport: View {
     @State private var scrub: TimeInterval?
 
     var body: some View {
-        if track.duration <= 0 {
-            PlaybackButtons(playing: track.playing, send: send)
-        } else if track.playing {
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                progress(at: context.date)
+        // Keep the same slider and buttons mounted through play/pause. Only
+        // the position needs a clock, and the pointer owns it during a drag.
+        ZStack(alignment: .bottom) {
+            if track.duration > 0 {
+                TimelineView(.animation(minimumInterval: tick, paused: !track.playing || scrub != nil)) { context in
+                    progress(at: context.date)
+                }
             }
-        } else {
-            progress(at: .now)
+            PlaybackButtons(playing: track.playing, send: send)
+                .frame(maxWidth: .infinity)
         }
+    }
+
+    // About one update per physical pixel across the 290-point bar at 2×.
+    // Long recordings still need the elapsed time to advance every second.
+    private var tick: TimeInterval {
+        let speed = max(abs(track.rate), 1)
+        return max(0.1, min(1, track.duration / 580) / speed)
     }
 
     private func progress(at date: Date) -> some View {
         let position = scrub ?? track.position(at: date)
         return VStack(spacing: 0) {
             Slider(
-                value: Binding(get: { position }, set: { scrub = $0 }),
+                value: Binding(get: { scrub ?? position }, set: { scrub = $0 }),
                 in: 0...track.duration,
                 onEditingChanged: { editing in
                     if !editing, let scrub {
@@ -180,10 +189,12 @@ private struct Transport: View {
                 }
             )
             .controlSize(.mini).tint(.orange).accessibilityLabel("Playback position")
-            PlaybackButtons(playing: track.playing, send: send)
-                .frame(maxWidth: .infinity)
-                .overlay(alignment: .leading) { time(position) }
-                .overlay(alignment: .trailing) { time(track.duration) }
+            HStack {
+                time(position)
+                Spacer()
+                time(track.duration)
+            }
+            .frame(height: 32)
         }
     }
 

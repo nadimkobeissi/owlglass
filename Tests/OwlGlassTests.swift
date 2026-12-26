@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nadim Kobeissi
 // SPDX-License-Identifier: GPL-3.0-only
 
+import Carbon.HIToolbox
 import Foundation
 import Testing
 
@@ -257,6 +258,154 @@ struct SearchTests {
         let results = LauncherIndex(query: "Preview", entries: [item], apps: [preview], pins: [preview]).results()
         #expect(results == [.application(preview), .window(item)])
     }
+
+    @Test func appsPrecedeFoldersAndFilesRegardlessOfMatchQuality() {
+        let folder = URL(filePath: "/Items/Other views")
+        let prefix = URL(filePath: "/Items/Views")
+        let file = URL(filePath: "/Items/View")
+        let second = URL(filePath: "/Downloads/View")
+        let matches = FileMatches(folders: [folder, prefix], files: [file, second])
+        let index = LauncherIndex(query: "view", entries: [], apps: [preview], pins: [preview], matches: matches)
+        let hits = index.results()
+        #expect(hits == [.application(preview), .folder(prefix), .folder(folder), .file(file), .file(second)])
+        #expect(Set(hits.map(\.id)).count == 5)
+        #expect(hits.dropFirst().allSatisfy { $0.appURL == nil })
+        #expect(hits.last?.subtitle == "/Downloads")
+    }
+
+    @Test func launcherKeepsEveryReturnedFolderAndFile() {
+        let folders = (1...12).map { URL(filePath: "/Items/Report \($0)", directoryHint: .isDirectory) }
+        let files = (1...25).map { URL(filePath: "/Items/Report \($0).pdf", directoryHint: .notDirectory) }
+        let matches = FileMatches(folders: folders, files: files)
+        let index = LauncherIndex(query: "report", entries: [], apps: [], pins: [], matches: matches)
+        #expect(index.results() == folders.map(SearchHit.folder) + files.map(SearchHit.file))
+    }
+
+    @Test func folderAccessChecksTheDirectoryWithoutNeedingFiles() async throws {
+        let manager = FileManager.default
+        let root = manager.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try manager.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? manager.removeItem(at: root) }
+        try await SearchFolder.requestAccess(to: root)
+        await #expect(throws: POSIXError(.ENOENT)) {
+            try await SearchFolder.requestAccess(to: root.appending(path: "Missing"))
+        }
+        let file = root.appending(path: "Report.txt", directoryHint: .notDirectory)
+        try Data().write(to: file)
+        await #expect(throws: POSIXError(.ENOTDIR)) {
+            try await SearchFolder.requestAccess(to: file)
+        }
+        if getuid() != 0 {
+            try manager.setAttributes([.posixPermissions: 0], ofItemAtPath: root.path)
+            defer { try? manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: root.path) }
+            await #expect(throws: POSIXError(.EACCES)) {
+                try await SearchFolder.requestAccess(to: root)
+            }
+        }
+        try await SearchFolder.requestAccess(to: root)
+    }
+
+    @Test func fileMatchesStayOutOfEmptyAndUnrelatedSearches() {
+        let file = URL(filePath: "/Preview/Café plan.pdf")
+        let matches = FileMatches(files: [file])
+        let item = Entry(app: editor, window: window("Plan"), active: true)
+        func search(_ text: String) -> [SearchHit] {
+            LauncherIndex(query: text, entries: [item], apps: [preview], pins: [], matches: matches).results()
+        }
+        #expect(search("  ") == [.window(item), .application(preview)])
+        #expect(search("Preview") == [.application(preview)])
+        #expect(search("  PDF cafe ") == [.file(file)])
+    }
+
+    @Test @MainActor func spotlightSkipsHiddenAndInternalFilesButIncludesCloudDocuments() {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        #expect(SpotlightSearch.isVisible("\(home)/Documents/Report.pdf"))
+        #expect(SpotlightSearch.isVisible("\(home)/Library/CloudStorage/Work/Report.pdf"))
+        #expect(SpotlightSearch.isVisible("\(home)/Library/Mobile Documents/com~apple~CloudDocs/Report.pdf"))
+        #expect(!SpotlightSearch.isVisible("\(home)/Library/Mobile Documents/Example/Documents"))
+        #expect(SpotlightSearch.isVisible("\(home)/Library/Mobile Documents/Example/Documents/Report.pdf"))
+        #expect(!SpotlightSearch.isVisible("\(home)/Library/Caches/Report.pdf"))
+        #expect(!SpotlightSearch.isVisible("\(home)/.hidden/Report.pdf"))
+        #expect(!SpotlightSearch.isVisible("/Applications/Preview.app"))
+        #expect(!SpotlightSearch.isVisible("/Applications/Preview.app/Contents/Info.plist"))
+    }
+
+    @Test func calculationLeadsMatchingNames() {
+        let file = URL(filePath: "/Items/1+1.pdf")
+        let index = LauncherIndex(query: "1+1", entries: [], apps: [], pins: [], matches: FileMatches(files: [file]))
+        #expect(index.results() == [.calculation("2"), .file(file)])
+        #expect(LauncherQuery(" 1 + 1 ").words == ["1 + 1"])
+    }
+
+    @Test func calculatorHandlesPrecedenceAndDecimalSeparators() {
+        let english = Locale(identifier: "en_US")
+        #expect(Calculator.result(for: " 3 + 4 * 5 ") == "23")
+        #expect(Calculator.result(for: "(3 + 4) × −5 ÷ 7") == "-5")
+        #expect(Calculator.result(for: "2^3^2") == "512")
+        #expect(Calculator.result(for: "12.5% * 80") == "10")
+        #expect(Calculator.result(for: "0.1 + .2", locale: english) == "0.3")
+        #expect(Calculator.result(for: "2^-3", locale: english) == "0.125")
+        #expect(Calculator.result(for: "2^-128", locale: english) == "2.938735877055719E-39")
+        #expect(Calculator.result(for: "2^128", locale: english) == "3.402823669209385E38")
+        #expect(Calculator.result(for: "1.25E3 + 1", locale: english) == "1251")
+        #expect(Calculator.result(for: "1,5 / 2", locale: Locale(identifier: "fr_FR")) == "0,75")
+    }
+
+    @Test func incompleteOrInvalidCalculationsRemainSearchable() {
+        for text in [
+            "", "2026", "-3", "1+", "7/0", "1+1.pdf", "1 2+3", "(2+3", "2..3+4", "2^99999", "1+f()",
+            "1+()", "5+4)", "(2+3)4", "3**4", "2%%", "1^()", "2(1+2)", "1+(2-)3", " ( ( 3 ) ) ",
+        ] {
+            #expect(Calculator.result(for: text) == nil)
+        }
+        #expect(Calculator.result(for: String(repeating: "1+", count: 1000) + "1") == nil)
+    }
+
+    @Test func calculatorHandlesSignedPowersAndRounding() {
+        let locale = Locale(identifier: "en_US")
+        for (text, expected) in [
+            ("-2^2", "-4"), ("(-2)^2", "4"), ("2^-3^2", "0.001953125"), ("1/3*3", "1"),
+            ("999999999999999999+0.5", "999999999999999999.5"), ("1e-100 / 3", "3.333333333333333E-101"),
+            ("7^-128", "6.721262825025122E-109"), ("1e-127/2", "5E-128"), ("1e-126%", "1E-128"),
+            ("(1-5)÷(-8)", "0.5"), ("1e-100 * 1e100", "1"),
+            ("8/4/2", "1"), ("-(10+5)%*80", "-12"), ("2^-2*4", "1"), ("-(-2)^3", "8"),
+        ] {
+            #expect(Calculator.result(for: text, locale: locale) == expected)
+        }
+    }
+
+    @Test func calculatorNeverWrapsUnderflowIntoALargeAnswer() {
+        for text in [
+            "1e-100*1e-100", "1e-128/2", "3e-80^2", "100^-128", "0.01^128", "1e-128%", "1e127*10",
+            "(1e100*1e100)^0", "0^-1", "4^0.5", "1/(3-3)",
+        ] {
+            #expect(Calculator.result(for: text) == nil)
+        }
+    }
+
+    @Test func calculatorRejectsSilentLossOfAnOperand() {
+        let digits = String(repeating: "1", count: 40)
+        #expect(Calculator.result(for: "\(digits)2-\(digits)1") == nil)
+        #expect(Calculator.result(for: "1e100+1-1e100") == nil)
+        #expect(Calculator.result(for: "1-1e-100-1") == nil)
+        #expect(Calculator.result(for: "0+42-0") == "42")
+    }
+
+    @Test func deepExpressionsAndLargePastesAreBounded() async {
+        let nested = String(repeating: "(", count: 126) + "1+1" + String(repeating: ")", count: 126)
+        #expect(Calculator.result(for: nested) == "2")
+        #expect(Calculator.result(for: String(repeating: "1^", count: 127) + "1") == "1")
+        #expect(Calculator.result(for: String(repeating: "1+", count: 127) + "1") == "128")
+        let grouped = String(repeating: "(", count: 20) + "1+1" + String(repeating: ")", count: 20)
+        #expect(Calculator.result(for: grouped) == "2")
+        let oversized = String(repeating: "a ", count: 100_000)
+        let index = LauncherIndex(query: oversized, entries: [], apps: [preview], pins: [])
+        #expect(index.results().isEmpty)
+        for text in [oversized, String(repeating: "one ", count: 33), "  \t\n"] {
+            let matches = await SpotlightSearch.matches(for: text)
+            #expect(matches == FileMatches())
+        }
+    }
 }
 
 @Suite("Reserved desktop area")
@@ -432,13 +581,14 @@ struct SnapTests {
     }
 
     @Test func fillScreenShortcutUsesAvailableDisplayArea() throws {
-        let keys = SnapShortcuts()
+        let keys = ShortcutBindings()
         let fill = try #require(keys[.fill])
         #expect(fill.description == "⌃⌥↑")
-        #expect(SnapCommand(rawValue: SnapCommand.fill.rawValue)?.position == .fill)
-        #expect(SnapCommand(rawValue: GlobalShortcuts.minimizeID) == nil)
-        #expect(SnapCommand.allCases.allSatisfy { $0.rawValue > Shortcut.digits.count })
-        let target = try #require(area.target(SnapCommand.fill.position, displayID: 1))
+        #expect(ShortcutAction(rawValue: ShortcutAction.fill.rawValue)?.position == .fill)
+        #expect(ShortcutAction(rawValue: GlobalShortcuts.minimizeID) == nil)
+        #expect(ShortcutAction.allCases.allSatisfy { $0.rawValue > Shortcut.digits.count })
+        let position = try #require(ShortcutAction.fill.position)
+        let target = try #require(area.target(position, displayID: 1))
         #expect(target == CGRect(x: 0, y: 31, width: 1441, height: 823))
         #expect(keys.conflict(for: fill, command: .left, numbers: true) != nil)
         #expect(keys.conflict(for: fill, command: .right, numbers: true) != nil)
@@ -516,18 +666,33 @@ struct InteractionTests {
     }
 
     @Test func shortcutsPersistAndRejectCollisions() throws {
-        var settings = SnapShortcuts()
+        var settings = ShortcutBindings()
         let proposed = try #require(settings.right)
         #expect(settings.conflict(for: proposed, command: .left, numbers: true) != nil)
         #expect(settings.conflict(for: .number(0), command: .left, numbers: true) != nil)
         #expect(settings.conflict(for: .number(0), command: .left, numbers: false) == nil)
-        #expect(settings.conflict(for: .minimize, command: .left, numbers: false) != nil)
         #expect(Shortcut.recorded(code: 0, flags: [.shift], text: "A") == nil)
         settings.left = nil
         settings.right = Shortcut.recorded(code: 0, flags: [.control, .command], text: "a")
         #expect(settings.right?.description == "⌃⌘A")
         let data = try JSONEncoder().encode(settings)
-        #expect(try JSONDecoder().decode(SnapShortcuts.self, from: data) == settings)
+        #expect(try JSONDecoder().decode(ShortcutBindings.self, from: data) == settings)
+    }
+
+    @Test func commonCommandShortcutsCanBeAssigned() throws {
+        let keys = ShortcutBindings()
+        for (code, text, label) in [
+            (kVK_Space, " ", "Space"), (kVK_Tab, "\t", "Tab"), (kVK_ANSI_M, "m", "M"),
+            (kVK_ANSI_Q, "q", "Q"), (kVK_ANSI_H, "h", "H"), (kVK_ANSI_W, "w", "W"),
+            (kVK_ANSI_C, "c", "C"), (kVK_ANSI_V, "v", "V"), (kVK_ANSI_X, "x", "X"),
+            (kVK_ANSI_Z, "z", "Z"), (kVK_ANSI_A, "a", "A"),
+        ] {
+            let key = try #require(Shortcut.recorded(code: code, flags: [.command], text: text))
+            #expect(key.description == "⌘" + label)
+            for action in ShortcutAction.allCases {
+                #expect(keys.conflict(for: key, command: action, numbers: true) == nil)
+            }
+        }
     }
 
     @Test func restoresDockMinimizeDestination() {
