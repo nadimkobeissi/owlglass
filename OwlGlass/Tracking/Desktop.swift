@@ -51,11 +51,12 @@ final class Desktop {
     @ObservationIgnored private var pending: Set<pid_t> = []
     @ObservationIgnored private var changes: [pid_t: Set<CFHashCode>] = [:]
     @ObservationIgnored private var batch: Task<Void, Never>?
+    @ObservationIgnored private var batchingTitles = false
     @ObservationIgnored private var scan: Task<Void, Never>?
     @ObservationIgnored private var publication: Task<Void, Never>?
-    @ObservationIgnored private var releaseMonitor: Any?
+    @ObservationIgnored private var listeners: [Task<Void, Never>] = []
+    @ObservationIgnored private var trackMinimizeButtons = true
     @ObservationIgnored private var releaseCheck: Task<Void, Never>?
-    @ObservationIgnored private var placementWatch: Task<Void, Never>?
     @ObservationIgnored private var finalReads: Set<pid_t> = []
     @ObservationIgnored private var checks = PlacementChecks()
     @ObservationIgnored private var reconcile = false
@@ -64,8 +65,10 @@ final class Desktop {
     @ObservationIgnored private var front: pid_t?
 
     isolated deinit {
-        if let releaseMonitor { NSEvent.removeMonitor(releaseMonitor) }
-        placementWatch?.cancel()
+        for listener in listeners { listener.cancel() }
+        batch?.cancel()
+        scan?.cancel()
+        publication?.cancel()
         releaseCheck?.cancel()
     }
 
@@ -79,8 +82,11 @@ final class Desktop {
                 self?.schedule(event.application.processIdentifier)
             },
             center.addObserver(for: NSWorkspace.DidTerminateApplicationMessage.self) { [weak self] event in
-                self?.remove(event.application.processIdentifier)
-                self?.schedule()
+                let pid = event.application.processIdentifier
+                guard let self, apps.contains(where: { $0.id == pid }) else { return }
+                remove(pid)
+                workspaceChanged = true
+                flushSoon()
             },
             center.addObserver(for: NSWorkspace.DidHideApplicationMessage.self) { [weak self] event in
                 self?.schedule(event.application.processIdentifier)
@@ -102,60 +108,50 @@ final class Desktop {
                     for: NSApplication.DidChangeScreenParametersMessage.self
                 ) { [weak self] _ in self?.schedule() })
         } else {
-            Task { [weak self] in
+            let screens = Task { [weak self] in
                 for await _ in NotificationCenter.default.notifications(
                     named: NSApplication.didChangeScreenParametersNotification)
                 {
                     self?.schedule()
                 }
             }
+            listeners.append(screens)
         }
-        Task { [weak self] in
+        let events = Task { [weak self] in
             for await event in WindowEvents.changes.stream {
-                self?.schedule(event.pid, windowsOnly: true, changed: event.changed)
+                self?.schedule(event)
             }
         }
-        Task { [weak self] in
-            while let trusted = self?.trusted, !Task.isCancelled {
+        let reconciliation = Task { [weak self] in
+            // Some apps omit AX events. Reconcile periodically, but while
+            // waiting for access only check the permission between refreshes.
+            var lastRefresh = ContinuousClock.now
+            while let trusted = self?.trusted {
                 try? await Task.sleep(for: .seconds(trusted ? 5 : 2), tolerance: .milliseconds(300))
-                self?.schedule()
-            }
-        }
-        refresh(all: true)
-    }
-
-    private func monitorPlacement() {
-        if !trusted {
-            if let releaseMonitor { NSEvent.removeMonitor(releaseMonitor) }
-            releaseMonitor = nil
-            releaseCheck?.cancel()
-            placementWatch?.cancel()
-            placementWatch = nil
-            finalReads.removeAll()
-            checks = PlacementChecks()
-            return
-        }
-        if placementWatch == nil {
-            placementWatch = Task { [weak self] in
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: .milliseconds(650), tolerance: .milliseconds(100))
-                    await self?.checkPlacement()
+                guard !Task.isCancelled else { return }
+                if trusted || AXIsProcessTrusted() || ContinuousClock.now - lastRefresh >= .seconds(30) {
+                    self?.schedule()
+                    lastRefresh = .now
                 }
             }
         }
-        if releaseMonitor == nil {
-            releaseMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { [weak self] _ in
-                Task { @MainActor in self?.checkAfterRelease() }
-            }
-        }
+        listeners += [events, reconciliation]
+        // The controller needs displays synchronously to reserve the bars.
+        // Coalesce the first AX reads with that reservation.
+        readWorkspace()
+        schedule()
     }
 
-    private func checkAfterRelease() {
+    func checkAfterDrag() {
+        guard trusted, !area.bars.isEmpty else { return }
         releaseCheck?.cancel()
         releaseCheck = Task { [weak self] in
             // Let the other app commit its last drag or live resize.
             try? await Task.sleep(for: .milliseconds(55))
             await self?.checkPlacement(afterRelease: true)
+            guard self?.checks.needsRetry == true, !Task.isCancelled else { return }
+            try? await Task.sleep(for: .milliseconds(320))
+            await self?.checkPlacement()
         }
     }
 
@@ -170,7 +166,11 @@ final class Desktop {
             // Replace stale visibility hints for the recheck, retaining
             // off-Space entries from the last complete WindowServer scan.
             let offSpace = space.byApp[pid]?.filter { !$0.onScreen } ?? []
-            space.byApp[pid] = offSpace + (visible.byApp[pid] ?? [])
+            let updated = offSpace + (visible.byApp[pid] ?? [])
+            if space.byApp[pid] != updated {
+                space.byApp[pid] = updated
+                queuePublication()
+            }
             if afterRelease { finalReads.insert(pid) }
             changes[pid] = nil
             if reading.contains(pid) { pending.insert(pid) } else { read(pid) }
@@ -184,27 +184,39 @@ final class Desktop {
         schedule()
     }
 
-    private func schedule(_ pid: pid_t? = nil, windowsOnly: Bool = false, changed: CFHashCode? = nil) {
-        if !windowsOnly { workspaceChanged = true }
+    private func schedule(_ pid: pid_t? = nil) {
+        workspaceChanged = true
         if let pid {
-            if let changed {
-                // An outstanding full read always wins over a partial one.
-                if !pending.contains(pid) || changes[pid] != nil { changes[pid, default: []].insert(changed) }
-            } else {
-                changes[pid] = nil
-            }
-            pending.insert(pid)
+            schedule(WindowChange(pid: pid, changed: nil))
         } else {
             reconcile = true
+            flushSoon()
         }
-        flushSoon()
     }
 
-    private func flushSoon() {
-        guard batch == nil else { return }
+    private func schedule(_ event: WindowChange) {
+        let pid = event.pid
+        if let changed = event.changed {
+            // An outstanding full read always wins over a partial one.
+            if !pending.contains(pid) || changes[pid] != nil { changes[pid, default: []].insert(changed) }
+        } else {
+            changes[pid] = nil
+        }
+        pending.insert(pid)
+        flushSoon(titleOnly: event.titleOnly)
+    }
+
+    private func flushSoon(titleOnly: Bool = false) {
+        // Some players update the window title every frame. Batch these at
+        // 5 Hz, promoting the batch immediately on a move or focus change.
+        if batch != nil {
+            guard batchingTitles && !titleOnly else { return }
+            batch?.cancel()
+        }
+        batchingTitles = titleOnly
         batch = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(32))
-            guard let self else { return }
+            try? await Task.sleep(for: .milliseconds(titleOnly ? 200 : 32))
+            guard let self, !Task.isCancelled else { return }
             batch = nil
             let all = reconcile
             let updateWorkspace = workspaceChanged
@@ -253,17 +265,27 @@ final class Desktop {
             let permission = AXIsProcessTrusted()
             if permission != trusted {
                 trusted = permission
+                scan?.cancel()
+                scan = nil
+                space = SpaceSnapshot()
+                releaseCheck?.cancel()
+                finalReads.removeAll()
+                checks = PlacementChecks()
                 probes.removeAll()
                 reading.removeAll()
                 catalog = WindowCatalog()
             }
-            monitorPlacement()
         }
         // A live resize can emit many events. Avoid synchronous Launch
         // Services queries for every running background process on each.
         if updateWorkspace { readWorkspace() }
 
-        let onlyDetails = !updateWorkspace && !all && !pending.isEmpty && pending.allSatisfy { changes[$0] != nil }
+        if trusted, !updateWorkspace, !all,
+            pending.allSatisfy({ changes[$0] != nil && probes[$0] != nil })
+        {
+            for pid in pending.subtracting(reading) { read(pid) }
+            return
+        }
         let live = Set(apps.map(\.id))
         for pid in probes.keys where !live.contains(pid) { remove(pid) }
         if trusted {
@@ -282,8 +304,8 @@ final class Desktop {
             pending.removeAll()
             changes.removeAll()
         }
-        guard !onlyDetails, trusted else {
-            if !trusted { publish() }
+        guard trusted else {
+            publish()
             return
         }
         if all { publish() } else { queuePublication() }
@@ -292,10 +314,13 @@ final class Desktop {
         guard scan == nil else { return }
         scan = Task { [weak self] in
             if !all { try? await Task.sleep(for: .milliseconds(120)) }
-            guard let owners = self?.probes.keys else { return }
-            let snapshot = await SpaceSnapshot.current(owners: Set(owners))
-            guard let self else { return }
+            guard !Task.isCancelled, let self else { return }
+            let uncertain = catalog.uncertainVisibility(in: entries)
+            var snapshot = await SpaceSnapshot.current(owners: Set(probes.keys))
+            guard !Task.isCancelled else { return }
             scan = nil
+            snapshot.uncertainVisibility = uncertain
+            guard space != snapshot else { return }
             space = snapshot
             queuePublication()
         }
@@ -311,11 +336,10 @@ final class Desktop {
             guard let self, probes[pid] === probe, let app = apps.first(where: { $0.id == pid }) else { return }
             let result = await probe.read(
                 area: area, owner: app, space: space, afterRelease: afterRelease,
-                changed: changed)
+                changed: changed, trackMinimizeButtons: trackMinimizeButtons)
             guard probes[pid] === probe else { return }
             reading.remove(pid)
-            catalog.update(result, for: pid)
-            queuePublication()
+            if catalog.update(result, for: pid) { queuePublication() }
             if pending.contains(pid) { flushSoon() }
         }
     }
@@ -338,10 +362,11 @@ final class Desktop {
         if !list.elementsEqual(buttons, by: { $0.sameButton(as: $1, displays: displays) }) { buttons = list }
     }
 
-    func reserve(_ barFrames: [CGRect]) {
+    func reserve(_ barFrames: [CGRect], trackMinimizeButtons: Bool = true) {
         let next = WindowArea(displays: displays, barFrames: barFrames)
-        guard next != area else { return }
+        guard next != area || self.trackMinimizeButtons != trackMinimizeButtons else { return }
         area = next
+        self.trackMinimizeButtons = trackMinimizeButtons
         checks = PlacementChecks()
         if trusted { schedule() }
     }
@@ -352,6 +377,7 @@ final class Desktop {
     }
 
     func movedWindow(_ candidates: [DragCandidate], to point: CGPoint) async -> DragCandidate? {
+        guard !Task.isCancelled, candidates.contains(where: { $0.hasTravelled(to: point) }) else { return nil }
         let visible = await SpaceSnapshot.current(visibleOnly: true, owners: Set(candidates.map(\.owner)))
         // A process can own multiple overlapping windows of exactly the
         // same size. Verify the moved window's AX identity before snapping.
@@ -382,7 +408,7 @@ final class Desktop {
         Task {
             let success = await probe.snap(position, in: area, display: display, window: window)
             if !success && window == nil { NSSound.beep() }
-            schedule(pid, windowsOnly: true)
+            schedule(WindowChange(pid: pid, changed: nil))
         }
     }
 
@@ -451,6 +477,8 @@ final class Desktop {
         guard let id = entry.window?.id, let probe = probes[pid],
             let app = NSRunningApplication(processIdentifier: pid)
         else { return }
+        let changesVisibility = command == .minimize || (command == .raise && entry.subdued)
+        if changesVisibility { catalog.beginVisibilityChange(id) }
         if command == .raise, NSApp.isActive { NSApp.yieldActivation(to: app) }
         Task {
             let success = await probe.perform(command, on: id)
@@ -461,6 +489,7 @@ final class Desktop {
             if !success { NSSound.beep() }
             schedule(pid)
             try? await Task.sleep(for: .milliseconds(320))
+            if changesVisibility { catalog.endVisibilityChange(id) }
             schedule(pid)
         }
     }

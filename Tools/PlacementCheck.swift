@@ -81,6 +81,17 @@ Task { @MainActor in
         try? await Task.sleep(for: .milliseconds(25))
     }
     await check("repeated moves", move, moved)
+    // Overwrite a correction between its AX write and read-back. Even a
+    // transient refusal must preserve the height of a movable window.
+    for burst in 1...3 {
+        window.setFrame(safe, display: true)
+        try? await Task.sleep(for: .milliseconds(100))
+        for _ in 0..<24 {
+            window.setFrame(move, display: true)
+            try? await Task.sleep(for: .milliseconds(2 + burst))
+        }
+        await check("rapid moves \(burst)", move, moved)
+    }
     window.close()
     if failures > 0 { print("Check OwlGlass’s Accessibility permission and the measured window frames.") }
     exit(failures == 0 ? 0 : 1)

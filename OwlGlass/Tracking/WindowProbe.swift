@@ -26,6 +26,12 @@ extension AXUIElement {
         AXUIElementSetAttributeValue(self, name as CFString, flag ? kCFBooleanTrue : kCFBooleanFalse) == .success
     }
 
+    fileprivate var positionLocked: Bool {
+        var writable = DarwinBoolean(false)
+        return AXUIElementIsAttributeSettable(self, kAXPositionAttribute as CFString, &writable) == .success
+            && !writable.boolValue
+    }
+
     /// AX setters can report success before a window settles, or the app
     /// can clamp the requested size. Only publish geometry we read back.
     fileprivate func place(_ frame: CGRect, at target: CGRect) -> CGRect? {
@@ -85,6 +91,7 @@ enum WindowCommand {
 struct WindowChange: Sendable {
     let pid: pid_t
     let changed: CFHashCode?
+    var titleOnly = false
 }
 
 enum WindowEvents {
@@ -102,7 +109,10 @@ private func windowChanged(
         hash = CFHash(element)
     default: hash = nil
     }
-    WindowEvents.changes.continuation.yield(WindowChange(pid: pid_t(Int(bitPattern: context)), changed: hash))
+    let change = WindowChange(
+        pid: pid_t(Int(bitPattern: context)), changed: hash,
+        titleOnly: notification as String == kAXTitleChangedNotification)
+    WindowEvents.changes.continuation.yield(change)
 }
 
 /// Each process has its own isolation domain. No AX object crosses between
@@ -161,8 +171,18 @@ actor WindowProbe {
 
     func read(
         area: WindowArea, owner: RunningApp, space: SpaceSnapshot, afterRelease: Bool = false,
-        changed: Set<CFHashCode>? = nil
+        changed: Set<CFHashCode>? = nil, trackMinimizeButtons: Bool = true
     ) -> WindowRead {
+        if !owner.hidden && !changingVisibility { minimizedByHiding = nil }
+        // Move, resize and title notifications name the affected windows.
+        // Membership and focus notifications still enumerate the whole app.
+        if observer != nil, !afterRelease, let changed, !changed.isEmpty,
+            changed.isSubset(of: Set(tracked.map { CFHash($0.element) }))
+        {
+            return inspect(
+                tracked.map(\.element), area: area, owner: owner, space: space,
+                selective: changed, afterRelease: false, trackMinimizeButtons: trackMinimizeButtons)
+        }
         var value: CFTypeRef?
         let error = AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value)
         switch error {
@@ -176,17 +196,17 @@ actor WindowProbe {
         default: return .retry
         }
         guard let windows = value as? [AXUIElement] else { return .retry }
+        return inspect(
+            windows, area: area, owner: owner, space: space, selective: nil,
+            afterRelease: afterRelease, trackMinimizeButtons: trackMinimizeButtons)
+    }
+
+    private func inspect(
+        _ windows: [AXUIElement], area: WindowArea, owner: RunningApp, space: SpaceSnapshot,
+        selective: Set<CFHashCode>?, afterRelease: Bool, trackMinimizeButtons: Bool
+    ) -> WindowRead {
         let reconnecting = observer == nil
-        if !owner.hidden && !changingVisibility { minimizedByHiding = nil }
         listen()
-        let selective: Set<CFHashCode>?
-        if !reconnecting, !afterRelease, let changed, !changed.isEmpty,
-            windows.count == tracked.count, changed.isSubset(of: Set(windows.map { CFHash($0) }))
-        {
-            selective = changed
-        } else {
-            selective = nil
-        }
         let focused = windows.isEmpty || selective != nil ? nil : app.element(kAXFocusedWindowAttribute)
         var next: [(element: AXUIElement, info: WindowInfo)] = []
         next.reserveCapacity(windows.count)
@@ -220,10 +240,6 @@ actor WindowProbe {
             guard standard || generic else { continue }
             if previous == nil || reconnecting { listen(to: element) }
             let fullScreen = attributes[8] as? Bool == true
-            let button =
-                !minimized && !owner.hidden && !fullScreen
-                    && CFGetTypeID(attributes[9]) == AXUIElementGetTypeID()
-                ? (attributes[9] as! AXUIElement).buttonBounds() : nil
             let hiddenHere = owner.hidden && previous != nil && previous?.id == minimizedByHiding
             var info = WindowInfo(
                 id: previous?.id ?? UUID(), title: title,
@@ -231,9 +247,9 @@ actor WindowProbe {
                 minimized: minimized || hiddenHere,
                 focused: focused.map { CFEqual($0, element) } ?? (selective != nil ? previous?.focused : nil)
                     ?? (attributes[7] as? Bool == true),
-                canClose: hasClose, fullScreen: fullScreen, minimizeButton: button
+                canClose: hasClose, fullScreen: fullScreen
             )
-            if !minimized, !owner.hidden, attributes[8] as? Bool != true,
+            if !minimized, !owner.hidden, !fullScreen,
                 let frame, space.contains(info, of: owner), let target = area.fit(frame, previous: previous?.frame)
             {
                 // Rate limit refusals only. A successful correction can be
@@ -247,21 +263,47 @@ actor WindowProbe {
                 if afterRelease || !throttled {
                     if let actual = element.place(frame, at: target) {
                         info.frame = actual
-                        if let fallback = area.fallback(for: actual, after: target) {
+                        if area.overlapsBar(actual),
+                            let fallback = area.fallback(
+                                for: actual, after: target, positionLocked: element.positionLocked)
+                        {
                             info.frame = element.place(actual, at: fallback) ?? actual
                         }
                     }
-                    corrections[info.id] = area.overlapsBar(info.frame ?? frame) ? (frame, target, now) : nil
+                    if area.overlapsBar(info.frame ?? frame) {
+                        if corrections[info.id] == nil { retryAfterSettling(info.id) }
+                        corrections[info.id] = (frame, target, now)
+                    } else {
+                        corrections[info.id] = nil
+                    }
                 }
             } else {
                 corrections[info.id] = nil
             }
+            // Read the hit target at its corrected position.
+            if trackMinimizeButtons, !minimized, !owner.hidden, !fullScreen,
+                CFGetTypeID(attributes[9]) == AXUIElementGetTypeID()
+            {
+                info.minimizeButton = (attributes[9] as! AXUIElement).buttonBounds()
+            }
             next.append((element, info))
         }
         tracked = next
-        let live = Set(next.map(\.info.id))
-        corrections = corrections.filter { live.contains($0.key) }
+        if !corrections.isEmpty {
+            let live = Set(next.map(\.info.id))
+            corrections = corrections.filter { live.contains($0.key) }
+        }
         return .windows(next.map(\.info))
+    }
+
+    /// An app can overwrite both placement attempts during a live resize.
+    /// Give an unresolved window one check after the write throttle expires.
+    private func retryAfterSettling(_ id: UUID) {
+        Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            guard corrections[id] != nil, let window = tracked.first(where: { $0.info.id == id }) else { return }
+            WindowEvents.changes.continuation.yield(WindowChange(pid: pid, changed: CFHash(window.element)))
+        }
     }
 
     func currentFrame(of id: UUID) -> CGRect? {

@@ -1,8 +1,16 @@
 # OwlGlass website
 
-Open `index.html` in a browser or serve this directory as a static site. All fonts are system fonts and all images are local. The taskbar uses fictional example windows and the visitor’s local clock.
+Open `index.html` in a browser or serve this directory as a static site. All fonts are system fonts and all images are local. No build step is required.
 
 The **Get OwlGlass** button opens build instructions. The fallback link, installation sheet, and FAQ point to the GitHub project listed in the app’s README.
+
+## Interactive examples
+
+The taskbar shows fictional windows and the visitor’s local time. Choose Large, Regular, Compact or Mini to compare sizes. The website scales the preview to fit the viewport. The FAQ lists the Mac app’s actual heights in points.
+
+Click the clock or scroll to **Your day in the taskbar** to try the dashboard. Both views share one panel so a timer keeps running when the popup closes. On narrow screens the dashboard is available in the page even when the clock is hidden.
+
+`dashboard.js` uses fictional tracks, events and reminders. Playback and timer alerts are silent. Changes stay in memory until the page reloads. The demo never connects to a player, requests macOS permissions or writes to Calendar or Reminders.
 
 ## Artwork
 

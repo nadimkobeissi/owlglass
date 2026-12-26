@@ -69,10 +69,11 @@ struct WindowArea: Equatable, Sendable {
 
     /// Recompute from the size the app actually accepted. A terminal may
     /// round to whole lines and a dialog may enforce a minimum height.
-    func fallback(for actual: CGRect, after target: CGRect) -> CGRect? {
+    func fallback(for actual: CGRect, after target: CGRect, positionLocked: Bool) -> CGRect? {
         guard let next = fit(actual) else { return nil }
-        if next != target { return next }
-        // An immovable window can sometimes still be shortened in place.
+        // A live drag can overwrite a successful move before AX reads it
+        // back. Only shorten in place for a window with a locked position.
+        if next != target || !positionLocked { return next }
         let height = target.maxY - actual.minY
         guard actual.origin != target.origin, height >= 80, height < actual.height else { return nil }
         var shorter = actual

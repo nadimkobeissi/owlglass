@@ -30,6 +30,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body, h1, h2, h3, p { margin: 0; }
 body {
   color: var(--ink);
@@ -37,7 +38,7 @@ body {
   transition: color .35s, background-color .35s;
 }
 a { text-decoration: none; color: inherit; }
-button, input {
+button, input, select {
   font: inherit;
   color: inherit;
   padding: 0;
@@ -211,12 +212,17 @@ h1 {
 
 /* An interactive rendering of the OwlGlass taskbar. */
 .demo {
+  --scale: 1;
+  --font-adjust: 0px;
   position: absolute;
   width: min(90%, 1190px);
   bottom: 15.5cqh;
   left: 50%;
   transform: translateX(-50%);
 }
+.demo:has([value="large"]:checked) { --scale: 1.14; --font-adjust: 1px; }
+.demo:has([value="compact"]:checked) { --scale: .8; --font-adjust: -1px; }
+.demo:has([value="mini"]:checked) { --scale: .66; --font-adjust: -2px; }
 .glass {
   border: 1px solid var(--rim);
   background: linear-gradient(170deg, #ffffff35, #ffffff0a 40%, #ffffff25), var(--glass);
@@ -230,12 +236,19 @@ h1 {
   box-shadow: inset 0 1px 1px #fff2, 0 15px 48px #0004155c;
 }
 .taskbar {
+  --button: 54px;
+  --icon: 42px;
+  --owl: 52px;
+  --clock: 88px;
+  --title: clamp(14px, 1.16vw, 16px);
+  --time: 15px;
+  --padding: 9px;
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 9px 15px;
-  border-radius: 24px;
-  font-size: clamp(14px, 1.16vw, 16px);
+  padding: calc(var(--padding) * var(--scale)) 15px;
+  border-radius: calc(24px * var(--scale));
+  font-size: calc(var(--title) + var(--font-adjust));
   font-weight: 500;
   user-select: none;
 }
@@ -247,6 +260,8 @@ h1 {
 .taskbar button:active { transform: scale(.95); }
 .launcher { flex: none; }
 .launcher img {
+  width: calc(var(--owl) * var(--scale));
+  height: auto;
   clip-path: circle(40.4%);
   transform: scale(1.05);
 }
@@ -275,8 +290,14 @@ h1 {
   gap: 7px;
   flex: 1;
   min-width: 0;
-  height: 54px;
+  height: calc(var(--button) * var(--scale));
   letter-spacing: -.01em;
+}
+.windows img { width: calc(var(--icon) * var(--scale)); height: auto; }
+.windows button span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .windows button:is(:hover, :focus-visible), .clock:is(:hover, [aria-expanded="true"]) { background: var(--shelf); }
 .windows button[aria-pressed="true"] {
@@ -297,28 +318,57 @@ h1 {
 .windows .minimized::after { width: 10px; height: 2px; background: currentColor; }
 .clock {
   flex: none;
-  min-width: 88px;
-  height: 52px;
-  font-size: 15px;
+  min-width: calc(var(--clock) + 6 * var(--font-adjust));
+  height: calc(var(--owl) * var(--scale));
+  font-size: calc(var(--time) + var(--font-adjust));
   font-variant-numeric: tabular-nums;
   letter-spacing: -.02em;
   font-weight: 600;
 }
 .clock .date { display: block; font-size: .85em; font-weight: 500; opacity: .75; margin-top: 2px; }
-.hint {
+.timer-badge { display: none; position: absolute; top: -4px; right: -5px; color: var(--accent); }
+.clock[data-timer] .timer-badge { display: block; }
+.clock[data-timer="finished"] .timer-badge { color: #ff9700; }
+.demo-tools {
   position: absolute;
-  top: calc(100% + 3.2cqh);
+  top: calc(100% + 3cqh);
   width: 100%;
+  display: flex;
+  align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 24px;
   color: white;
+}
+.hint {
+  gap: 7px;
   text-shadow: 0 1px 5px #162645b0;
   font-size: 14px;
   font-weight: 500;
   letter-spacing: -.01em;
 }
+.hint a { text-decoration: underline; text-underline-offset: 3px; }
+.sizes {
+  margin: 0;
+  display: flex;
+  padding: 3px;
+  border: 1px solid #ffffff47;
+  border-radius: 24px;
+  background: #05133263;
+  font-size: 13px;
+  font-weight: 500;
+}
+.sizes label {
+  position: relative;
+  padding: 7px 13px;
+  border-radius: 20px;
+  cursor: pointer;
+}
+.sizes input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.sizes label:hover { background-color: #ffffff24; }
+.sizes label:has(:checked) { color: #111520; background: #fff; box-shadow: 0 1px 5px #05133230; }
+.sizes label:has(:focus-visible) { outline: 2px solid #fff; outline-offset: 2px; }
 .touch-hint { display: none; }
-@media (hover: none) {
+@media (hover: none), (max-width: 680px) {
   .hint svg, .pointer-hint { display: none; }
   .touch-hint { display: inline; }
 }
@@ -382,7 +432,7 @@ h1 {
 .note p::before { content: "○"; margin-right: 6px; color: #bf8000; }
 .chat p { border-radius: 12px; background: #e9e9ee; width: fit-content; padding: 5px 10px; margin-block: 5px; }
 .chat p:nth-child(even) { margin-left: auto; background: #007aff; color: white; }
-#search { left: 0; width: min(325px, 100%); min-height: 314px; }
+#search { left: 0; width: min(325px, 100%); min-height: 314px; transform-origin: bottom left; }
 #search label {
   display: flex;
   align-items: center;
@@ -406,32 +456,16 @@ h1 {
 }
 .results button:hover, .results button:focus-visible { background: var(--shelf); }
 .results small { margin-left: auto; opacity: .74; }
-#calendar { right: 0; padding: 20px; }
-.days {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  justify-items: center;
-  row-gap: 4px;
-  margin-top: 12px;
-}
-.days span {
-  width: 28px;
-  line-height: 28px;
-  font-size: 13px;
-  text-align: center;
-}
-.days span:nth-child(-n+7) { opacity: .7; font-size: 11px; }
-.days .today { background: #0075e7; color: white; border-radius: 50%; }
 
 /* Features, FAQ and footer */
 .content { width: min(86%, 1080px); margin-inline: auto; }
-.features, .faq { padding: clamp(80px, 9.5vw, 140px) 0; }
+.features, .dashboard, .faq { padding: clamp(80px, 9.5vw, 140px) 0; }
 h2 { font-size: clamp(42px, 4.25vw, 64px); letter-spacing: -.032em; line-height: 1.08; font-weight: 650; text-wrap: balance; }
 .feature-list {
   margin-top: clamp(48px, 5vw, 76px);
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 6%;
+  gap: 60px 6%;
 }
 .feature-list article { display: flex; flex-direction: column; align-items: flex-start; }
 .feature-list svg { color: var(--accent); stroke-width: 2.8; margin-bottom: 22px; }
@@ -465,7 +499,7 @@ kbd {
 }
 kbd:last-child { margin-right: 5px; }
 
-.faq, footer { border-top: 1px solid var(--line); }
+.dashboard, .faq, footer { border-top: 1px solid var(--line); }
 .faq { display: grid; grid-template-columns: 2fr 3fr; gap: 6%; }
 .faq h2 { font-size: clamp(38px, 3.8vw, 54px); }
 details + details { border-top: 1px solid var(--line); }
@@ -493,12 +527,15 @@ summary::after {
 }
 details[open] summary::after { transform: rotate(45deg); }
 summary:hover::after, details a { color: var(--accent); }
+details a { text-decoration: underline; text-underline-offset: 3px; }
 .faq details p { margin: -4px 30px 25px 0; }
+.faq strong { font-weight: 600; color: var(--ink); }
+samp { font: .9em ui-monospace, monospace; color: var(--ink); white-space: nowrap; }
 footer { display: flex; gap: 24px; align-items: center; padding: 30px 0 40px; }
 footer a, footer small { font-size: 14px; color: var(--muted); }
 footer .brand { font-size: 18px; color: var(--ink); }
 footer small { margin-right: auto; }
-footer a:not(.brand):hover, details a:hover { text-decoration: underline; }
+footer a:not(.brand):hover { text-decoration: underline; }
 
 /* Setup sheet */
 body:has(dialog[open]) { overflow: hidden; }
@@ -542,31 +579,39 @@ dialog .dock-note { font-size: 14px; padding-top: 16px; border-top: 1px solid va
 
 @media (max-width: 1200px) {
   .demo { width: 94%; }
-  .taskbar { gap: 8px; padding: 8px 10px; border-radius: 21px; }
+  .taskbar {
+    --button: 49px;
+    --icon: 36px;
+    --owl: 46px;
+    --clock: 80px;
+    --time: 14px;
+    --padding: 8px;
+    gap: 8px;
+    padding-inline: 10px;
+  }
   .windows { padding-inline: 8px; }
-  .windows button { gap: 4px; height: 49px; }
-  .windows img { width: 36px; height: 36px; }
-  .launcher img { width: 46px; height: 46px; }
-  .clock { font-size: 14px; min-width: 80px; height: 46px; }
+  .windows button { gap: 4px; }
 }
 @media (max-width: 1000px) {
-  .taskbar { font-size: 13px; }
-  .windows img { width: 32px; height: 32px; }
-  .windows button { height: 44px; }
-  .clock { font-size: 13px; min-width: 72px; }
-  .feature-list { gap: 4%; }
+  .taskbar { --title: 13px; --icon: 32px; --button: 44px; --time: 13px; --clock: 72px; }
+  .feature-list { column-gap: 4%; }
   .keys { flex-wrap: wrap; }
+}
+@media (min-width: 901px) and (max-width: 1100px) {
+  .windows button { flex-basis: auto; }
 }
 @media (max-width: 900px) {
   .demo { width: min(90%, 680px); }
   .windows button[aria-pressed="false"] span { display: none; }
   .windows button[aria-pressed="true"] { flex: 1 0 86px; }
-  .windows img { width: 38px; height: 38px; }
-  .taskbar { font-size: 14px; }
+  .taskbar { --title: 14px; --icon: 38px; }
+  .demo-tools { gap: 16px; }
+  .hint { font-size: 13px; }
+  .sizes label { padding-inline: 10px; }
   h1 { font-size: min(7.7vw, 9cqh); }
   .intro p { font-size: 20px; }
   .faq { grid-template-columns: 1fr; gap: 30px; }
-  .features, .faq { padding-block: 76px; }
+  .features, .dashboard, .faq { padding-block: 76px; }
   .feature-list { grid-template-columns: 1fr; gap: 48px; }
   .feature-list svg { margin-bottom: 14px; }
   .content .keys { padding-top: 14px; }
@@ -587,11 +632,11 @@ dialog .dock-note { font-size: 14px; padding-top: 16px; border-top: 1px solid va
   .intro .primary { font-size: 17px; margin-top: 3cqh; }
   .intro .requirements { font-size: 13px; }
   .demo { width: min(94%, 520px); }
-  .taskbar { padding: 7px; gap: 7px; border-radius: 19px; }
+  .taskbar { --padding: 7px; --owl: 40px; padding-inline: 7px; gap: 7px; }
   .windows { padding-left: 6px; padding-right: 0; gap: 1px; }
-  .windows::after, .clock, #calendar { display: none; }
+  .windows::after, .clock, .github { display: none; }
   .windows button[aria-pressed="true"] { flex-basis: 76px; }
-  .launcher img { width: 40px; height: 40px; }
+  .demo-tools { flex-direction: column; gap: 1.5cqh; top: calc(100% + 2.2cqh); }
   footer { flex-wrap: wrap; gap: 16px; }
   footer small { order: 1; width: 100%; }
   footer .brand { margin-right: auto; }
@@ -599,18 +644,20 @@ dialog .dock-note { font-size: 14px; padding-top: 16px; border-top: 1px solid va
 @media (max-width: 520px) {
   .masthead { padding-top: 2.2cqh; }
   nav { gap: 14px; }
-  .github { display: none; }
+  nav a[href="#dashboard"] { display: none; }
   h1 { font-size: min(13vw, 7.4cqh); }
-  .taskbar { font-size: 13px; }
+  .taskbar { --title: 13px; --icon: min(8.5vw, 36px); }
   .windows button { gap: 1px; }
-  .windows img { width: min(9vw, 37px); height: auto; }
   .windows button[aria-pressed="true"] { flex-basis: 78px; }
   .windows button[aria-pressed="true"]::after { width: 21px; }
-  .hint { font-size: 13px; }
   .content { width: 88%; }
   h2 { font-size: 38px; }
   summary { font-size: 18px; }
   dialog { padding: 24px; }
+}
+@media (max-width: 430px) {
+  .demo:has([value="large"]:checked) .windows button { flex-basis: 0; }
+  .demo:has([value="large"]:checked) .windows button span { display: none; }
 }
 @media (max-width: 370px) {
   .intro p { font-size: 15px; }
@@ -627,7 +674,7 @@ dialog .dock-note { font-size: 14px; padding-top: 16px; border-top: 1px solid va
   .intro p { font-size: 15px; }
   .intro .primary { font-size: 16px; margin-top: 2.4cqh; }
   .intro .requirements { font-size: 12px; }
-  .demo { bottom: 13cqh; }
+  .demo { bottom: 16cqh; }
 }
 @media (prefers-reduced-motion: reduce) {
   :root { scroll-behavior: auto; }

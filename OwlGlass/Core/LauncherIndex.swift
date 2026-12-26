@@ -41,7 +41,12 @@ enum SearchHit: Equatable, Identifiable {
     }
 }
 
-enum LauncherIndex {
+struct LauncherIndex: Equatable {
+    let query: String
+    let entries: [Entry]
+    let apps: [ApplicationItem]
+    let pins: [ApplicationItem]
+
     /// Scan standard application locations and their subfolders, skipping bundle contents.
     @concurrent static func discover() async -> [ApplicationItem] { scan() }
 
@@ -82,9 +87,7 @@ enum LauncherIndex {
         return found.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
-    static func results(
-        query: String, entries: [Entry], apps: [ApplicationItem], pins: [ApplicationItem]
-    ) -> [SearchHit] {
+    func results() -> [SearchHit] {
         let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
         var seen: Set<String> = []
         let windows = entries.map(SearchHit.window)

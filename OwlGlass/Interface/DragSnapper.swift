@@ -10,6 +10,7 @@ final class DragSnapper {
     private var monitor: Any?
     private var tracking: Task<Void, Never>?
     private var commit: Task<Void, Never>?
+    private var mouseDown: CGPoint?
     private var candidates: [DragCandidate] = []
     private var moving: DragCandidate?
     private var preview: NSPanel?
@@ -41,20 +42,18 @@ final class DragSnapper {
     }
 
     private func receive(_ type: NSEvent.EventType) {
-        guard preferences.snapEdges, desktop.trusted else {
-            cancel()
-            return
-        }
-        if type == .leftMouseUp {
-            finish(at: pointer)
-            return
-        }
         if type == .leftMouseDown {
             cancel()
             commit?.cancel()
+            mouseDown = pointer
+        } else if type == .leftMouseUp {
+            finish(at: pointer)
+            return
         }
+        guard preferences.snapEdges, desktop.trusted else { return }
         guard tracking == nil else { return }
-        let start = pointer
+        let start = mouseDown ?? pointer
+        mouseDown = start
         candidates = desktop.entries.compactMap { entry in
             guard !entry.subdued, let window = entry.window, !window.fullScreen,
                 let rect = window.frame, rect.contains(start)
@@ -65,6 +64,7 @@ final class DragSnapper {
         // WindowServer may consume the drag loop. Follow the button state
         // through mouse-up even if no more global events are delivered.
         tracking = Task { [weak self] in
+            var lastSample: CGPoint?
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(32))
                 guard let self, !Task.isCancelled else { return }
@@ -78,10 +78,13 @@ final class DragSnapper {
                     return
                 }
                 guard let zone = desktop.area.zone(at: point) else {
+                    lastSample = nil
                     hidePreview()
                     continue
                 }
                 if moving == nil {
+                    guard lastSample != point else { continue }
+                    lastSample = point
                     let match = await desktop.movedWindow(candidates, to: point)
                     guard !Task.isCancelled else { return }
                     moving = match
@@ -94,11 +97,16 @@ final class DragSnapper {
     }
 
     private func finish(at point: CGPoint) {
-        guard !candidates.isEmpty else { return }
+        // Share the global mouse monitor with placement, even when snapping
+        // is off. Ordinary clicks don't need a WindowServer enumeration.
+        if let mouseDown, point != mouseDown { desktop.checkAfterDrag() }
+        mouseDown = nil
         let possibilities = candidates
         let confirmed = moving
         cancel()
-        guard let zone = desktop.area.zone(at: point) else { return }
+        guard !possibilities.isEmpty, preferences.snapEdges, desktop.trusted,
+            let zone = desktop.area.zone(at: point)
+        else { return }
         commit = Task { [weak self] in
             guard let self else { return }
             // Short flicks can finish between two samples.

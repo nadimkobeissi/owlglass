@@ -27,17 +27,25 @@ const search = demo.querySelector('#search');
 const input = search.querySelector('input');
 const results = search.querySelector('.results');
 const clock = demo.querySelector('.clock');
-const calendar = demo.querySelector('#calendar');
+const dashboardPopup = demo.querySelector('.dashboard-popup');
+const stage = document.querySelector('.dashboard-stage');
+const panel = stage.querySelector('.dashboard-panel');
+const dashboard = setupDashboard(panel, clock);
 let previewTimer;
 
 function closePopups() {
   clearTimeout(previewTimer);
-  preview.hidden = search.hidden = calendar.hidden = true;
+  preview.hidden = search.hidden = true;
+  if (!dashboardPopup.hidden) {
+    dashboardPopup.hidden = true;
+    stage.append(panel);
+  }
   launcher.setAttribute('aria-expanded', 'false');
   clock.setAttribute('aria-expanded', 'false');
 }
 
 function showPreview(task) {
+  clearTimeout(previewTimer);
   const { app } = task.dataset;
   const title = task.textContent.trim();
   const status = task.classList.contains('minimized') ? 'Minimized' :
@@ -61,7 +69,7 @@ function activate(task, toggle) {
   const minimize = toggle && task.getAttribute('aria-pressed') === 'true';
   tasks.forEach(item => item.setAttribute('aria-pressed', item === task && !minimize));
   task.classList.toggle('minimized', minimize);
-  demo.querySelector('[role="status"]').textContent = task.textContent.trim() +
+  demo.querySelector(':scope > [role="status"]').textContent = task.textContent.trim() +
     (minimize ? ' minimized' : ' active');
   showPreview(task);
 }
@@ -71,7 +79,7 @@ for (const task of tasks) {
   const app = task.dataset.app;
   task.setAttribute('aria-label', title === app ? title : title + ', ' + app);
   task.addEventListener('pointerenter', event => {
-    if (event.pointerType === 'touch' || !search.hidden || !calendar.hidden) return;
+    if (event.pointerType === 'touch' || !search.hidden || !dashboardPopup.hidden) return;
     previewTimer = setTimeout(() => showPreview(task), 220);
   });
   task.addEventListener('pointerleave', event => {
@@ -134,45 +142,58 @@ search.addEventListener('keydown', event => {
   items[(next + items.length) % items.length].focus({ preventScroll: true });
 });
 
+const compactView = window.matchMedia('(max-width: 680px)');
+let clockTimer;
+let displayedDay;
+let panelVisible = false;
 function updateClock() {
+  clearTimeout(clockTimer);
+  const idle = document.hidden || (compactView.matches && !panelVisible);
+  if (idle && displayedDay) return;
   const now = new Date();
   const time = clock.querySelector('time');
   time.dateTime = now.toISOString();
   time.textContent = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-  clock.querySelector('.date').textContent = now.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-  setTimeout(updateClock, 60000 - now.getTime() % 60000);
+  dashboard.updateTime(now, time.textContent);
+  if (displayedDay !== now.toDateString()) {
+    displayedDay = now.toDateString();
+    clock.querySelector('.date').textContent = now.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  }
+  if (!idle) clockTimer = setTimeout(updateClock, 60000 - now.getTime() % 60000);
 }
 
-function showCalendar() {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = now.getMonth();
-  const first = new Date(year, month, 1).getDay();
-  const last = new Date(year, month + 1, 0).getDate();
-  calendar.querySelector('strong').textContent = now.toLocaleDateString('en', { month: 'long', year: 'numeric' });
-  const days = calendar.querySelector('.days');
-  days.replaceChildren();
-  for (const label of 'SMTWTFS') {
-    const day = document.createElement('span');
-    day.textContent = label;
-    days.append(day);
-  }
-  for (let i = 1; i <= last; i++) {
-    const day = document.createElement('span');
-    day.textContent = i;
-    if (i === 1) day.style.gridColumnStart = first + 1;
-    if (i === now.getDate()) day.className = 'today';
-    days.append(day);
-  }
-  calendar.hidden = false;
-  clock.setAttribute('aria-expanded', 'true');
+// Both locations share the same sample agenda, settings and running timer.
+function updateVisibility() {
+  dashboard.setVisible(panelVisible && !document.hidden);
+  updateClock();
 }
-
+new IntersectionObserver(([entry]) => {
+  panelVisible = entry.isIntersecting;
+  updateVisibility();
+}).observe(panel);
+new IntersectionObserver(([entry]) => {
+  if (!entry.isIntersecting) closePopups();
+}).observe(demo);
+function updateScrollHint() {
+  const { scrollHeight, scrollTop, clientHeight } = dashboardPopup;
+  dashboardPopup.classList.toggle('can-scroll', scrollHeight - scrollTop > clientHeight + 1);
+}
+const dashboardSize = new ResizeObserver(updateScrollHint);
+dashboardSize.observe(panel);
+dashboardSize.observe(dashboardPopup);
+dashboardPopup.addEventListener('scroll', updateScrollHint);
+document.addEventListener('visibilitychange', updateVisibility);
+compactView.addEventListener('change', updateClock);
 updateClock();
 clock.addEventListener('click', () => {
-  const open = calendar.hidden;
+  const open = dashboardPopup.hidden;
   closePopups();
-  if (open) showCalendar();
+  if (!open) return;
+  dashboardPopup.append(panel);
+  dashboardPopup.hidden = false;
+  dashboardPopup.scrollTop = 0;
+  dashboardPopup.scrollIntoView({ block: 'nearest' });
+  clock.setAttribute('aria-expanded', 'true');
 });
 
 document.addEventListener('pointerdown', event => {
@@ -181,11 +202,12 @@ document.addEventListener('pointerdown', event => {
 document.addEventListener('focusin', event => {
   if (!demo.contains(event.target)) closePopups();
   else if (!search.hidden && !search.contains(event.target) && event.target !== launcher) closePopups();
-  else if (!calendar.hidden && event.target !== clock) closePopups();
+  else if (!dashboardPopup.hidden && !dashboardPopup.contains(event.target) && event.target !== clock) closePopups();
 });
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape') return;
   if (!search.hidden) launcher.focus({ preventScroll: true });
+  if (!dashboardPopup.hidden) clock.focus({ preventScroll: true });
   closePopups();
 });
 // Opening the on-screen keyboard can change viewport height while searching.

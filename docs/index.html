@@ -4,10 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>OwlGlass — A taskbar for your Mac</title>
-  <meta name="description" content="Give every window its own place on your Mac. Switch between windows, pin your favorites, and snap them into place with OwlGlass, a free, open-source taskbar for macOS 26 and later.">
+  <meta name="description" content="Switch and snap windows, pin apps, and open Now Playing, timers, Reminders and Calendar from the clock. OwlGlass is a free, open-source taskbar for macOS 26 and later.">
   <link rel="icon" href="assets/favicon.png">
   <link rel="preload" href="assets/dawn.webp" as="image">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="dashboard.css">
+  <script src="dashboard.js" defer></script>
   <script src="site.js" defer></script>
 </head>
 <body>
@@ -20,6 +22,7 @@
         </a>
         <nav aria-label="Main">
           <a href="#features">Features</a>
+          <a href="#dashboard">Dashboard</a>
           <a href="#faq">FAQ</a>
           <a class="github" href="https://github.com/nadimkobeissi/owlglass">
             GitHub
@@ -42,7 +45,7 @@
       <div class="intro">
         <img class="app-icon" src="assets/owlglass.webp" alt="" width="160" height="160" fetchpriority="high">
         <h1 id="headline">A taskbar for your Mac.</h1>
-        <p>Switch between individual windows, pin your favorites, and snap them into place.</p>
+        <p>Switch and snap windows, pin apps, and check your calendar from the taskbar.</p>
         <a href="https://github.com/nadimkobeissi/owlglass" class="primary get" aria-haspopup="dialog">
           <svg width="21" height="24" viewBox="0 0 24 28" aria-hidden="true">
             <path fill="currentColor" stroke="none" d="M19.39 14.81c.04 4.15 3.65 5.53 3.69 5.55-.03.1-.58 1.98-1.9 3.93-1.14 1.68-2.34 3.35-4.21 3.39-1.84.03-2.44-1.1-4.55-1.1-2.1 0-2.77 1.06-4.51 1.13-1.81.07-3.19-1.82-4.34-3.48C1.21 20.82-.6 14.61 1.8 10.42a6.72 6.72 0 0 1 5.68-3.44c1.77-.03 3.45 1.2 4.54 1.2 1.08 0 3.12-1.49 5.26-1.27.9.04 3.42.37 5.04 2.77-.13.08-2.97 1.74-2.93 5.13ZM15.85 4.68C16.81 3.52 17.46 1.91 17.28.3c-1.38.06-3.05.93-4.04 2.08-.89 1.03-1.67 2.68-1.46 4.26 1.54.12 3.11-.79 4.07-1.96Z"/>
@@ -52,6 +55,10 @@
         <p class="requirements">Free &amp; open source <span>·</span> macOS 26+</p>
       </div>
 
+      <div class="dashboard-hint">
+        <h2>Clock dashboard</h2>
+        <p>Start a timer, check off a reminder or add an event. This silent demo uses sample data.</p>
+      </div>
       <div class="demo" role="region" aria-label="Interactive OwlGlass taskbar demo">
         <div class="taskbar glass">
           <button class="launcher" aria-label="Search demo windows and apps" aria-expanded="false" aria-controls="search">
@@ -83,10 +90,13 @@
               <span>Messages</span>
             </button>
           </div>
-          <button class="clock" aria-expanded="false" aria-controls="calendar">
+          <button class="clock" aria-expanded="false" aria-controls="calendar" title="Clock dashboard">
             <time datetime="09:41">9:41 AM</time>
             <span class="date">26 Dec</span>
-            <span class="sr-only">Calendar</span>
+            <span class="sr-only">Clock dashboard</span>
+            <svg class="timer-badge" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+              <use href="#timer-icon"/>
+            </svg>
           </button>
         </div>
 
@@ -108,19 +118,26 @@
           <div class="results"></div>
           <p hidden>No matching windows</p>
         </div>
-        <div class="glass popup" id="calendar" hidden>
-          <strong></strong>
-          <div class="days"></div>
-        </div>
+        <div class="popup dashboard-popup" id="calendar" hidden></div>
 
-        <p class="hint">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-            <path d="m8.6 8.6 5.8 13 1.8-5.3 5.4-1.9Z" fill="currentColor"/>
-            <path d="M6.8 1.6v2.2M1.6 6.8h2.2M3 3l1.5 1.5m6.8-1.4L10 4.5M4.5 10 3 11.5"/>
-          </svg>
-          <span class="pointer-hint">Hover to preview, click to switch</span>
-          <span class="touch-hint">Tap a window to try OwlGlass</span>
-        </p>
+        <div class="demo-tools">
+          <p class="hint">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path d="m8.6 8.6 5.8 13 1.8-5.3 5.4-1.9Z" fill="currentColor"/>
+              <path d="M6.8 1.6v2.2M1.6 6.8h2.2M3 3l1.5 1.5m6.8-1.4L10 4.5M4.5 10 3 11.5"/>
+            </svg>
+            <span class="pointer-hint">Hover to preview. Click the clock for the dashboard.</span>
+            <span class="touch-hint">Tap a window or <a href="#dashboard">try the dashboard</a></span>
+            <span class="close-hint">Click the clock or press Escape to close.</span>
+          </p>
+          <fieldset class="sizes">
+            <legend class="sr-only">Demo taskbar size</legend>
+            <label><input type="radio" name="size" value="large">Large</label>
+            <label><input type="radio" name="size" value="regular" checked>Regular</label>
+            <label><input type="radio" name="size" value="compact">Compact</label>
+            <label><input type="radio" name="size" value="mini">Mini</label>
+          </fieldset>
+        </div>
         <span class="sr-only" role="status"></span>
       </div>
     </section>
@@ -155,6 +172,152 @@
           <p>Drag a window to either side for half the screen, a corner for a quarter, or the top to fill the space above the bar.</p>
           <p class="keys"><kbd>⌃</kbd><kbd>⌥</kbd><kbd>←</kbd> Move to the left half</p>
         </article>
+        <article>
+          <svg viewBox="0 0 48 48" width="46" height="46" aria-hidden="true">
+            <circle cx="20" cy="20" r="15"/><path d="m31 31 12 12"/>
+          </svg>
+          <h3>Find a window or app</h3>
+          <p>Click the owl and type a title or app name. Use the arrow keys to browse matches, then press Return to open one.</p>
+        </article>
+        <article>
+          <svg viewBox="0 0 48 48" width="46" height="46" aria-hidden="true">
+            <rect x="3" y="6" width="42" height="31" rx="5"/><path d="M17 43h14M24 37v6M4 30h40M38 30v7"/>
+          </svg>
+          <h3>Show the desktop</h3>
+          <p>Click the strip at the far right to hide your apps. A second click reverses the action, even during a restore. Apps you’d already hidden stay hidden.</p>
+        </article>
+        <article>
+          <svg viewBox="0 0 48 48" width="46" height="46" aria-hidden="true">
+            <rect x="3" y="6" width="42" height="36" rx="5"/><path d="M4 30h40M24 11v14m-4-10 4-4 4 4m-8 6 4 4 4-4"/>
+          </svg>
+          <h3>Choose a size</h3>
+          <p>Give icons more room with Large, or save space with Compact or Mini. Regular is the default. Choose a size in Settings → Taskbar → Size.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="dashboard content" id="dashboard" aria-labelledby="dashboard-heading">
+      <div class="dashboard-intro">
+        <h2 id="dashboard-heading">Your day in the taskbar.</h2>
+        <p>Click the clock to open the dashboard. Click again or press Escape to close it. The greeting uses your Mac account’s first name. Use the gear to change it or hide sections you don’t use.</p>
+      </div>
+      <figure class="dashboard-example">
+        <div class="dashboard-stage">
+          <!-- The clock also opens this interactive example above the taskbar. -->
+          <div class="dashboard-panel" role="group" aria-label="Interactive clock dashboard with sample data" hidden>
+            <header>
+              <div>
+                <b class="greeting"></b>
+                <span class="full-date"></span>
+              </div>
+              <time></time>
+              <button class="gear" title="Dashboard settings" aria-label="Dashboard settings" aria-expanded="false" aria-controls="dashboard-settings">
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                  <path d="m9.5 4 .6-2h3.8l.6 2 2 .9 2-.9 2.6 2.7-.9 2 .9 2 1.9.5v3.6l-2 .5-.9 2 .8 1.9-2.6 2.6-2-.9-2 .8-.5 2h-3.6l-.5-2-2-.8-2 .9-2.6-2.6.9-2-.9-2-1.9-.5v-3.6l2-.5.9-2-.9-2L5.6 4l2 .9Z" transform="translate(0 -1) scale(.99)"/>
+                  <circle cx="12" cy="12" r="3.6"/>
+                </svg>
+              </button>
+            </header>
+            <div id="dashboard-settings" hidden>
+              <b>Dashboard settings</b>
+              <label>Greeting name <input type="text" placeholder="Ada" maxlength="24" autocomplete="off"></label>
+              <label>Media player
+                <select>
+                  <option>Automatic</option><option>Music</option><option>Spotify</option><option>Off</option>
+                </select>
+              </label>
+              <label>Timers and Pomodoro <input type="checkbox" checked aria-controls="timers"></label>
+              <label>Reminders <input type="checkbox" checked aria-controls="reminders"></label>
+              <label>Calendar <input type="checkbox" checked aria-controls="agenda"></label>
+              <button>Done</button>
+            </div>
+            <div class="dashboard-sections">
+              <div class="player" role="group" aria-label="Now Playing, silent demo">
+                <div class="cover"></div>
+                <div class="track">
+                  <b></b>
+                  <span></span>
+                  <label>
+                    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                      <path d="M4.3 18a10 10 0 1 1 15.4 0M7 15.7a6.6 6.6 0 1 1 10 0M10 13.2a3.1 3.1 0 1 1 4 0"/>
+                      <path d="m12 16 4 5H8Z" fill="currentColor"/>
+                    </svg>
+                    <select aria-label="Choose media player" title="Choose media player">
+                      <option>Automatic</option><option>Music</option><option>Spotify</option>
+                    </select>
+                  </label>
+                </div>
+                <input type="range" min="0" aria-label="Playback position">
+                <div class="transport">
+                  <span></span>
+                  <button aria-label="Previous track"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h2v10H2zM14 3v10L5 8Z"/></svg></button>
+                  <button aria-label="Play"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#play-icon"/></svg></button>
+                  <button aria-label="Next track"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M14 3h-2v10h2zM2 3v10l9-5Z"/></svg></button>
+                  <span></span>
+                </div>
+              </div>
+              <div id="timers" role="group" aria-label="Timers and Pomodoro">
+                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><use href="#timer-icon"/></svg>
+                <form>
+                  <input aria-label="Timer duration" placeholder="Timer: 1h 30m" autocomplete="off" required>
+                  <button type="button" data-minutes="5">5 min</button>
+                  <button type="button" data-minutes="15">15 min</button>
+                  <button type="button" data-minutes="25">Focus 25</button>
+                  <button type="submit">Start</button>
+                </form>
+                <div class="countdown" hidden>
+                  <b></b>
+                  <span role="timer"></span>
+                  <button></button>
+                  <button aria-label="Cancel timer">×</button>
+                </div>
+              </div>
+              <div id="reminders" role="group" aria-label="Reminders">
+                <div class="filters">
+                  <button aria-pressed="true" value="today">Today</button>
+                  <button aria-pressed="false" value="upcoming">Upcoming</button>
+                  <button aria-pressed="false" value="all">All</button>
+                </div>
+                <div class="reminder-list" id="reminder-list"></div>
+                <button class="more-reminders" aria-controls="reminder-list" aria-expanded="false" hidden></button>
+                <form class="quick-add">
+                  <button aria-label="Add reminder">+</button>
+                  <input aria-label="New reminder" placeholder="Add reminder for today" autocomplete="off" required>
+                </form>
+              </div>
+              <div id="agenda" role="group" aria-label="Calendar">
+                <div class="navigation">
+                  <button aria-expanded="false" aria-controls="dates">
+                    <strong></strong>
+                    <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+                  </button>
+                  <button hidden>Today</button>
+                  <button aria-label="Previous week"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m10 3-5 5 5 5"/></svg></button>
+                  <button aria-label="Next week"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button>
+                </div>
+                <div class="days" id="dates"></div>
+                <div class="event-list"></div>
+                <form class="quick-add">
+                  <button aria-label="Add event">+</button>
+                  <input aria-label="New calendar event" placeholder="Add to today: Lunch 13:00" autocomplete="off" required>
+                </form>
+              </div>
+            </div>
+            <span class="sr-only" role="status"></span>
+            <p class="sample-note">Try the controls with sample data. The demo is silent.</p>
+          </div>
+        </div>
+      </figure>
+      <div class="dashboard-guide">
+        <h3>Now Playing</h3>
+        <p>See the artwork, title and artist. Play, pause or skip tracks. Drag the slider to seek when a duration is available. Automatic follows macOS Now Playing, or you can choose Music or Spotify directly.</p>
+        <h3>Timers and Pomodoro</h3>
+        <p>Choose 5 or 15 minutes, or type a duration like <samp>90</samp> or <samp>1h 30m</samp>, up to 24 hours. Pause, resume, cancel or repeat a timer.</p>
+        <p>Focus 25 offers a five-minute break after each 25-minute session and a 15-minute break after the fourth. Start each session or break when you’re ready.</p>
+        <h3>Reminders</h3>
+        <p>Browse incomplete reminders across lists. Today includes overdue items. Click a circle to mark one done. Add a reminder in Today to make it due today, or in Upcoming for tomorrow. In All, new reminders are undated unless you include a time, which sets them for today.</p>
+        <h3>Calendar</h3>
+        <p>Start with this week. Click the month to expand it, then pick a day to see events and locations. Use the arrows to browse or Today to jump back. Type <samp>Lunch 13:00</samp> and press Return to add a one-hour event. A title alone creates an all-day event.</p>
       </div>
     </section>
 
@@ -163,7 +326,7 @@
       <div>
         <details>
           <summary>How do I install OwlGlass?</summary>
-          <p>OwlGlass runs on macOS 26 or later. Clone the <a href="https://github.com/nadimkobeissi/owlglass">GitHub repository</a> and open OwlGlass.xcodeproj in Xcode 27 or later. Select the OwlGlass scheme, then choose Product → Run.</p>
+          <p>OwlGlass runs on macOS 26 or later. Clone the <a href="https://github.com/nadimkobeissi/owlglass">GitHub repository</a> and open OwlGlass.xcodeproj in Xcode 27 or later. Select the OwlGlass scheme, then choose Product → Run. Xcode builds the included Now Playing helper along with the app.</p>
         </details>
         <details>
           <summary>What happens to my Dock?</summary>
@@ -171,7 +334,37 @@
         </details>
         <details>
           <summary>Which permissions does it need?</summary>
-          <p>Enable Accessibility so OwlGlass can list, move, and resize individual windows. Without it, you’ll see one button per app. Screen Recording is optional and only needed for hover thumbnails, which are off by default.</p>
+          <p>Enable <strong>Accessibility</strong> so OwlGlass can list, move and resize individual windows. Without it, you’ll see one button per app. Optional <strong>Screen Recording</strong> access enables hover thumbnails, which are off by default.</p>
+          <p><strong>Connect Calendar</strong> and <strong>Connect Reminders</strong> each request full access separately. You can browse dates and use timers without connecting either one. Review access in System Settings → Privacy &amp; Security.</p>
+          <p>Choosing Music or Spotify directly can prompt for <strong>Automation</strong> access to the running player. Automatic mode won’t ask for it.</p>
+        </details>
+        <details>
+          <summary>Where are new events and reminders saved?</summary>
+          <p>OwlGlass adds events to your default calendar and reminders to your default list. Make sure both are writable. A lock marks a reminder you can’t complete. To set a time, end the title with a local 24-hour time like <samp>13:00</samp>.</p>
+          <p>The website demo uses sample data. Your changes disappear when you reload this page.</p>
+        </details>
+        <details>
+          <summary>Will my timer run with the dashboard closed?</summary>
+          <p>Yes. A timer icon appears on the clock. When time runs out, OwlGlass sounds a chime and shows a bell. Open the dashboard to repeat or dismiss the timer, or start the next Focus 25 session or break. Quitting OwlGlass clears the timer.</p>
+        </details>
+        <details>
+          <summary>How does Automatic playback work?</summary>
+          <p>While the dashboard player is visible, a separate helper reads macOS Now Playing. It uses system Perl and the private MediaRemote framework, which can change with macOS updates.</p>
+          <p>If track details are unavailable, OwlGlass tries already authorized players, then uses media keys with Accessibility for basic controls. To disable playback integration, click the gear and set Media player to Off.</p>
+        </details>
+        <details>
+          <summary>How do I make room on a smaller screen?</summary>
+          <p>Open the menu bar owl → Settings → Taskbar. Large is 66 points tall, Regular 58, Compact 46 and Mini 38. Icons, titles and the clock scale with the bar. You can hide titles or turn off <strong>Show clock and dashboard</strong>.</p>
+          <p>As space runs out, OwlGlass groups windows from the same app and puts extra items in overflow menus. On very narrow displays the clock gives way to pins, windows and their menus.</p>
+        </details>
+        <details>
+          <summary>How does OwlGlass keep windows above the bar?</summary>
+          <p>OwlGlass checks placement after you drag or resize a window, even with edge snapping off. It rechecks windows that still overlap once they settle. Full-screen windows and apps that refuse adjustments can still cover the bar.</p>
+          <p>OwlGlass tracks standard yellow minimize buttons as windows move. If two buttons in one app overlap at the click, macOS handles it. You can turn off <strong>Use OwlGlass for minimize buttons and ⌘M</strong> in Settings.</p>
+        </details>
+        <details>
+          <summary>How often does the taskbar update?</summary>
+          <p>With Accessibility enabled, OwlGlass listens for window changes and batches rapid title updates. It checks every five seconds for changes apps haven’t reported. In the launcher, moving through results with the arrow keys reuses the current search.</p>
         </details>
         <details>
           <summary>Can I use more than one display?</summary>
@@ -179,7 +372,7 @@
         </details>
         <details>
           <summary>Does OwlGlass collect any data?</summary>
-          <p>OwlGlass uses no analytics or network services. Window titles and previews stay in memory. Settings, shortcuts, pinned app paths, and Dock recovery information stay on your Mac.</p>
+          <p>OwlGlass has no analytics or network service. Window titles and previews stay in memory. Dashboard preferences, shortcuts, pinned app paths and Dock recovery information stay on your Mac. Calendar and Reminders use the accounts you’ve configured in macOS.</p>
         </details>
       </div>
     </section>
@@ -191,6 +384,17 @@
     <a href="https://github.com/nadimkobeissi/owlglass">GitHub</a>
     <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPLv3</a>
   </footer>
+
+  <svg width="0" height="0" class="sr-only" aria-hidden="true">
+    <symbol id="timer-icon" viewBox="0 0 24 24">
+      <circle cx="12" cy="14" r="8.5"/><path d="M12 9v5l3 2M10 2h4m-2 0v3m6 3 2-2"/>
+    </symbol>
+    <symbol id="bell-icon" viewBox="0 0 24 24">
+      <path d="M5 10a7 7 0 0 1 14 0c0 5 2 6 2 8H3c0-2 2-3 2-8Z" fill="currentColor"/><path d="M10 21q2 2 4 0M12 2v1"/>
+    </symbol>
+    <symbol id="play-icon" viewBox="0 0 16 16"><path d="M4 3v10l9-5Z"/></symbol>
+    <symbol id="pause-icon" viewBox="0 0 16 16"><path d="M4 3h2v10H4zm6 0h2v10h-2Z"/></symbol>
+  </svg>
 
   <template id="thumbnails">
     <div data-app="Finder" class="list">

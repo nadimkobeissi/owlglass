@@ -24,6 +24,7 @@ func cpuSeconds(_ pid: pid_t) throws -> Double {
 }
 
 let app = NSApplication.shared
+let changingTitles = CommandLine.arguments.contains("--titles")
 app.setActivationPolicy(.regular)
 guard
     let owlGlass = NSRunningApplication.runningApplications(withBundleIdentifier: "com.nadimkobeissi.owlglass")
@@ -45,7 +46,8 @@ let windows = (0..<12).map { i in
 Task { @MainActor in
     windows[0].setFrameOrigin(CGPoint(x: 90, y: 1))
     try? await Task.sleep(for: .milliseconds(1300))
-    guard windows[0].frame.minY >= 46 else {
+    // Mini reserves 38 points, the smallest of the taskbar sizes.
+    guard windows[0].frame.minY >= 38 else {
         print("Placement check failed. Verify OwlGlass’s Accessibility permission.")
         exit(2)
     }
@@ -53,13 +55,19 @@ Task { @MainActor in
         let before = try cpuSeconds(owlGlass.processIdentifier)
         let start = ContinuousClock.now
         for i in 0..<360 {
-            windows[0].setFrameOrigin(CGPoint(x: 90 + Double(i % 160), y: 194 + Double(i % 55)))
+            if changingTitles {
+                windows[0].title = "Title update \(i)"
+            } else {
+                windows[0].setFrameOrigin(CGPoint(x: 90 + Double(i % 160), y: 194 + Double(i % 55)))
+            }
             try await Task.sleep(until: start + .milliseconds((i + 1) * 1000 / 60), clock: .continuous)
         }
         let elapsed = ContinuousClock.now - start
         let seconds = try cpuSeconds(owlGlass.processIdentifier) - before
+        let activity = changingTitles ? "title changes" : "moves"
         print(
-            "360 moves with 12 windows in", elapsed, String(format: "used %.2f seconds of OwlGlass CPU time.", seconds))
+            "360 \(activity) with 12 windows in", elapsed,
+            String(format: "used %.2f seconds of OwlGlass CPU time.", seconds))
         for window in windows { window.close() }
         exit(0)
     } catch {

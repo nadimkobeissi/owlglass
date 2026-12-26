@@ -83,7 +83,7 @@ final class MinimizeButtons {
         }
         pressed = nil
         guard type == .leftMouseDown, !modified else { return false }
-        let matches = desktop.entries.filter { !$0.subdued && $0.window?.minimizeButton?.contains(point) == true }
+        let matches = desktop.entries.lazy.filter { !$0.subdued && $0.window?.minimizeButton?.contains(point) == true }
         guard !matches.isEmpty else { return false }
         var element: AXUIElement?
         guard AXUIElementCopyElementAtPosition(system, Float(point.x), Float(point.y), &element) == .success,
@@ -96,8 +96,10 @@ final class MinimizeButtons {
             AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subrole) == .success,
             subrole as? String == kAXMinimizeButtonSubrole
         else { return false }
-        let owned = matches.filter { $0.app.id == pid }
-        guard let target = owned.first(where: \.active) ?? (owned.count == 1 ? owned.first : nil) else { return false }
+        // Two windows from the same app may have identical button bounds.
+        // In that case leave the click to AppKit rather than guessing by focus.
+        var owned = matches.filter { $0.app.id == pid }.makeIterator()
+        guard let target = owned.next(), owned.next() == nil else { return false }
         pressed = target
         return true
     }

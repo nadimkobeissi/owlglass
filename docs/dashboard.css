@@ -1,0 +1,356 @@
+.dashboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(380px, 1fr);
+  column-gap: 8%;
+}
+.dashboard-guide { grid-column: 1; }
+.dashboard-guide h3 { margin-top: 30px; font-size: 22px; }
+.dashboard-guide p { margin-top: 8px; }
+.dashboard-example {
+  grid-area: 1 / 2 / 3;
+  align-self: center;
+  margin: 0;
+  min-width: 0;
+}
+.dashboard-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  min-height: 680px;
+  padding: 52px 7%;
+  border-radius: 32px;
+  background: #badbfd url("assets/dawn.webp") 22% center / cover;
+}
+.dark .dashboard-stage { background-image: url("assets/night.webp"); }
+.dashboard-stage:empty { visibility: hidden; }
+.dashboard:has(.dashboard-panel[hidden]) { display: block; }
+.dashboard-example:has(.dashboard-panel[hidden]) { display: none; }
+
+/* Leave the desktop clear for the open clock panel. */
+.dashboard-hint, .close-hint { display: none; }
+.hero:has(.dashboard-popup:not([hidden])) :is(.intro > :not(h1), nav) { visibility: hidden; }
+.hero:has(.dashboard-popup:not([hidden])) h1 { clip-path: inset(50%); }
+.hero:has(.dashboard-popup:not([hidden])) .dashboard-hint {
+  display: block;
+  position: absolute;
+  top: 18cqh;
+  left: max(8%, (100% - 1080px) / 2);
+  width: min(40%, 100% - 560px, 560px);
+  text-align: left;
+  animation: appear .18s ease-out;
+}
+.dashboard-hint h2 { font-size: clamp(32px, 4vw, 58px); }
+.dashboard-hint p {
+  max-width: 20em;
+  margin-top: 14px;
+  font-size: clamp(17px, 1.65vw, 22px);
+  letter-spacing: -.01em;
+  line-height: 1.45;
+  color: #333e51;
+}
+.dark .dashboard-hint p { color: #e4ecff; }
+.dashboard-popup:not([hidden]) + .demo-tools .hint span { display: none; }
+.dashboard-popup:not([hidden]) + .demo-tools .hint .close-hint { display: inline; }
+
+/* The same panel fits the page and the space above the taskbar clock. */
+.dashboard-panel {
+  --violet: #9487ff;
+  --secondary: #515468;
+  --card: rgb(40 43 90 / 7%);
+  --fill: rgb(40 43 90 / 12%);
+  --surface: radial-gradient(ellipse at right, #d6befa63, transparent 70%),
+    linear-gradient(#f7f5ffed, #e1efffec);
+  width: min(100%, 420px);
+  padding: 16px;
+  border-radius: 25px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--rim), 0 16px 40px #04163536, 0 2px 6px #04163529;
+  -webkit-backdrop-filter: blur(28px);
+  backdrop-filter: blur(28px);
+  font-size: 14px;
+  letter-spacing: -.01em;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+.dark .dashboard-panel {
+  --secondary: #c4c6d6;
+  --card: rgb(240 245 255 / 8%);
+  --fill: rgb(240 245 255 / 14%);
+  --surface: radial-gradient(ellipse at right, #703e923f, transparent 70%),
+    linear-gradient(#191625f2, #172238f2);
+}
+.dashboard-popup {
+  right: 0;
+  width: min(420px, 100%);
+  max-height: min(84.5cqh - 106px, 100svh - 120px);
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 25px;
+  background: transparent;
+  box-shadow: 0 15px 48px #0213314d, 0 2px 8px #071a3d24;
+  transform-origin: bottom right;
+}
+.dashboard-popup.can-scroll::after {
+  content: "";
+  display: block;
+  position: sticky;
+  bottom: 0;
+  height: 24px;
+  margin-top: -24px;
+  pointer-events: none;
+  background: linear-gradient(transparent, #283c7033);
+}
+.dark .dashboard-popup.can-scroll::after { background: linear-gradient(transparent, #04091cb3); }
+.dashboard-popup .dashboard-panel { box-shadow: inset 0 0 0 1px var(--rim); }
+.dashboard-popup .sample-note { display: none; }
+.dashboard-panel :is(header, .transport, #timers, form, .countdown, .filters, .navigation, .event-list div, .reminder-list button, #dashboard-settings label) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dashboard-panel header { margin-bottom: 14px; }
+.dashboard-panel header div { flex: 1; min-width: 0; }
+.dashboard-panel :is(header, .track) :is(b, span) {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.greeting { font-size: 17px; }
+.dashboard-panel time { font-size: 23px; font-weight: 600; letter-spacing: -.035em; }
+.full-date, .track span { font-size: 13px; color: var(--secondary); margin-top: 1px; }
+.dashboard-panel button {
+  display: grid;
+  place-items: center;
+  min-width: 30px;
+  min-height: 30px;
+  border-radius: 10px;
+}
+.dashboard-panel button:hover { background-color: var(--fill); }
+.dashboard-panel button:active { opacity: .7; }
+.dashboard-panel input { flex: 1; min-width: 0; }
+.dashboard-panel input::placeholder { color: var(--secondary); opacity: 1; }
+.dashboard-panel form { border-radius: 10px; }
+.dashboard-panel form:focus-within { box-shadow: 0 0 0 2px var(--accent); }
+.dashboard-panel form input { outline: none; height: 32px; }
+.dashboard-panel small { font-size: 12px; color: var(--secondary); }
+.dashboard-panel .sample-note {
+  margin: 14px 0 0;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--secondary);
+}
+.gear { color: var(--secondary); }
+#dashboard-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--card);
+}
+#dashboard-settings label { justify-content: space-between; }
+#dashboard-settings :is(input[type="text"], select) {
+  max-width: 52%;
+  border-radius: 8px;
+  padding: 7px;
+  background: var(--fill);
+}
+#dashboard-settings :is(input[type="checkbox"], select) { flex: none; cursor: pointer; }
+#dashboard-settings input[type="checkbox"] { width: 18px; height: 18px; }
+#dashboard-settings button { justify-self: end; padding: 0 16px; background: var(--accent); color: var(--paper); }
+
+/* Now Playing */
+.player {
+  --art: url("assets/dawn.webp");
+  display: grid;
+  grid-template-columns: 23% minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  padding: 11px;
+  background: linear-gradient(110deg, #f8a2633d, transparent 70%), var(--card);
+  border-radius: 17px;
+}
+.player[data-track="1"] { --art: url("assets/night.webp"); }
+.player[data-track="2"] { --art: linear-gradient(140deg, #ffcb62, #ff6b44 45%, #743de1); }
+.cover {
+  grid-row: span 3;
+  width: 100%;
+  aspect-ratio: 1;
+  background: var(--art) 20% center / cover;
+  border-radius: 11px;
+  box-shadow: inset 0 0 0 1px #0001;
+}
+.track { position: relative; padding-right: 32px; }
+.track b { font-size: 15px; }
+.track label {
+  position: absolute;
+  right: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  color: var(--secondary);
+}
+.track label:hover { background: var(--fill); }
+.track label:focus-within { outline: 2px solid var(--accent); }
+.track select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.player input {
+  width: 100%;
+  margin: 0;
+  height: 18px;
+  appearance: none;
+  background: linear-gradient(to right, #ef772b var(--progress), var(--fill) var(--progress)) center / 100% 4px no-repeat;
+  cursor: pointer;
+}
+.player input::-webkit-slider-thumb {
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 1px 5px #0003;
+}
+.transport span { flex: 1; font-size: 11px; color: var(--secondary); }
+.transport span:last-child { text-align: right; }
+.transport svg { width: 15px; height: 15px; fill: currentColor; stroke-width: 1; }
+.transport button:nth-of-type(2) { border-radius: 50%; color: var(--paper); background: var(--ink); }
+
+/* Timers */
+#timers {
+  margin-top: 10px;
+  padding: 8px 10px;
+  background: var(--card);
+  border-radius: 15px;
+}
+#timers :is(form, .countdown) { flex: 1; min-width: 0; gap: 6px; }
+#timers input { width: 0; font-size: 13px; }
+#timers button {
+  font-size: 13px;
+  background: var(--fill);
+  font-weight: 550;
+  padding-inline: 10px;
+  min-height: 32px;
+  white-space: nowrap;
+}
+#timers button:hover { box-shadow: inset 0 0 0 1px currentColor; }
+#timers :is([data-minutes="25"], [type="submit"]) { background: var(--violet); color: #0c0f1b; }
+#timers form:has(:placeholder-shown) button[type="submit"],
+#timers form:has(input:not(:placeholder-shown)) button[data-minutes] { display: none; }
+.countdown b { margin-right: auto; }
+.countdown span { font-size: 16px; font-weight: 600; }
+#timers .countdown button:last-child { padding: 0; font-size: 19px; border-radius: 50%; }
+
+/* Reminders and calendar */
+#reminders, #agenda { margin-top: 14px; }
+.filters { background: var(--card); padding: 3px; border-radius: 13px; }
+.filters button { flex: 1; color: var(--secondary); font-size: 13px; font-weight: 500; }
+.filters button[aria-pressed="true"] { background: var(--fill); color: var(--ink); }
+.reminder-list, .event-list { display: grid; gap: 4px; margin-block: 6px; }
+.more-reminders { margin: 0 auto 6px; padding: 0 10px; font-size: 13px; color: var(--secondary); }
+.reminder-list > span, .event-list > span { padding: 8px; text-align: center; color: var(--secondary); }
+.reminder-list button { width: 100%; min-height: 40px; padding: 4px 8px; text-align: left; }
+.reminder-list button:focus-visible { outline-offset: -2px; }
+.reminder-list button::before {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  margin-right: 3px;
+}
+.reminder-list button:hover::before { box-shadow: inset 0 0 0 3px var(--paper); background: var(--accent); }
+.reminder-list small { display: block; }
+.reminder-list .overdue { color: #a53d06; }
+.dark .reminder-list .overdue { color: #ffb267; }
+.dashboard-panel .quick-add { background: var(--card); gap: 2px; padding: 1px 8px 1px 2px; }
+.quick-add button { font-size: 20px; color: var(--secondary); }
+.quick-add input { font-size: 13px; }
+.navigation button:first-child { display: flex; gap: 8px; margin-right: auto; }
+.navigation [aria-expanded="true"] svg { transform: rotate(180deg); }
+.navigation button:nth-child(2) { color: var(--accent); }
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  row-gap: 3px;
+  justify-items: center;
+}
+.days span { font-size: 11px; color: var(--secondary); padding-block: 3px; }
+.days button { position: relative; width: 34px; min-height: 34px; font-weight: 550; }
+.days .today { box-shadow: inset 0 0 0 1.5px var(--violet); }
+.days button[aria-pressed="true"] { background: var(--violet); color: #0c0f1b; }
+.days .has-events::after {
+  content: "";
+  position: absolute;
+  bottom: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.days .outside { opacity: .54; }
+.event-list div {
+  padding: 7px 8px;
+  background: var(--card);
+  border-radius: 10px;
+}
+.event-list div::before { content: ""; height: 19px; border-left: 3px solid var(--violet); border-radius: 3px; }
+.event-list small, .reminder-list small { white-space: nowrap; }
+.event-list span, .reminder-list button span { flex: 1; overflow-wrap: anywhere; }
+
+@media (max-height: 900px) {
+  .dashboard-popup .dashboard-panel { padding: 12px; }
+  .dashboard-popup header { margin-bottom: 8px; }
+  .dashboard-popup .player { padding: 7px 10px; }
+  .dashboard-popup #timers { margin-top: 6px; padding-block: 4px; }
+  .dashboard-popup :is(#reminders, #agenda) { margin-top: 7px; }
+  .dashboard-popup :is(.event-list, .reminder-list) { margin-block: 3px; gap: 1px; }
+  .dashboard-popup .event-list div { padding-block: 4px; }
+  .dashboard-popup .reminder-list button { min-height: 36px; }
+}
+@media (max-width: 1050px) {
+  .dashboard { column-gap: 5%; }
+  .dashboard-stage { padding-inline: 4%; }
+  .dashboard-panel { padding: 12px; }
+  #timers button { padding-inline: 7px; }
+}
+@media (max-width: 900px) {
+  .dashboard { display: block; }
+  .dashboard-example { margin-top: 40px; }
+  .dashboard-stage { min-height: 0; padding-block: 36px; }
+  .dashboard-panel .quick-add input, #dashboard-settings :is(input, select) { font-size: 16px; }
+  .hero:has(.dashboard-popup:not([hidden])) .dashboard-hint {
+    left: max(5%, 50% - 315px);
+    top: 15cqh;
+    width: min(210px, 100% - 520px);
+  }
+  .dashboard-hint p { font-size: 15px; }
+}
+@media (max-width: 520px) {
+  .dashboard-stage, .dark .dashboard-stage { background: none; padding: 0; }
+  .dashboard-panel { font-size: 13px; }
+  .dashboard-panel time { font-size: 18px; }
+  .greeting { font-size: 15px; }
+  .full-date { font-size: 12px; }
+  .dashboard-panel .transport, .dashboard-panel .navigation { gap: 3px; }
+  #timers form { flex-wrap: wrap; }
+  #timers input { font-size: 16px; }
+  #timers input:placeholder-shown { flex-basis: 100%; }
+  #timers button[data-minutes] { flex: 1; }
+  #timers { padding-inline: 7px; }
+  #timers > svg { display: none; }
+  .dashboard-panel .sample-note { font-size: 11px; }
+  .days button { width: 30px; }
+}
+@media (max-width: 370px) {
+  .dashboard-panel header { gap: 4px; }
+  .greeting { font-size: 14px; }
+  .full-date { font-size: 11px; }
+  .dashboard-panel time { font-size: 16px; }
+  #dashboard-settings { padding: 10px; }
+}

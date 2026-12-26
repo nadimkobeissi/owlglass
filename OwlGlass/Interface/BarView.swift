@@ -5,7 +5,11 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct AppIcon: View {
-    private static let cache = NSCache<NSURL, NSImage>()
+    private static let cache: NSCache<NSURL, NSImage> = {
+        let images = NSCache<NSURL, NSImage>()
+        images.countLimit = 200
+        return images
+    }()
     let url: URL?
     let size: CGFloat
 
@@ -15,7 +19,6 @@ struct AppIcon: View {
         }
         if let cached = Self.cache.object(forKey: url as NSURL) { return cached }
         let image = NSWorkspace.shared.icon(forFile: url.resolvingSymlinksInPath().path)
-        Self.cache.countLimit = 200
         Self.cache.setObject(image, forKey: url as NSURL)
         return image
     }
@@ -53,7 +56,6 @@ private struct Rollover: ViewModifier {
 struct BarView: View {
     let bar: BarController
     @State private var showingAccess = false
-    @State private var showingDate = false
     @State private var showingMore = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -101,7 +103,7 @@ struct BarView: View {
         let label = showing ? "Restore Windows" : "Show Desktop"
         return Button {
             bar.preview(nil)
-            app.dismissLauncher()
+            app.dismissPopup()
             app.desktop.toggleDesktop()
         } label: {
             Rectangle()
@@ -141,7 +143,7 @@ struct BarView: View {
 
     private var launcher: some View {
         Button {
-            app.toggleLauncher(at: bar)
+            app.togglePopup(.launcher, at: bar)
         } label: {
             Group {
                 if let drag = bar.drag {
@@ -222,7 +224,7 @@ struct BarView: View {
         HStack(spacing: BarLayout.spacing) {
             if split.groups.isEmpty && split.pins.isEmpty {
                 Button {
-                    app.toggleLauncher(at: bar)
+                    app.togglePopup(.launcher, at: bar)
                 } label: {
                     Text("No open windows")
                         .foregroundStyle(.secondary)
@@ -234,7 +236,7 @@ struct BarView: View {
             }
             if !split.visible.isEmpty {
                 ForEach(split.visible) { group in
-                    TaskButton(bar: bar, group: group)
+                    TaskButton(bar: bar, group: group, layout: layout)
                         .opacity(bar.drag?.source == .task(group.id) ? 0.45 : 1)
                         .transition(.opacity.combined(with: .scale(scale: reduceMotion ? 1 : 0.94)))
                 }
@@ -261,7 +263,7 @@ struct BarView: View {
 
     private var accessButton: some View {
         Button {
-            app.dismissLauncher()
+            app.dismissPopup()
             showingAccess.toggle()
         } label: {
             HStack(spacing: 6) {
@@ -270,7 +272,7 @@ struct BarView: View {
             }
             .foregroundStyle(.tint)
             .lineLimit(1)
-            .frame(width: layout.accessWidth - 4, height: side - 6)
+            .frame(width: layout.accessWidth - 4, height: min(side, layout.accessWidth) - 6)
             .background(Color.accentColor.opacity(0.1), in: Capsule())
             .modifier(Rollover())
             .frame(width: layout.accessWidth, height: side)
@@ -285,17 +287,17 @@ struct BarView: View {
     }
 
     private var clock: some View {
-        Button {
-            app.dismissLauncher()
-            showingDate.toggle()
+        let sizes = layout.density.clockFontSizes
+        return Button {
+            app.togglePopup(.dashboard, at: bar)
         } label: {
             TimelineView(.everyMinute) { context in
                 VStack(spacing: 0) {
                     Text(context.date, format: .dateTime.hour().minute())
-                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                        .font(.system(size: sizes.time, weight: .semibold, design: .rounded))
                         .monospacedDigit()
                     Text(context.date, format: .dateTime.month(.abbreviated).day())
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.system(size: sizes.date, weight: .medium))
                         .foregroundStyle(.primary.opacity(0.7))
                 }
                 .lineLimit(1)
@@ -304,17 +306,25 @@ struct BarView: View {
             .frame(width: layout.clockWidth, height: side)
             .modifier(Rollover())
         }
-        .help("Calendar")
-        .popover(isPresented: $showingDate, arrowEdge: .bottom) {
-            CalendarView()
+        .overlay(alignment: .topTrailing) {
+            if let active = app.timer.countdown {
+                Image(systemName: active.state == .finished ? "bell.fill" : "timer")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(active.state == .finished ? Color.orange : .accentColor)
+                    .accessibilityLabel(active.state == .finished ? "Timer finished" : active.phase.title)
+                    .allowsHitTesting(false)
+            }
         }
-        .onChange(of: showingDate) { _, value in bar.presenting = value }
+        .help("Dashboard")
     }
 }
 
 private struct TaskButton: View {
     let bar: BarController
     let group: TaskGroup
+    // Reading bar.layout here would subscribe every button to the full
+    // contents, including title changes in unrelated windows.
+    let layout: BarLayout
     private var entry: Entry { group.preferred }
     private var choosing: Binding<Bool> {
         Binding(
@@ -328,10 +338,14 @@ private struct TaskButton: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
 
-    private var layout: BarLayout { bar.layout }
     private var desktop: Desktop { bar.app.desktop }
     private var side: CGFloat { layout.density.button }
     private var compactCount: Bool { group.grouped && (!layout.labels || layout.width < 136) }
+    private var indicatorWidth: CGFloat {
+        if !entry.active { return 9 }
+        if differentiate { return min(34, layout.width) }
+        return min(24, (layout.width * 0.7).rounded())
+    }
     private var label: String {
         if group.grouped { return "\(entry.app.name), \(group.entries.count) windows" }
         let name = entry.title == entry.app.name ? entry.title : "\(entry.app.name), \(entry.title)"
@@ -359,7 +373,7 @@ private struct TaskButton: View {
                     Text(group.grouped ? entry.app.name : entry.title)
                         .font(
                             .system(
-                                size: layout.density == .standard ? 13 : 12,
+                                size: layout.density.titleSize,
                                 weight: entry.active ? .semibold : .medium)
                         )
                         .foregroundStyle(.primary.opacity(entry.subdued ? 0.6 : 1))
@@ -389,10 +403,7 @@ private struct TaskButton: View {
             .overlay(alignment: .bottom) {
                 if entry.active || entry.subdued {
                     Capsule().fill(entry.active ? Color.accentColor : Color.secondary)
-                        .frame(
-                            width: entry.active ? (differentiate ? 34 : 24) : 9,
-                            height: entry.active ? 3 : 2
-                        )
+                        .frame(width: indicatorWidth, height: entry.active ? 3 : 2)
                         .padding(.bottom, 1)
                 }
             }
@@ -594,24 +605,5 @@ struct EntryMenu: View {
                 NSRunningApplication(processIdentifier: entry.app.id)?.terminate()
             }
         }
-    }
-}
-
-private struct CalendarView: View {
-    @State private var date = Date()
-    var body: some View {
-        VStack(spacing: 12) {
-            HStack {
-                Text(date, format: .dateTime.weekday(.wide).month().day()).font(.headline)
-                Spacer()
-                Button("Today") { date = .now }.buttonStyle(.glass)
-            }
-            DatePicker("Date", selection: $date, displayedComponents: .date)
-                .datePickerStyle(.graphical)
-                .labelsHidden()
-        }
-        .padding(16)
-        .buttonStyle(.automatic)
-        .frame(width: 304)
     }
 }

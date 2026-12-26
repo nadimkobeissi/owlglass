@@ -8,12 +8,18 @@ final class LauncherState {
     let app: OwlGlassController
     var query = "" { didSet { selection = nil } }
     var selection: SearchHit.ID?
+    @ObservationIgnored private var cache: (index: LauncherIndex, hits: [SearchHit])?
 
     init(app: OwlGlassController) { self.app = app }
 
     var results: [SearchHit] {
-        LauncherIndex.results(
+        // Arrow navigation changes selection without changing the search.
+        let index = LauncherIndex(
             query: query, entries: app.desktop.buttons, apps: app.applications, pins: app.preferences.pins)
+        if let cache, cache.index == index { return cache.hits }
+        let hits = index.results()
+        cache = (index, hits)
+        return hits
     }
 
     func move(_ step: Int) {
@@ -63,7 +69,7 @@ struct LauncherView: View {
                 ScrollViewReader { reader in
                     ScrollView {
                         LazyVStack(spacing: 2) {
-                            ForEach(Array(hits.enumerated()), id: \.element.id) { index, hit in
+                            ForEach(hits.enumerated(), id: \.element.id) { index, hit in
                                 VStack(spacing: 0) {
                                     if state.query.isEmpty, index == 0 || section(hit) != section(hits[index - 1]) {
                                         Text(section(hit))
@@ -111,7 +117,7 @@ struct LauncherView: View {
             .frame(height: 42)
         }
         .onAppear { focused = true }
-        .onExitCommand { app.dismissLauncher() }
+        .onExitCommand { app.dismissPopup() }
     }
 
     private func section(_ hit: SearchHit) -> String {
@@ -122,7 +128,7 @@ struct LauncherView: View {
     }
 
     private func open(_ hit: SearchHit) {
-        app.dismissLauncher()
+        app.dismissPopup()
         switch hit {
         case .window(let entry): app.desktop.select(entry, toggle: false)
         case .application(let item): app.desktop.launch(item.url)

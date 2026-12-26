@@ -60,6 +60,7 @@ final class OwlGlassApp: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        controller.dismissPopup()
         controller.desktop.desktopSession.finish()
         controller.shortcuts.stop()
         controller.minimizeButtons.stop()

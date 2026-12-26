@@ -7,6 +7,7 @@ import SwiftUI
 final class OwlGlassController: NSObject, NSWindowDelegate {
     let preferences = Preferences()
     let desktop = Desktop()
+    let timer = DashboardTimer()
     let dock = DockSession()
     let shortcuts = GlobalShortcuts()
     let minimizeButtons = MinimizeButtons()
@@ -14,7 +15,7 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
     private(set) var applications: [ApplicationItem] = []
     @ObservationIgnored private var bars: [Display.ID: BarController] = [:]
     @ObservationIgnored private var settings: NSWindow?
-    @ObservationIgnored private var launcher: SearchPanel?
+    @ObservationIgnored private var popup: TaskbarPopup?
     @ObservationIgnored private weak var presentingBar: BarController?
     @ObservationIgnored private var discovery: Task<Void, Never>?
     @ObservationIgnored private var lastDiscovery: ContinuousClock.Instant?
@@ -62,17 +63,23 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
         shortcuts.configure(
             slots: slots, numbers: preferences.numberShortcuts, trusted: desktop.trusted,
             minimize: preferences.minimizeButtons && minimizeTarget != nil)
-        desktop.reserve(active.map { $0.1.layout.frame })
+        desktop.reserve(active.map { $0.1.layout.frame }, trackMinimizeButtons: preferences.minimizeButtons)
         fitSettings()
         for (id, bar) in bars where !active.contains(where: { $0.0.id == id }) {
-            if bar === presentingBar { dismissLauncher() }
+            if bar === presentingBar { dismissPopup() }
             bar.close()
             bars.removeValue(forKey: id)
         }
         for (screen, contents) in active {
             if let bar = bars[screen.id] {
                 bar.update(screen: screen, contents: contents)
-                if presentingBar === bar, let launcher { position(launcher, at: bar) }
+                if presentingBar === bar, let popup {
+                    if popup.kind == .dashboard && bar.layout.clockWidth == 0 {
+                        dismissPopup()
+                    } else {
+                        position(popup, at: bar)
+                    }
+                }
             } else {
                 bars[screen.id] = BarController(app: self, screen: screen, contents: contents, reorder: desktop.reorder)
             }
@@ -99,7 +106,7 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
             let bar = bars.values.first(where: { $0.screen.frame.contains(NSEvent.mouseLocation) })
                 ?? desktop.displays.first.flatMap({ bars[$0.id] })
         else { return }
-        dismissLauncher()
+        dismissPopup()
         if id <= bar.layout.pinCount {
             bar.activate(.pin(bar.contents.pins[id - 1].id), toggle: false)
         } else {
@@ -126,28 +133,40 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
     func openLauncher() {
         if let bar = bars.values.first(where: { $0.screen.frame.contains(NSEvent.mouseLocation) }) ?? bars.values.first
         {
-            toggleLauncher(at: bar)
+            togglePopup(.launcher, at: bar)
         }
     }
 
-    func toggleLauncher(at bar: BarController) {
-        if launcher != nil {
-            dismissLauncher()
-            return
-        }
+    func togglePopup(_ kind: TaskbarPopup.Kind, at bar: BarController) {
+        let closing = popup?.kind == kind && presentingBar === bar
+        dismissPopup()
+        guard !closing else { return }
+        bar.preview(nil)
         bar.presenting = true
         presentingBar = bar
-        let panel = SearchPanel()
-        panel.title = "OwlGlass"
-        panel.glass.cornerRadius = 28
-        panel.level = .popUpMenu
+        let panel = TaskbarPopup(kind)
+        popup = panel
+        panel.dismiss = { [weak self] in self?.dismissPopup() }
         position(panel, at: bar)
-        let state = LauncherState(app: self)
-        panel.navigate = state.move
-        panel.host(LauncherView(state: state))
-        panel.dismiss = { [weak self] in self?.dismissLauncher() }
-        launcher = panel
-        panel.makeKeyAndOrderFront(nil)
+        switch kind {
+        case .launcher:
+            let state = LauncherState(app: self)
+            panel.navigate = state.move
+            panel.host(LauncherView(state: state))
+            discoverApplications()
+        case .dashboard:
+            timer.finishIfDue()
+            panel.host(
+                DashboardView(timer: timer) { [weak self, weak panel, weak bar] height in
+                    guard let self, let panel, let bar, panel === self.popup, height > 0 else { return }
+                    panel.contentHeight = height
+                    self.position(panel, at: bar)
+                })
+        }
+        panel.present()
+    }
+
+    private func discoverApplications() {
         if let lastDiscovery, ContinuousClock.now - lastDiscovery < .seconds(30) { return }
         discovery = Task {
             let items = await LauncherIndex.discover()
@@ -157,18 +176,24 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
         }
     }
 
-    private func position(_ panel: SearchPanel, at bar: BarController) {
+    private func position(_ panel: TaskbarPopup, at bar: BarController) {
+        let visible = bar.screen.visible
+        let dashboard = panel.kind == .dashboard
         let size = CGSize(
-            width: min(440, bar.screen.visible.width - 20),
-            height: min(508, bar.screen.visible.height - bar.layout.frame.height - 44))
-        panel.appearance = preferences.appearance.native
-        panel.setFrame(bar.popupFrame(size: size, center: bar.layout.frame.minX + size.width / 2), display: true)
+            width: min(dashboard ? 456 : 440, visible.width - 20),
+            height: min(panel.contentHeight, max(1, visible.maxY - bar.layout.frame.maxY - 18)))
+        let center = dashboard ? visible.maxX : visible.minX + size.width / 2
+        let frame = bar.popupFrame(size: size, center: center)
+        if panel.appearance?.name != preferences.appearance.native?.name {
+            panel.appearance = preferences.appearance.native
+        }
+        panel.place(at: frame)
     }
 
-    func dismissLauncher() {
+    func dismissPopup() {
         discovery?.cancel()
-        let panel = launcher
-        launcher = nil
+        let panel = popup
+        popup = nil
         panel?.dismiss = nil
         panel?.navigate = nil
         panel?.orderOut(nil)
@@ -195,7 +220,7 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
     }
 
     func showSettings() {
-        dismissLauncher()
+        dismissPopup()
         if settings == nil {
             let controller = NSHostingController(rootView: SettingsView(app: self))
             let window = NSWindow(contentViewController: controller)
@@ -223,7 +248,7 @@ struct BarMenu: View {
         }
         Button("Search Windows and Apps…", systemImage: "magnifyingglass") { app.openLauncher() }
         Button(app.desktop.showingDesktop ? "Restore Windows" : "Show Desktop", systemImage: "desktopwindow") {
-            app.dismissLauncher()
+            app.dismissPopup()
             app.desktop.toggleDesktop()
         }
         let hidden = app.desktop.apps.filter(\.hidden)

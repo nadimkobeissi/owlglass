@@ -109,6 +109,33 @@ final class TaskbarCheck: NSObject, NSApplicationDelegate {
         await drag(pin(0), task(3))
         check("Unpin app", bar.contents.pins.isEmpty)
         bar.close()
+        await checkPopup()
         exit(failures == 0 ? 0 : 1)
+    }
+
+    private func checkPopup() async {
+        let panel = TaskbarPopup(.dashboard)
+        defer { panel.close() }
+        let initial = CGRect(x: 120, y: 180, width: 240, height: 110)
+        let expanded = CGRect(x: 120, y: 180, width: 240, height: 200)
+        panel.place(at: initial)
+        panel.orderFrontRegardless()
+        let layer = panel.glass.layer
+        check(
+            "Popup clips the glass to its rounded outline",
+            layer?.masksToBounds == true && layer?.cornerRadius == panel.glass.cornerRadius
+                && layer?.cornerCurve == .continuous)
+
+        panel.place(at: expanded)
+        panel.place(at: initial)
+        try? await Task.sleep(for: .milliseconds(300))
+        check("Immediate resize reversal keeps the latest height", panel.frame == initial)
+
+        panel.place(at: expanded)
+        try? await Task.sleep(for: .milliseconds(50))
+        let moved = expanded.offsetBy(dx: 80, dy: 20)
+        panel.place(at: moved)
+        try? await Task.sleep(for: .milliseconds(300))
+        check("Moving the popup supersedes an in-flight resize", panel.frame == moved)
     }
 }

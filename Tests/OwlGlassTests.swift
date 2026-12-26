@@ -15,6 +15,22 @@ private func window(
 
 @Suite("Window tracking")
 struct TrackingTests {
+    @Test func unchangedReadsAndTimeoutsDoNotRepublishWindows() {
+        var catalog = WindowCatalog()
+        func changed(_ read: WindowRead) -> Bool { catalog.update(read, for: editor.id) }
+        var item = window()
+        #expect(changed(.retry))
+        #expect(!changed(.unavailable))
+        #expect(changed(.windows([item])))
+        #expect(!changed(.retry))
+        #expect(!changed(.windows([item])))
+        item.frame?.origin.y += 1
+        #expect(changed(.windows([item])))
+        #expect(changed(.windows([])))
+        #expect(!changed(.windows([])))
+        #expect(changed(.unavailable))
+    }
+
     @Test func stableIdentityAcrossFocusAndRename() {
         var catalog = WindowCatalog()
         let left = window(focus: true)
@@ -82,6 +98,66 @@ struct TrackingTests {
         #expect(space.contains(window(), of: editor))
     }
 
+    @Test func minimizeAndRestoreKeepTheButtonWhileVisibilityReportsDisagree() {
+        var catalog = WindowCatalog()
+        let target = window(focus: true)
+        let sibling = window()
+        var space = SpaceSnapshot(byApp: [editor.id: [.init(rect: frame, onScreen: true)]])
+        func buttons() -> [Entry] {
+            catalog.entries(apps: [editor], front: editor.id, trusted: true, space: space)
+        }
+        catalog.update(.windows([target, sibling]), for: editor.id)
+        #expect(buttons().first?.active == true)
+
+        // WindowServer sees the minimize before AX. Only the clicked window
+        // should survive an offscreen match, even with identical bounds.
+        catalog.beginVisibilityChange(target.id)
+        space.byApp[editor.id] = [.init(rect: frame, onScreen: false)]
+        #expect(buttons().map(\.id) == [.window(target.id)])
+        catalog.update(.windows([sibling, window(id: target.id, minimized: true)]), for: editor.id)
+        #expect(buttons().first?.subdued == true)
+
+        // A fast restore reaches AX before the next WindowServer scan.
+        catalog.beginVisibilityChange(target.id)
+        catalog.update(.windows([target, sibling]), for: editor.id)
+        catalog.endVisibilityChange(target.id)
+        #expect(buttons().map(\.id) == [.window(target.id)])
+        #expect(buttons().first?.active == true)
+        space.uncertainVisibility = catalog.uncertainVisibility(in: buttons())
+        #expect(space.uncertainVisibility == [target.id])
+        catalog.endVisibilityChange(target.id)
+        #expect(buttons().map(\.id) == [.window(target.id)])
+
+        // Even identical geometry is authoritative once sampled after both changes.
+        space.uncertainVisibility = catalog.uncertainVisibility(in: buttons())
+        #expect(buttons().isEmpty)
+    }
+
+    @Test func unhideKeepsTheButtonUntilWindowServerCatchesUp() {
+        var catalog = WindowCatalog()
+        let target = window()
+        catalog.update(.windows([target]), for: editor.id)
+        let hidden = RunningApp(id: editor.id, name: editor.name, url: nil, hidden: true)
+        let before = catalog.entries(apps: [hidden], front: nil, trusted: true, space: .init())
+        let space = SpaceSnapshot(
+            byApp: [editor.id: [.init(rect: frame, onScreen: false)]],
+            uncertainVisibility: catalog.uncertainVisibility(in: before))
+        let after = catalog.entries(apps: [editor], front: nil, trusted: true, space: space)
+        #expect(after.map(\.id) == [.window(target.id)])
+        #expect(after.first?.subdued == false)
+    }
+
+    @Test func closingDuringAVisibilityChangeStillRemovesTheWindow() {
+        var catalog = WindowCatalog()
+        let target = window()
+        catalog.update(.windows([target]), for: editor.id)
+        catalog.beginVisibilityChange(target.id)
+        catalog.update(.windows([]), for: editor.id)
+        #expect(catalog.entries(apps: [editor], front: nil, trusted: true, space: .init()).isEmpty)
+        #expect(catalog.knownWindowIDs.isEmpty)
+        catalog.endVisibilityChange(target.id)
+    }
+
     @Test func reorderedSubsetPersistsWhenFocusAndWindowListChange() {
         var catalog = WindowCatalog()
         let first = window("First")
@@ -121,7 +197,18 @@ struct TrackingTests {
 
 @Suite("Taskbar layout")
 struct LayoutTests {
-    @Test(arguments: [320, 420, 800, 1440, 2560, 5120])
+    @Test func sizesRunFromLargeToMini() {
+        let sizes = Density.allCases
+        #expect(sizes.map(\.rawValue) == ["Large", "Regular", "Compact", "Mini"])
+        #expect(sizes.map(\.height) == [66, 58, 46, 38])
+        for (larger, smaller) in zip(sizes, sizes.dropFirst()) {
+            #expect(larger.icon > smaller.icon)
+            #expect(larger.itemWidth > smaller.itemWidth)
+            #expect(larger.titleSize > smaller.titleSize)
+        }
+    }
+
+    @Test(arguments: [320, 400, 408, 420, 800, 1440, 2560, 5120])
     func occupiesEntirePhysicalBottomEdge(width: Int) {
         let screen = CGRect(x: -900, y: 85, width: width, height: 800)
         for count in [0, 1, 4, 20, 200] {
@@ -161,13 +248,13 @@ struct SearchTests {
 
     @Test func multiWordSearchAcrossWindowTitleAndApp() {
         let item = Entry(app: editor, window: window("Café plan"), active: false)
-        let results = LauncherIndex.results(query: "  edit CAFE ", entries: [item], apps: [preview], pins: [])
+        let results = LauncherIndex(query: "  edit CAFE ", entries: [item], apps: [preview], pins: []).results()
         #expect(results == [.window(item)])
     }
 
     @Test func exactMatchFirstAndPinsAreUnique() {
         let item = Entry(app: editor, window: window("Document preview"), active: false)
-        let results = LauncherIndex.results(query: "Preview", entries: [item], apps: [preview], pins: [preview])
+        let results = LauncherIndex(query: "Preview", entries: [item], apps: [preview], pins: [preview]).results()
         #expect(results == [.application(preview), .window(item)])
     }
 }
@@ -231,20 +318,28 @@ struct WindowAreaTests {
         #expect(target.height == 242)
         for height: CGFloat in [243, 250, 280] {
             let actual = CGRect(x: 10, y: 600, width: 520, height: height)
-            let moved = try #require(area.fallback(for: actual, after: target))
+            let moved = try #require(area.fallback(for: actual, after: target, positionLocked: false))
             #expect(moved.height == height)
             #expect(moved.maxY == 842)
-            #expect(area.fallback(for: moved, after: target) == nil)
+            #expect(area.fallback(for: moved, after: target, positionLocked: false) == nil)
         }
     }
 
-    @Test func rejectedMoveCanShrinkInPlace() throws {
+    @Test func overwrittenMoveRetriesWithoutChangingHeight() throws {
+        let drag = CGRect(x: 150, y: 652, width: 540, height: 240)
+        let target = try #require(area.fit(drag))
+        let retry = try #require(area.fallback(for: drag, after: target, positionLocked: false))
+        #expect(retry == target)
+        #expect(retry.size == drag.size)
+    }
+
+    @Test func lockedWindowCanShrinkInPlace() throws {
         let original = CGRect(x: 40, y: 600, width: 600, height: 300)
         let target = try #require(area.fit(original))
-        let shorter = try #require(area.fallback(for: original, after: target))
+        let shorter = try #require(area.fallback(for: original, after: target, positionLocked: true))
         #expect(shorter.origin == original.origin)
         #expect(shorter.maxY == 842)
-        #expect(area.fallback(for: target, after: target) == nil)
+        #expect(area.fallback(for: target, after: target, positionLocked: true) == nil)
     }
 
     @Test func checksVisibleOverlapsAfterReleaseAndLimitsRetries() {
@@ -259,10 +354,12 @@ struct WindowAreaTests {
         var checks = PlacementChecks()
         let start = ContinuousClock.now
         #expect(checks.due(overlaps, now: start) == [1])
+        #expect(checks.needsRetry)
         #expect(checks.due(overlaps, now: start + .milliseconds(80)).isEmpty)
         #expect(checks.due(overlaps, afterRelease: true, now: start + .milliseconds(90)) == [1])
         #expect(checks.due(overlaps, now: start + .milliseconds(360)).isEmpty)
         #expect(checks.due(overlaps, now: start + .milliseconds(410)) == [1])
+        #expect(!checks.needsRetry)
         #expect(checks.due(overlaps, now: start + .seconds(2)).isEmpty)
         #expect(checks.due([:], now: start + .seconds(3)).isEmpty)
         #expect(checks.due(overlaps, now: start + .seconds(4)) == [1])

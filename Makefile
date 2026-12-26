@@ -12,7 +12,7 @@ ifneq ($(strip $(DEVELOPMENT_TEAM)),)
 SIGNING = CODE_SIGN_IDENTITY="Apple Development" DEVELOPMENT_TEAM="$(DEVELOPMENT_TEAM)"
 endif
 
-.PHONY: build run test icons check-placement check-controls check-desktop check-drag benchmark lint
+.PHONY: build run test icons check-placement check-controls check-desktop check-drag benchmark benchmark-titles lint
 build:
 	$(XCODE) -configuration Release $(SIGNING) CONFIGURATION_BUILD_DIR="$(CURDIR)/dist" build
 
@@ -52,9 +52,10 @@ check-drag:
 lint:
 	xcrun swift-format lint --strict --recursive OwlGlass Tests Tools
 
-benchmark:
+benchmark-titles: BENCHMARK_ARGS = --titles
+benchmark benchmark-titles:
 	mkdir -p .build/MovementCheck.app/Contents/MacOS
 	sed -e 's/PlacementCheck/MovementCheck/g' -e 's/placement-check/movement-check/g' -e 's/Placement Check/Movement Check/g' Tools/PlacementCheck.plist > .build/MovementCheck.app/Contents/Info.plist
 	xcrun --sdk macosx swiftc -swift-version 6 Tools/MovementCheck.swift -o .build/MovementCheck.app/Contents/MacOS/MovementCheck
 	codesign --force --sign - .build/MovementCheck.app
-	.build/MovementCheck.app/Contents/MacOS/MovementCheck
+	.build/MovementCheck.app/Contents/MacOS/MovementCheck $(BENCHMARK_ARGS)

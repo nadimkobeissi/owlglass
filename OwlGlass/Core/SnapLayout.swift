@@ -78,10 +78,14 @@ struct DragCandidate: Sendable {
     let initial: CGRect
     let start: CGPoint
 
+    func hasTravelled(to point: CGPoint) -> Bool {
+        max(abs(point.x - start.x), abs(point.y - start.y)) >= 8
+    }
+
     func follows(_ rect: CGRect, pointer: CGPoint, area: WindowArea) -> Bool {
         let dx = pointer.x - start.x
         let dy = pointer.y - start.y
-        guard max(abs(dx), abs(dy)) >= 8,
+        guard hasTravelled(to: pointer),
             max(abs(rect.minX - initial.minX), abs(rect.minY - initial.minY)) >= 4,
             rect.size == initial.size
         else { return false }

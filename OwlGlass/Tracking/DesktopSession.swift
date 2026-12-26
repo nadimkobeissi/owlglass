@@ -33,6 +33,10 @@ final class DesktopSession {
                 return Target(app: app, focused: entry.active)
             }
         }
+        transition(restoring: restoring)
+    }
+
+    private func transition(restoring: Bool) {
         guard !targets.isEmpty else { return }
         busy = true
         // hide() and unhide() report request status, not the resulting
@@ -51,16 +55,19 @@ final class DesktopSession {
                 }
             }
             guard let self, !Task.isCancelled else { return }
-            let previous = targets.first { $0.focused && !$0.app.isTerminated && !$0.app.isHidden }
-            targets.removeAll { $0.app.isTerminated || !$0.app.isHidden }
-            if restoring { previous?.app.activate() }
-            busy = false
-            if queued {
-                queued = false
-                // Only reverse a completed transition. A failed hide must
-                // never hide a different app on a quick second click.
-                if showing != restoring { toggle(entries) }
+            targets.removeAll { $0.app.isTerminated }
+            let reverse = queued
+            queued = false
+            if restoring && reverse && !targets.isEmpty && targets.allSatisfy({ !$0.app.isHidden }) {
+                // A restore began with an empty visible catalog. Reuse the
+                // original running instances if the user reverses it.
+                transition(restoring: false)
+                return
             }
+            if restoring { targets.first { $0.focused && !$0.app.isHidden }?.app.activate() }
+            targets.removeAll { !$0.app.isHidden }
+            busy = false
+            if !restoring && reverse { transition(restoring: true) }
         }
     }
 

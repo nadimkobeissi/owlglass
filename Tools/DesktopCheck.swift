@@ -87,6 +87,15 @@ struct DesktopCheck {
         session.toggle(entries)
         session.toggle([])
         guard await expect("Rapid double click restores both windows", pids) else { return false }
+        session.toggle(entries)
+        guard await expect("Hide both before reversing restore", [], showing: true) else { return false }
+        session.toggle([])
+        session.toggle([])
+        guard await expect("Rapid double click during restore keeps desktop visible", [], showing: true) else {
+            return false
+        }
+        session.toggle([])
+        guard await expect("Restore the same two windows again", pids) else { return false }
         guard let second = NSRunningApplication(processIdentifier: pids[1]) else { return false }
         second.hide()
         guard await expect("Pre-hidden fixture", [pids[0]]) else { return false }

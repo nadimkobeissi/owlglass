@@ -15,7 +15,7 @@ OwlGlass sits flush with the bottom of each enabled display. Each window gets a 
 
 ## Build and run
 
-The app targets **macOS 26 or later**. Building from source requires **Xcode 27 or later** with the macOS SDK. The Xcode project is included. There are no third-party runtime dependencies.
+The app targets **macOS 26 or later**. Building from source requires **Xcode 27 or later** with the macOS SDK. The Xcode project includes the source for the [Now Playing adapter](ThirdParty/MediaRemoteAdapter/README.md).
 
 ```sh
 git clone https://github.com/nadimkobeissi/owlglass.git OwlGlass
@@ -27,7 +27,7 @@ To build without launching, run `make build`. The app is written to `dist/OwlGla
 
 1. In **System Settings → Privacy & Security → Accessibility**, enable **OwlGlass**. If it’s missing, [use the + button](https://support.apple.com/guide/mac-help/allow-accessibility-apps-to-access-your-mac-mh43185/mac) to add the copy you just built. **Fit windows…** on the taskbar opens these settings.
 2. Click the owl on the taskbar to search windows and applications. Use ↑ and ↓ to select, Return to open, or Escape to dismiss.
-3. Open the **menu bar owl → Settings** to choose a display layout, change the bar size or appearance, customize shortcuts, or enable **Open at Login**.
+3. Open the **menu bar owl → Settings** to choose a display layout, change the bar size or appearance, customize shortcuts, or enable **Open at Login**. Under **Taskbar → Size**, choose Large, Regular (default), Compact, or Mini.
 
 Keep one copy in a stable location. If macOS asks again after a rebuild, see [local signing](CONTRIBUTING.md#local-signing).
 
@@ -43,7 +43,16 @@ Keep one copy in a stable location. If macOS asks again after a rebuild, see [lo
 | Find a grouped window | Click the numbered button to pick a window. Extra items are in the overflow menu. You can turn grouping off in Settings. |
 | Drop a file into a window | Hold the file over a button for about half a second. Move into the raised window before releasing. For groups, hover over the desired window in the list. |
 | Show or restore the desktop | Click the narrow strip at the far right. Click again to restore the apps OwlGlass hid. Apps you had already hidden stay hidden. |
-| Open the calendar | Click the clock. |
+| Open the dashboard | Click the clock. Click it again or press Escape to close. |
+
+### Clock dashboard
+
+The greeting uses the first name on your Mac account. Click the gear to change it, select a player or hide individual sections.
+
+- **Now Playing** follows the system player in Automatic mode. Use the player menu to select Music or Spotify directly. Drag the progress slider to seek when the player reports a duration.
+- **Timers** accept minutes or a duration like `1h 30m`, up to 24 hours. **Focus 25** offers a five-minute break after each focus session and a 15-minute break after the fourth. Start each next session when you’re ready. Timers keep running with the dashboard closed. A chime and a bell on the clock signal the end. Quitting OwlGlass clears the timer.
+- **Reminders** shows incomplete items. Today includes overdue reminders. Click a circle to complete an item. New reminders go to your default list. Today sets the due date to today and Upcoming sets it to tomorrow. All leaves the date blank unless you include a time, which sets it for today.
+- **Calendar** opens to the current week. Click the month to expand it, then pick a day to see its events. Enter `Lunch 13:00` and press Return to create a one-hour event on that day in your default calendar. Enter just a title for an all-day event.
 
 ### Window shortcuts
 
@@ -63,6 +72,8 @@ In **Settings → Shortcuts**, click any of the first three bindings to record a
 
 - **Accessibility** lets OwlGlass track, move, resize and control individual windows. Without it, you get one button per running app and windows can extend behind the bar. OwlGlass runs outside the App Sandbox.
 - **Screen Recording** is optional. Hover thumbnails are off by default. When enabled, OwlGlass uses ScreenCaptureKit for a single preview and falls back to text if it can’t identify the window.
+- **Calendar and Reminders** ask for full access separately when you click **Connect Calendar** or **Connect Reminders**. OwlGlass uses EventKit to read and update these items. You can use the date grid without granting access.
+- **Playback** in Automatic mode uses a separate helper while the dashboard player is visible. It uses system Perl and the private MediaRemote framework, which can change with macOS updates. If system metadata is unavailable, OwlGlass tries already authorized players, then uses media keys with Accessibility. Selecting Music or Spotify directly can request **Automation** permission for the running player. Select **Off** to disable playback integration.
 - **Local data** includes preferences, keyboard shortcuts, pinned application paths and the Dock recovery file. Window titles and preview images stay in memory. OwlGlass has no analytics or network service.
 - **Input handling** uses registered shortcuts. The shortcut recorder listens locally while recording. A mouse event tap checks left-button clicks on standard minimize buttons when that feature is enabled. Drop targets let you raise a window without handing the file to OwlGlass.
 

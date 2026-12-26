@@ -4,12 +4,15 @@
 import Foundation
 
 /// A snapshot of WindowServer geometry. No window names or screen pixels are read.
-struct SpaceSnapshot: Sendable {
-    struct Frame: Sendable {
+struct SpaceSnapshot: Equatable, Sendable {
+    struct Frame: Equatable, Sendable {
         let rect: CGRect
         let onScreen: Bool
     }
     var byApp: [pid_t: [Frame]] = [:]
+    // Only the taskbar can disregard these hints. Placement still needs
+    // the original geometry to avoid moving windows on another Space.
+    var uncertainVisibility: Set<UUID> = []
 
     func overlaps(in area: WindowArea) -> [pid_t: [CGRect]] {
         byApp.compactMapValues { frames in
@@ -38,6 +41,8 @@ struct SpaceSnapshot: Sendable {
 struct PlacementChecks {
     private var last: [pid_t: [CGRect]] = [:]
     private var retries: [pid_t: ContinuousClock.Instant] = [:]
+
+    var needsRetry: Bool { !retries.isEmpty }
 
     mutating func due(
         _ overlaps: [pid_t: [CGRect]], afterRelease: Bool = false, now: ContinuousClock.Instant = .now
@@ -75,20 +80,46 @@ struct WindowCatalog {
     private var windows: [pid_t: [WindowInfo]] = [:]
     private var unsupported: Set<pid_t> = []
     private var order: [Entry.ID] = []
+    private var visibilityChanges: [UUID: Int] = [:]
     // Include windows on other Spaces so changing Spaces never expires a pin.
     var knownWindowIDs: Set<UUID> { Set(windows.values.lazy.flatMap { $0 }.map(\.id)) }
 
-    mutating func update(_ read: WindowRead, for pid: pid_t) {
+    // A window can be offscreen before AX reports it minimized, or still
+    // look offscreen in the last WindowServer snapshot after a restore.
+    // Rapid clicks can overlap, so wait for the last change to settle.
+    mutating func beginVisibilityChange(_ id: UUID) {
+        visibilityChanges[id, default: 0] += 1
+    }
+
+    mutating func endVisibilityChange(_ id: UUID) {
+        guard let count = visibilityChanges[id] else { return }
+        visibilityChanges[id] = count > 1 ? count - 1 : nil
+    }
+
+    // An offscreen match sampled while a window was hidden, minimized or
+    // changing visibility says nothing about its Space after a restore.
+    func uncertainVisibility(in entries: [Entry]) -> Set<UUID> {
+        var ids = Set(visibilityChanges.keys)
+        for entry in entries where entry.subdued {
+            if let id = entry.window?.id { ids.insert(id) }
+        }
+        return ids
+    }
+
+    @discardableResult
+    mutating func update(_ read: WindowRead, for pid: pid_t) -> Bool {
         switch read {
         case .windows(let list):
+            guard windows[pid] != list else { return false }
             windows[pid] = list
             unsupported.remove(pid)
+            return true
         case .unavailable:
             windows.removeValue(forKey: pid)
-            unsupported.insert(pid)
+            return unsupported.insert(pid).inserted
         case .retry:
             // A short AX timeout shouldn't remove a working button.
-            if windows[pid] == nil { unsupported.insert(pid) }
+            return windows[pid] == nil && unsupported.insert(pid).inserted
         }
     }
 
@@ -130,7 +161,8 @@ struct WindowCatalog {
         let byID = Dictionary(uniqueKeysWithValues: result.map { ($0.id, $0) })
         return order.compactMap { byID[$0] }.filter { entry in
             guard let window = entry.window else { return true }
-            return space.contains(window, of: entry.app)
+            return space.contains(window, of: entry.app) || visibilityChanges[window.id] != nil
+                || space.uncertainVisibility.contains(window.id)
         }
     }
 }

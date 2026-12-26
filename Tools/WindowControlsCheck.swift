@@ -65,6 +65,18 @@ final class ControlsCheck: NSObject, NSApplicationDelegate {
             check(false, "Yellow button exposed to Accessibility")
         }
 
+        let disabled = await probe.read(area: area, owner: owner, space: SpaceSnapshot(), trackMinimizeButtons: false)
+        guard case .windows(let disabledRows) = disabled else { exit(2) }
+        check(disabledRows.first?.id == window.id && disabledRows.first?.minimizeButton == nil, "Disabled hit testing")
+        first.setFrameOrigin(CGPoint(x: original.minX, y: 1))
+        let corrected = await probe.read(area: area, owner: owner, space: SpaceSnapshot(), afterRelease: true)
+        guard case .windows(let correctedRows) = corrected, let nativeButton else { exit(2) }
+        let button = first.convertToScreen(nativeButton.convert(nativeButton.bounds, to: nil))
+        let point = CGPoint(x: button.midX, y: display.primaryTop - button.midY)
+        check(
+            first.frame.minY == bar.height && correctedRows.first?.minimizeButton?.contains(point) == true,
+            "Hit target follows a placement correction")
+
         for position in SnapPosition.allCases {
             // Keyboard commands target the focused window without an explicit window or display.
             let id = position == .right || position == .fill ? nil : window.id
@@ -89,7 +101,22 @@ final class ControlsCheck: NSObject, NSApplicationDelegate {
         let second = makeWindow("Second test window", x: 480)
         second.orderBack(nil)
         try? await Task.sleep(for: .milliseconds(160))
-        _ = await probe.read(area: area, owner: owner, space: SpaceSnapshot())
+        let created = await probe.read(area: area, owner: owner, space: SpaceSnapshot(), changed: [0])
+        guard case .windows(let both) = created else { exit(2) }
+        check(both.count == 2 && both.contains { $0.id == window.id }, "Unknown notification discovers new windows")
+        var elements: CFTypeRef?
+        guard
+            AXUIElementCopyAttributeValue(
+                AXUIElementCreateApplication(pid), kAXWindowsAttribute as CFString, &elements) == .success,
+            let windows = elements as? [AXUIElement]
+        else { exit(2) }
+        first.title = "Renamed during tracking"
+        let refreshed = await probe.read(
+            area: area, owner: owner, space: SpaceSnapshot(), changed: Set(windows.map { CFHash($0) }))
+        guard case .windows(let renamed) = refreshed else { exit(2) }
+        check(
+            renamed.count == 2 && renamed.contains { $0.id == window.id && $0.title == first.title },
+            "Targeted notification preserves window identity")
         let minimized = await probe.perform(.minimize, on: window.id)
         try? await Task.sleep(for: .milliseconds(360))
         check(minimized && second.isVisible && first.isMiniaturized, "Minimized only the selected window")

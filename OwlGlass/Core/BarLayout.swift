@@ -34,8 +34,15 @@ struct BarLayout: Equatable {
         let gap = Self.spacing
         let divider = Self.separator
         let basic = 2 * Self.inset + side + divider + Self.desktop
-        clockWidth = clock && available >= 400 ? (density == .standard ? 82 : 76) : 0
-        accessWidth = needsAccess ? (available >= 620 ? 134 : side) : 0
+        // Keep a pin slot, a window and its overflow menu reachable on narrow displays.
+        let minimumPins = pins > 0 ? side + divider : 0
+        let trailingRoom = available - basic - minimumPins - side - gap - Self.overflow - divider
+        let minimumAccess: CGFloat = needsAccess ? 28 : 0
+        clockWidth =
+            clock && available >= 400 && trailingRoom >= density.clockWidth + minimumAccess
+            ? density.clockWidth : 0
+        let accessButton = min(side, max(minimumAccess, trailingRoom - clockWidth))
+        accessWidth = needsAccess ? (available >= 620 ? 134 : accessButton) : 0
         let trailing = clockWidth + accessWidth
         let fixed = basic + (trailing > 0 ? divider + trailing : 0)
         let remaining = max(0, available - fixed)
@@ -45,7 +52,7 @@ struct BarLayout: Equatable {
         pinCount = pinSlots - (pinOverflow ? 1 : 0)
         let pinned = pinSlots == 0 ? 0 : CGFloat(pinSlots) * (side + gap) - gap + divider
         let room = remaining - pinned
-        let minimum: CGFloat = titles ? (density == .standard ? 108 : 94) : side
+        let minimum = titles ? density.minimumItemWidth : side
         let preferred = titles ? density.itemWidth : side
         capacity = max(1, Int((room + gap) / (minimum + gap)))
         let needsOverflow = items > capacity

@@ -31,19 +31,22 @@ For upgrades from the previous name, quit the previous app before starting OwlGl
 
 | Path | Responsibility |
 | --- | --- |
-| `OwlGlass/Core` | Window identity, ordering, pinning, layout, snap geometry, preferences migration and shortcut models |
-| `OwlGlass/Tracking` | Accessibility, workspace events, keyboard shortcuts, minimize controls and desktop restoration |
+| `OwlGlass/Core` | Window identity, ordering, pinning, layout, snap geometry, preferences migration, shortcuts and dashboard models |
+| `OwlGlass/Tracking` | Accessibility, workspace events, keyboard shortcuts, minimize controls, desktop restoration, EventKit and playback |
 | `OwlGlass/Interface` | AppKit panels, SwiftUI views, previews and drag interactions |
 | `OwlGlass/DockSession.swift` | Temporary Dock preferences, session locking and restoration |
+| [`ThirdParty/MediaRemoteAdapter`](ThirdParty/MediaRemoteAdapter/README.md) | Source and license for the isolated system Now Playing helper |
 | `Tests` and `Tools` | Swift Testing suites, live AppKit checks and icon generation |
 
 The checked-in project is generated from [project.yml](project.yml). After adding files or editing targets, run `xcodegen generate` with [XcodeGen](https://github.com/yonaskolb/XcodeGen) and include the updated project. You only need XcodeGen for project changes.
 
-The [SwiftUI artwork](OwlGlass/Interface/OwlGlassIcon.swift) draws the app icon, circular launcher and monochrome menu bar template. Run `make icons` after changing the artwork. Inspect the 16-point icon and both taskbar densities in light and dark mode.
+The [SwiftUI artwork](OwlGlass/Interface/OwlGlassIcon.swift) draws the app icon, circular launcher and monochrome menu bar template. Run `make icons` after changing the artwork. Inspect the 16-point icon and all four taskbar sizes in light and dark mode.
 
 ## Test a change
 
 [CI](.github/workflows/ci.yml) runs the formatter check, unit tests, release build and bundle checks on GitHub’s [Xcode 27 runner](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md). The workflow uses ad hoc signing and never opens the app.
+
+Dashboard tests use sample dates, countdowns and playback messages. For dashboard changes, also check calendar and reminder access independently, player changes and seeking, and timer completion with the panel closed. Use test calendars and lists for writes. Confirm the playback helper exits when you close the dashboard or select a direct player.
 
 Run relevant interactive checks one at a time in a logged-in macOS session. They create, move or hide test windows and may change focus.
 
@@ -51,11 +54,12 @@ Run relevant interactive checks one at a time in a logged-in macOS session. They
 | --- | --- |
 | `make check-controls` | The test app’s own minimize buttons, snapping, minimization and restoration |
 | `make check-desktop` | Hiding and restoring two test processes, repeated clicks and previously hidden apps |
-| `make check-drag` | Real taskbar panel events, pin menus, reordering and drag cancellation using sample entries |
+| `make check-drag` | Taskbar panel events, pin menus, reordering, drag cancellation, popup clipping and interrupted resizing |
 | `make check-placement` | A separate test window moved and resized against the running OwlGlass taskbar |
 | `make benchmark` | CPU time in the running OwlGlass process during 360 moves with 12 windows |
+| `make benchmark-titles` | The same workload with 360 title changes on a stationary window |
 
-The last two commands require OwlGlass to be running with Accessibility enabled and a visible taskbar on the main display. The [QA report](Documentation/QA.md) describes the coverage and known gaps.
+The placement check and both benchmarks require OwlGlass to be running with Accessibility enabled and a visible taskbar on the main display. The [QA report](Documentation/QA.md) describes the coverage and known gaps.
 
 ## Submit a change
 

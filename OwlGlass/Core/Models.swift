@@ -84,13 +84,42 @@ enum DisplayMode: String, CaseIterable {
 }
 
 enum Density: String, CaseIterable {
+    case large = "Large"
     case standard = "Regular"
     case compact = "Compact"
+    case mini = "Mini"
 
-    var height: CGFloat { self == .standard ? 58 : 46 }
-    var icon: CGFloat { self == .standard ? 32 : 26 }
-    var button: CGFloat { height - 12 }
-    var itemWidth: CGFloat { self == .standard ? 182 : 154 }
+    var height: CGFloat {
+        switch self {
+        case .large: 66
+        case .standard: 58
+        case .compact: 46
+        case .mini: 38
+        }
+    }
+
+    private var step: CGFloat {
+        switch self {
+        case .large: 1
+        case .standard: 0
+        case .compact: -1
+        case .mini: -2
+        }
+    }
+
+    var button: CGFloat { height - 2 * BarLayout.inset }
+    var icon: CGFloat { 32 + 6 * step }
+    var titleSize: CGFloat { 13 + step }
+    var itemWidth: CGFloat { 182 + 28 * step }
+    var minimumItemWidth: CGFloat { max(84, 108 + 14 * step) }
+    var clockWidth: CGFloat { 82 + 6 * step }
+    var clockFontSizes: (time: CGFloat, date: CGFloat) {
+        switch self {
+        case .large: (15, 13)
+        case .standard, .compact: (13, 11)
+        case .mini: (11, 10)
+        }
+    }
 }
 
 enum Appearance: String, CaseIterable {
@@ -105,7 +134,11 @@ struct ApplicationItem: Identifiable, Equatable, Sendable {
     var id: URL { url }
     init(url: URL, name: String? = nil) {
         self.url = url
+        if let name {
+            self.name = name
+            return
+        }
         let label = FileManager.default.displayName(atPath: url.path)
-        self.name = name ?? (label.hasSuffix(".app") ? String(label.dropLast(4)) : label)
+        self.name = label.hasSuffix(".app") ? String(label.dropLast(4)) : label
     }
 }

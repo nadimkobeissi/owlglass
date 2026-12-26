@@ -54,10 +54,77 @@ private final class ClickHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
-final class SearchPanel: GlassPanel {
+final class TaskbarPopup: GlassPanel {
+    enum Kind { case launcher, dashboard }
+
+    let kind: Kind
+    var contentHeight: CGFloat
+    private var targetFrame: CGRect?
+
+    init(_ kind: Kind) {
+        self.kind = kind
+        contentHeight = kind == .launcher ? 508 : 410
+        super.init()
+        title = kind == .launcher ? "OwlGlass" : "OwlGlass Dashboard"
+        glass.cornerRadius = 28
+        // Key-window glass can draw outside its rounded outline. Clip that
+        // layer so the window shadow follows the same continuous corners.
+        glass.wantsLayer = true
+        glass.layer?.cornerRadius = glass.cornerRadius
+        glass.layer?.cornerCurve = .continuous
+        glass.layer?.masksToBounds = true
+        level = .popUpMenu
+    }
+
     override var canBecomeKey: Bool { true }
     var dismiss: (() -> Void)?
     var navigate: ((Int) -> Void)?
+    private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+    func present() {
+        alphaValue = 0
+        makeKeyAndOrderFront(nil)
+
+        // Animate the glass independently of layout, pivoting around the
+        // bottom corner above the button that opened the panel.
+        if !reduceMotion, let layer = glass.layer {
+            let scale: CGFloat = 0.96
+            let edge: CGFloat = kind == .launcher ? 0 : 1
+            let start = CGAffineTransform(
+                translationX: (edge - layer.anchorPoint.x) * layer.bounds.width * (1 - scale),
+                y: -layer.anchorPoint.y * layer.bounds.height * (1 - scale)
+            ).scaledBy(x: scale, y: scale)
+            let reveal = CABasicAnimation(keyPath: "transform")
+            reveal.fromValue = CATransform3DMakeAffineTransform(start)
+            reveal.toValue = CATransform3DIdentity
+            reveal.duration = 0.22
+            reveal.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.8, 0.3, 1)
+            layer.add(reveal, forKey: "reveal")
+        }
+        animate(for: reduceMotion ? 0.1 : 0.18) { animator().alphaValue = 1 }
+    }
+
+    func place(at target: CGRect) {
+        // During a resize, frame is an intermediate value. Compare destinations
+        // so unrelated taskbar refreshes don't restart the animation.
+        guard target != targetFrame else { return }
+        targetFrame = target
+        guard isVisible else {
+            setFrame(target, display: true)
+            return
+        }
+        // Only animate content height. A move must supersede any pending resize.
+        let resize = frame.origin == target.origin && frame.width == target.width
+        animate(for: resize && !reduceMotion ? 0.18 : 0) { animator().setFrame(target, display: true) }
+    }
+
+    private func animate(for duration: TimeInterval, _ changes: () -> Void) {
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = duration
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            changes()
+        }
+    }
 
     // The field editor consumes arrow keys before SwiftUI's move commands.
     // Leave them alone while an input method is composing text.
@@ -229,7 +296,7 @@ extension BarController {
             if drag == nil {
                 guard hypot(point.x - press.point.x, point.y - press.point.y) >= 5 else { return true }
                 hover.dismiss()
-                app.dismissLauncher()
+                app.dismissPopup()
                 choosing = nil
             }
             updateDrag(source, destination, x: point.x)
@@ -291,7 +358,7 @@ extension BarController {
 
     func activate(_ item: BarItemID, toggle: Bool = true) {
         hover.dismiss()
-        app.dismissLauncher()
+        app.dismissPopup()
         switch item {
         case .pin(let id):
             guard let pin = contents.pins.first(where: { $0.id == id }) else { return }

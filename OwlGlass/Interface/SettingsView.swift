@@ -103,7 +103,7 @@ struct SettingsView: View {
                     ForEach(DisplayMode.allCases, id: \.self) { Text($0.rawValue) }
                 }
                 Toggle("Show window titles", isOn: $preferences.titles)
-                Toggle("Show clock and calendar", isOn: $preferences.clock)
+                Toggle("Show clock and dashboard", isOn: $preferences.clock)
                 Toggle("Group windows when space is limited", isOn: $preferences.smartGrouping)
                 Toggle("Snap windows at screen edges", isOn: $preferences.snapEdges)
                     .disabled(!app.desktop.trusted)
