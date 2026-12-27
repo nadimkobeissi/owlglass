@@ -1,6 +1,6 @@
 // The two windows framing the headline become part of the working desktop.
 // Reuse the taskbar's window titles, artwork and thumbnail contents.
-function setupDesktop(hero, tasks, windowContent, activate, closePopups) {
+function setupDesktop(hero, tasks, windowContent, activate, closePopups, desktopChanged) {
   const desktop = hero.querySelector('#desktop');
   const controls = hero.querySelector('.arrange');
   const layouts = controls.querySelectorAll('[data-layout]');
@@ -92,15 +92,20 @@ function setupDesktop(hero, tasks, windowContent, activate, closePopups) {
   }
 
   function showDesktop(clear) {
+    const changed = desktop.classList.contains('cleared') !== clear;
     desktop.classList.toggle('cleared', clear);
     reveal.setAttribute('aria-pressed', clear);
     reveal.querySelector('span').textContent = clear ? 'Show windows' : 'Show desktop';
     for (const button of layouts) button.disabled = clear || !selected;
+    if (changed) desktopChanged();
   }
 
   function select(task, minimize) {
-    if (exit.hidden) return;
     const frame = frames.get(task);
+    if (exit.hidden) {
+      if (featured.has(task.dataset.window)) frame.hidden = false;
+      return;
+    }
     selected?.classList.remove('front');
     frame.hidden = minimize;
     if (!minimize) {
@@ -122,7 +127,7 @@ function setupDesktop(hero, tasks, windowContent, activate, closePopups) {
     hero.scrollIntoView({ block: 'start', behavior: 'instant' });
     for (const [item, frame] of frames) {
       item.setAttribute('aria-keyshortcuts', 'Alt+' + item.dataset.slot);
-      if (!frame.hidden) item.classList.remove('minimized');
+      if (!frame.hidden && !item.hidden) item.classList.remove('minimized');
     }
     activate(task, false, false);
     selected.querySelector('.titlebar').focus({ preventScroll: true });
@@ -142,7 +147,7 @@ function setupDesktop(hero, tasks, windowContent, activate, closePopups) {
       frame.style.removeProperty('--y');
       frame.style.removeProperty('z-index');
       delete frame.dataset.position;
-      frame.hidden = !featured.has(task.dataset.window);
+      frame.hidden = task.hidden || !featured.has(task.dataset.window);
       task.removeAttribute('aria-keyshortcuts');
     }
     start.focus({ preventScroll: true });
@@ -152,7 +157,7 @@ function setupDesktop(hero, tasks, windowContent, activate, closePopups) {
     if (drag) return;
     // Option can turn event.key into a symbol, so use the physical digit key.
     if (!event.ctrlKey) {
-      const task = tasks.find(item => event.code === 'Digit' + item.dataset.slot);
+      const task = tasks.find(item => !item.hidden && event.code === 'Digit' + item.dataset.slot);
       if (!task) return;
       event.preventDefault();
       activate(task, false, false);
@@ -179,13 +184,39 @@ function setupDesktop(hero, tasks, windowContent, activate, closePopups) {
     });
   }
   start.hidden = false;
-  start.addEventListener('click', () => enter(tasks.find(task => task.getAttribute('aria-pressed') === 'true') || tasks[0]));
+  function initialTask() {
+    return tasks.find(task => task.getAttribute('aria-pressed') === 'true') || tasks.find(task => !task.hidden) || tasks[0];
+  }
+  start.addEventListener('click', () => enter(initialTask()));
   exit.addEventListener('click', leave);
   hero.querySelector('.brand').addEventListener('click', () => {
     if (!exit.hidden) leave();
   });
   return {
     select, leave, shortcut,
+    arrange(task, position) {
+      if (exit.hidden) enter(task);
+      else activate(task, false, false);
+      selected.dataset.position = position;
+      hero.scrollIntoView({ block: 'start', behavior: 'instant' });
+    },
+    hide(task) {
+      const frame = frames.get(task);
+      if (selected === frame) {
+        selected.classList.remove('front');
+        selected = null;
+        showDesktop(false);
+      }
+      if (!exit.hidden || task.hidden) frame.hidden = true;
+      task.setAttribute('aria-pressed', 'false');
+    },
+    toggleDesktop() {
+      if (exit.hidden) enter(initialTask());
+      closePopups();
+      reveal.click();
+      reveal.focus({ preventScroll: true });
+      hero.scrollIntoView({ block: 'start', behavior: 'instant' });
+    },
     get playing() { return !exit.hidden; },
     get cleared() { return desktop.classList.contains('cleared'); }
   };

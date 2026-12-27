@@ -45,13 +45,14 @@ const thumbnails = document.querySelector('#thumbnails').content;
 document.querySelector('.mini-editor').append(thumbnails.querySelector('.source').cloneNode(true));
 const launcher = demo.querySelector('.launcher');
 const search = demo.querySelector('#search');
-const launcherDemo = setupLauncher(document.querySelector('.launcher-panel'), tasks, activate);
 const clock = demo.querySelector('.clock');
 const dashboardPopup = demo.querySelector('.dashboard-popup');
 const stage = document.querySelector('.dashboard-stage');
 const panel = stage.querySelector('.dashboard-panel');
 const dashboard = setupDashboard(panel, clock);
-const workspace = setupDesktop(document.querySelector('.hero'), tasks, windowContent, activate, closePopups);
+const workspace = setupDesktop(document.querySelector('.hero'), tasks, windowContent, activate, closePopups,
+  () => launcherDemo.update());
+const launcherDemo = setupLauncher(document.querySelector('.launcher-panel'), tasks, activate, workspace);
 let previewTimer;
 
 // Window identity is independent of the app, including in the hover preview.
@@ -94,12 +95,14 @@ function showPreview(task) {
 
 function activate(task, toggle, previewWindow = true) {
   closePopups();
+  task.hidden = false;
   const minimize = toggle && !workspace.cleared && task.getAttribute('aria-pressed') === 'true';
   tasks.forEach(item => item.setAttribute('aria-pressed', item === task && !minimize));
   task.classList.toggle('minimized', minimize);
   demo.querySelector(':scope > [role="status"]').textContent = task.textContent.trim() +
     (minimize ? ' minimized' : ' active');
   workspace.select(task, minimize);
+  launcherDemo.update(minimize ? null : task);
   if (previewWindow && !workspace.playing) showPreview(task);
 }
 

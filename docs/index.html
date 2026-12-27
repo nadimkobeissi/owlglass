@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>OwlGlass — A free, open-source taskbar for macOS</title>
-  <meta name="description" content="OwlGlass gives each window its own taskbar button on macOS 26+. Switch windows by name, snap them side by side and find files with Spotlight.">
+  <meta name="description" content="Give every window its own taskbar button on macOS 26+. Try the OwlGlass launcher to switch windows, pin apps, preview files and calculate.">
   <meta name="author" content="Nadim Kobeissi">
   <meta name="robots" content="index, follow, max-image-preview:large">
   <link rel="canonical" href="https://nadimkobeissi.github.io/owlglass/">
@@ -39,7 +39,7 @@
     "url": "https://nadimkobeissi.github.io/owlglass/",
     "mainEntityOfPage": "https://nadimkobeissi.github.io/owlglass/",
     "image": "https://nadimkobeissi.github.io/owlglass/assets/owlglass-taskbar.png",
-    "description": "OwlGlass gives each window its own taskbar button on macOS 26+. Switch windows by name, snap them side by side and find files with Spotlight.",
+    "description": "Give every window its own taskbar button on macOS 26+. Try the OwlGlass launcher to switch windows, pin apps, preview files and calculate.",
     "applicationCategory": "DesktopEnhancementApplication",
     "operatingSystem": "macOS 26 or later",
     "author": {
@@ -72,6 +72,7 @@
   <link rel="stylesheet" href="windows.css">
   <link rel="stylesheet" href="launcher.css">
   <link rel="stylesheet" href="dashboard.css">
+  <script src="calculator.js" defer></script>
   <script src="launcher.js" defer></script>
   <script src="dashboard.js" defer></script>
   <script src="trefoil.js" defer></script>
@@ -159,7 +160,7 @@
 
       <div class="launcher-hint">
         <h2>Launcher</h2>
-        <p>Search <b>Finder</b> to switch between Posters and Downloads. Try <b>Orbit</b> to find the website and its poster.</p>
+        <p>Press Return to switch back. Or search <b>Orbit</b> and click <b>…</b> beside a poster to preview it. This demo uses sample windows and files.</p>
       </div>
       <div class="dashboard-hint">
         <h2>Clock dashboard</h2>
@@ -227,7 +228,7 @@
             <span class="touch-hint">Tap the owl to search or <a href="#dashboard">try the dashboard</a></span>
             <span class="arrange-hint">Switch with ⌥1–6. Snap with ⌃⌥← ↑ →.</span>
             <span class="drag-hint">Drag a title bar or tap a task to switch.</span>
-            <span class="launcher-close-hint">Use the owl or press Escape to close.</span>
+            <span class="launcher-close-hint">Esc clears a search. Click the owl to close.</span>
             <span class="close-hint">Click the clock or press Escape to close.</span>
           </p>
           <fieldset class="sizes">
@@ -253,7 +254,7 @@
             <svg viewBox="0 0 32 32"><path d="M6 3v23l6.5-6 4.8 9.5 4.7-2.4-5-9.4 9-.7Z"/></svg>
           </div>
           <h3>Switch by window</h3>
-          <p>Each Finder window gets its own button. In the demo, press ⌥1 for Posters or ⌥4 for Downloads. Click the active button to minimize that window.</p>
+          <p>Posters and Downloads each get a Finder button. In the live demo, hold Option and press the number above a button to switch to it. Click the active button to minimize that window.</p>
           <p class="keys"><kbd>⌥</kbd><kbd>1–9</kbd> Activate a taskbar item</p>
         </article>
         <article>
@@ -266,7 +267,7 @@
             <img src="assets/apps/messages.webp" alt="">
           </div>
           <h3>Pin a window or app</h3>
-          <p>Drag a conversation onto the owl to pin that window for the session. Hold Option as you drag to keep Messages pinned across launches.</p>
+          <p>Choose Pin Window in the launcher to keep Maya’s chat handy until you close it. Choose Pin App to keep Messages on the taskbar across launches.</p>
           <p class="keys"><kbd>⌥</kbd><b>+</b><kbd>Drag</kbd> Pin an app</p>
         </article>
         <article>
@@ -290,7 +291,7 @@
             <rect x="3" y="6" width="42" height="31" rx="5"/><path d="M17 43h14M24 37v6M4 30h40M38 30v7"/>
           </svg>
           <h3>Work across displays</h3>
-          <p>Keep Blender on your monitor and Messages on your laptop. Each display can show its own windows, or you can mirror the full taskbar on both.</p>
+          <p>Each display can show its own windows. To bring Blender over from your other screen, find its window in the launcher and choose Move to This Display.</p>
         </article>
         <article>
           <svg viewBox="0 0 48 48" width="46" height="46" aria-hidden="true">
@@ -305,8 +306,8 @@
     <section class="launcher-feature content" id="launcher" aria-labelledby="launcher-heading">
       <div class="launcher-intro">
         <span class="section-name">Launcher</span>
-        <h2 id="launcher-heading">Jump to a file or a running window.</h2>
-        <p>Press <kbd>⌥ Option</kbd><kbd>Space</kbd> from any app to search open windows by name or find files with Spotlight. Press the shortcut again or hit Escape to close.</p>
+        <h2 id="launcher-heading">Back to your last window.</h2>
+        <p>Press <kbd>⌥ Option</kbd><kbd>Space</kbd> then <kbd>Return</kbd> to switch back. Click the owl to see pinned apps, individual windows and favorite folders. Try it here with sample data.</p>
       </div>
       <div class="launcher-stage" data-nosnippet>
         <div class="launcher-panel glass" role="group" aria-label="Interactive launcher with sample files" hidden>
@@ -314,43 +315,66 @@
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
               <circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>
             </svg>
-            <input type="search" role="combobox" aria-label="Search sample apps, windows, folders and files or calculate"
+            <input type="search" role="combobox" aria-label="Search sample apps, windows, files and commands or calculate"
               placeholder="Search or calculate" autocomplete="off" spellcheck="false" autocapitalize="off"
               aria-controls="matches" aria-expanded="true" aria-autocomplete="list" aria-describedby="search-help">
             <button type="button" class="clear-search" aria-label="Clear search" hidden>×</button>
+            <label class="scope">
+              <span>All</span>
+              <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+              <select aria-label="Search in">
+                <option>All</option><option>Windows</option><option>Apps</option><option>Files</option><option>Commands</option>
+              </select>
+            </label>
           </div>
           <div class="queries" role="group" aria-label="Try a sample search or calculation">
-            <span>Samples</span>
+            <span>Try</span>
             <button>Orbit</button>
-            <button>Finder</button>
-            <button>84 ÷ 3</button>
+            <button>sfr</button>
+            <button>15% of 80</button>
+            <button>10 km to mi</button>
           </div>
           <div class="results" id="matches" role="listbox" aria-label="Launcher results"></div>
-          <p class="no-matches" role="status" hidden></p>
+          <div class="no-matches" hidden>
+            <span role="status"></span>
+            <button class="folder-access" aria-controls="folder-options">Folder Access…</button>
+          </div>
           <div class="folder-options" id="folder-options" hidden>
             <b>Folder access</b>
-            <span>Choose folders to include in this demo. Only sample files are searched.</span>
+            <span>Choose which sample folders to search. Your files stay private.</span>
             <label>Documents <input type="checkbox" value="Documents" checked></label>
             <label>Desktop <input type="checkbox" value="Desktop" checked></label>
             <label>Downloads <input type="checkbox" value="Downloads" checked></label>
+            <b>Launcher shortcuts</b>
+            <dl>
+              <dt>Move through results</dt><dd>↑ ↓</dd>
+              <dt>Show actions</dt><dd>⌘K</dd>
+              <dt>Show in Finder</dt><dd>⌘Return</dd>
+              <dt>Clear search</dt><dd>Esc</dd>
+            </dl>
           </div>
+          <div class="file-preview" hidden></div>
           <div class="search-feedback" role="status"></div>
           <div class="launcher-actions">
-            <button class="folder-access" aria-controls="folder-options" aria-expanded="false">
-              <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><use href="#folder-icon"/><path d="M12 10v7m-3.5-3.5h7"/></svg>
-              <span>Folder Access…</span>
-            </button>
-            <span id="search-help"><span class="navigate">↑↓ Navigate</span> <span class="submit-action">↵ Open</span></span>
+            <button class="launcher-settings" aria-controls="folder-options">Settings</button>
+            <div id="search-help">
+              <span class="navigate">↑↓ Navigate</span>
+              <button class="show-actions" aria-haspopup="menu" aria-expanded="false" aria-controls="item-actions" aria-keyshortcuts="Meta+k">Actions ⌘K</button>
+              <button class="submit-action">↵ Open</button>
+            </div>
+            <button class="launcher-done" hidden>Done</button>
           </div>
+          <div class="item-actions" id="item-actions" role="menu" aria-label="Result actions" hidden></div>
         </div>
       </div>
       <div class="launcher-guide">
-        <h3>Find the right copy</h3>
-        <p>Search <samp>Orbit</samp> to see two copies of <samp>Orbit.pdf</samp>. Check the folder under each result to tell the poster in Documents from the copy in Downloads.</p>
-        <h3>Switch folders</h3>
-        <p>Search <samp>Finder</samp> to see both open windows. Use ↑ and ↓ to pick Posters or Downloads, then press Return.</p>
-        <h3>Copy a calculation</h3>
-        <p>Splitting an $84 dinner bill three ways? Type <samp>84 ÷ 3</samp> and press Return to copy <strong>28</strong>. A number on its own, like <samp>2026</samp>, searches filenames.</p>
+        <h3>Find a window in a few letters</h3>
+        <p>Type <samp>sfr</samp> for Safari. Choose <strong>Windows</strong> under <strong>All</strong> to see just its open windows. You can also search apps, files or OwlGlass commands.</p>
+        <h3>Preview the right copy</h3>
+        <p>Search <samp>Orbit</samp>. Click <strong>…</strong> beside either <samp>Orbit.pdf</samp> and choose Quick Look. On your Mac, press <kbd>⌘K</kbd> for actions or <kbd>⌘Return</kbd> to reveal the file in Finder.</p>
+        <h3>Copy an answer</h3>
+        <p>Try <samp>15% of 80</samp>, <samp>10 km to mi</samp> or <samp>today + 2 weeks</samp>. Return copies the result. Escape clears the search first, then closes the popup.</p>
+        <a class="install" href="https://github.com/nadimkobeissi/owlglass/blob/main/Documentation/Guide.md#launcher">Read the launcher guide →</a>
       </div>
     </section>
 
@@ -493,7 +517,7 @@
           <summary>How do I install OwlGlass?</summary>
           <p>On macOS 26 or later, run this <a href="https://brew.sh/">Homebrew</a> command in Terminal, then open OwlGlass from Applications.</p>
           <p><samp class="brew-command">brew install --cask nadimkobeissi/owlglass/owlglass</samp></p>
-          <p>You can also download the app ZIP from <a href="https://github.com/nadimkobeissi/owlglass/releases">GitHub Releases</a> or <a href="https://github.com/nadimkobeissi/owlglass#for-developers">build from source</a>.</p>
+          <p>You can also download the app ZIP from <a href="https://github.com/nadimkobeissi/owlglass/releases">GitHub Releases</a> or <a href="https://github.com/nadimkobeissi/owlglass#build-from-source">build from source</a>.</p>
         </details>
         <details>
           <summary>Does OwlGlass replace the macOS Dock?</summary>
@@ -505,12 +529,16 @@
           <p>You can grant folder, calendar, reminder and player access separately. <a href="https://github.com/nadimkobeissi/owlglass/blob/main/Documentation/Guide.md#permissions-and-privacy">See the full permission list</a>.</p>
         </details>
         <details>
+          <summary>Why can’t I find a file?</summary>
+          <p>Choose <strong>Files</strong> and search by filename. On your Mac, OwlGlass uses Spotlight. Check <strong>Settings → Search</strong> for folder access or enter a full path such as <samp>~/Downloads</samp>. The browser demo searches sample files only.</p>
+        </details>
+        <details>
           <summary>Can I remap the shortcuts?</summary>
           <p>Yes. In <strong>Settings → Shortcuts</strong>, select a launcher or window shortcut and press a new combination. Delete clears it. You can turn off ⌥1–9 separately if another app uses those keys.</p>
         </details>
         <details>
           <summary>Does OwlGlass collect any data?</summary>
-          <p>OwlGlass has no analytics or network service. Spotlight searches run locally by name. OwlGlass keeps window titles and previews in memory and saves no search history. The website demos use sample data only.</p>
+          <p>OwlGlass has no analytics. It checks GitHub for updates at each launch and daily while running. You can turn off automatic checks in <strong>Settings → About</strong>. Search runs locally. OwlGlass saves pinned apps and favorite folder paths on your Mac. Window titles, focus order and previews stay in memory. It saves no search history.</p>
         </details>
       </div>
     </section>
@@ -519,6 +547,7 @@
   <footer class="content">
     <a class="brand" href="#top"><img src="assets/owlglass.webp" alt="" width="34" height="34">OwlGlass</a>
     <small>© 2026 <a href="https://github.com/nadimkobeissi">Nadim Kobeissi</a></small>
+    <a href="https://github.com/nadimkobeissi/owlglass/blob/main/Documentation/Guide.md">User guide</a>
     <a href="https://github.com/nadimkobeissi/owlglass">GitHub</a>
     <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPLv3</a>
   </footer>
@@ -535,6 +564,12 @@
     </symbol>
     <symbol id="copy-icon" viewBox="0 0 24 24">
       <rect x="8" y="8" width="12" height="14" rx="2"/><path d="M5 16H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/>
+    </symbol>
+    <symbol id="pin-icon" viewBox="0 0 24 24">
+      <path d="m16 2 6 6-3 1-5 5v4l-8-8h4l5-5Z" fill="currentColor"/><path d="m10 14-7 7"/>
+    </symbol>
+    <symbol id="command-icon" viewBox="0 0 24 24">
+      <path d="M8 8H5a3 3 0 1 1 3-3v14a3 3 0 1 1-3-3h14a3 3 0 1 1-3 3V5a3 3 0 1 1 3 3Z"/>
     </symbol>
     <symbol id="timer-icon" viewBox="0 0 24 24">
       <circle cx="12" cy="14" r="8.5"/><path d="M12 9v5l3 2M10 2h4m-2 0v3m6 3 2-2"/>
@@ -618,7 +653,7 @@
       <pre><code>brew install --cask nadimkobeissi/owlglass/owlglass</code></pre>
     </div>
     <p>Open <strong>OwlGlass</strong> from Applications. To control individual windows, enable it in <strong>System Settings → Privacy &amp; Security → Accessibility</strong>.</p>
-    <p>Prefer to <a href="https://github.com/nadimkobeissi/owlglass#for-developers">build from source</a>? You’ll need Xcode 27 or later.</p>
+    <p>Prefer to <a href="https://github.com/nadimkobeissi/owlglass#build-from-source">build from source</a>? You’ll need Xcode 27 or later.</p>
     <a class="primary" href="https://github.com/nadimkobeissi/owlglass/releases">GitHub Releases ↗</a>
     <p class="dock-note">OwlGlass temporarily hides your Dock. Quit from the menu bar owl to restore your Dock settings.</p>
   </dialog>
