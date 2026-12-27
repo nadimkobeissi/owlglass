@@ -127,6 +127,9 @@ struct SettingsView: View {
                     LabeledContent("macOS Dock", value: "Hidden until OwlGlass quits")
                 }
             }
+            Section("Dashboard access") {
+                AgendaAccessSettings()
+            }
             Section {
                 Toggle(isOn: $preferences.thumbnails) {
                     Text("Show window thumbnails on hover")

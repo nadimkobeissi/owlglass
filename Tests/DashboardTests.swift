@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Nadim Kobeissi
 // SPDX-License-Identifier: GPL-3.0-only
 
+import CoreGraphics
+import EventKit
 import Foundation
 import Testing
 
@@ -65,6 +67,23 @@ struct AgendaTests {
         calendar.date(from: DateComponents(year: 2026, month: month, day: day))!
     }
 
+    private func appointment(
+        _ id: String, from start: Date, to end: Date, allDay: Bool = false,
+        source: EventCalendar = EventCalendar(id: "home", name: "Home", color: nil), url: URL? = nil
+    ) -> Appointment {
+        Appointment(
+            identifier: id, source: source, title: id, location: nil, start: start, end: end,
+            allDay: allDay, notes: nil, url: url)
+    }
+
+    @Test func permissionActionsRespectPreviousDecisions() {
+        #expect(EKAuthorizationStatus.notDetermined.canRequestFullAccess)
+        #expect(EKAuthorizationStatus.writeOnly.canRequestFullAccess)
+        #expect(!EKAuthorizationStatus.fullAccess.canRequestFullAccess)
+        #expect(!EKAuthorizationStatus.denied.canRequestFullAccess)
+        #expect(!EKAuthorizationStatus.restricted.canRequestFullAccess)
+    }
+
     @Test func localeWeeksAndDST() {
         let week = CalendarPage(day: day(29), expanded: false, calendar: calendar)
         #expect(week.days.count == 7)
@@ -80,12 +99,69 @@ struct AgendaTests {
     }
 
     @Test func overnightAndMidnightBoundaries() {
-        let event = Appointment(
-            id: "overnight", title: "Trip", location: nil, start: day(27).addingTimeInterval(400),
-            end: day(29), allDay: false)
+        let event = appointment("overnight", from: day(27).addingTimeInterval(400), to: day(29))
         #expect(event.overlaps(DateInterval(start: day(27), end: day(28))))
         #expect(event.overlaps(DateInterval(start: day(28), end: day(29))))
         #expect(!event.overlaps(DateInterval(start: day(29), end: day(30))))
+    }
+
+    @Test func scheduleIncludesOverlapsAndOrdersAllDayFirst() {
+        let page = CalendarPage(day: day(29), expanded: false, calendar: calendar)
+        let events = [
+            appointment("Late", from: day(29).addingTimeInterval(5000), to: day(30)),
+            appointment("Trip", from: day(20), to: day(30), allDay: true),
+            appointment("Overnight", from: day(28), to: day(29).addingTimeInterval(900)),
+            appointment("Holiday", from: day(29), to: day(30), allDay: true),
+            appointment("At midnight", from: day(29), to: day(29)),
+            appointment("Next week", from: day(30), to: day(31)),
+        ]
+        let schedule = CalendarSchedule(page: page, events: events, calendar: calendar)
+        #expect(schedule.includes(day(23)))
+        #expect(schedule.includes(day(30).addingTimeInterval(-1)))
+        #expect(!schedule.includes(day(30)))
+        #expect(schedule[day(23)].map(\.title) == ["Trip"])
+        #expect(schedule[day(28)].map(\.title) == ["Trip", "Overnight"])
+        #expect(schedule[day(29)].map(\.title) == ["Trip", "Holiday", "Overnight", "At midnight", "Late"])
+        #expect(schedule[day(30)].isEmpty)
+    }
+
+    @Test func calendarMarkersUseDistinctSourcesAndKeepTheirColors() {
+        let page = CalendarPage(day: day(29), expanded: true, calendar: calendar)
+        let coral = CGColor(red: 1, green: 0.3, blue: 0.2, alpha: 1)
+        let blue = CGColor(red: 0.2, green: 0.3, blue: 1, alpha: 1)
+        let work = EventCalendar(id: "1", name: "Work", color: coral)
+        let other = EventCalendar(id: "2", name: "Work", color: blue)
+        let fourth = EventCalendar(id: "4", name: "Other", color: nil)
+        let events = [
+            appointment("A", from: day(29), to: day(30), source: work),
+            appointment("B", from: day(29), to: day(30), source: work),
+            appointment("C", from: day(29), to: day(30), source: other),
+            appointment("D", from: day(29), to: day(30)),
+            appointment("E", from: day(29), to: day(30), source: fourth),
+        ]
+        let schedule = CalendarSchedule(page: page, events: events, calendar: calendar)
+        let markers = schedule.markers(on: day(29))
+        #expect(markers.map(\.id) == ["1", "2", "home"])
+        #expect(markers.map(\.color) == [coral, blue, nil])
+        #expect(schedule[day(29)].count == 5)
+        #expect(schedule.markers(on: day(30)).isEmpty)
+    }
+
+    @Test func calendarLinksAddressIndividualOccurrences() {
+        let first = appointment("meeting/session", from: day(29), to: day(30))
+        let second = appointment("meeting/session", from: day(30), to: day(31))
+        #expect(first.id != second.id)
+        #expect(
+            first.calendarURL.absoluteString
+                == "ical://ekevent/20260328T230000Z/meeting%2Fsession?method=show&options=more")
+        #expect(second.calendarURL.absoluteString.contains("/20260329T220000Z/"))
+    }
+
+    @Test func onlyWebLinksAreOfferedFromEventData() {
+        let url = URL(string: "https://example.com/meet")
+        #expect(appointment("A", from: day(1), to: day(2), url: url).webURL == url)
+        let file = URL(filePath: "/tmp/example")
+        #expect(appointment("B", from: day(1), to: day(2), url: file).webURL == nil)
     }
 
     @Test func quickEntry() throws {

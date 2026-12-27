@@ -28,25 +28,30 @@ struct DashboardView: View {
     private static let firstName = NSFullUserName().split(whereSeparator: \.isWhitespace).first.map(String.init) ?? ""
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 10) {
-                header.padding(.bottom, 6)
-                if editing {
-                    options
-                } else {
-                    if systemActivity { SystemActivityCard(active: presentation.active) }
-                    if player != .off { PlayerCard(choice: $player) }
-                    if timers { TimerCard(timer: timer) }
-                    if reminders { ReminderCard(store: store, revision: revision) }
-                    if events { CalendarCard(store: store, revision: revision).padding(.top, 4) }
+        ScrollViewReader { reader in
+            ScrollView {
+                VStack(spacing: 10) {
+                    header.padding(.bottom, 6)
+                    if editing {
+                        options
+                    } else {
+                        if systemActivity { SystemActivityCard(active: presentation.active) }
+                        if player != .off { PlayerCard(choice: $player) }
+                        if timers { TimerCard(timer: timer) }
+                        if reminders { ReminderCard(store: store, revision: $revision) }
+                        if events {
+                            CalendarCard(store: store, revision: revision) { reader.scrollTo($0) }
+                                .padding(.top, 4)
+                        }
+                    }
                 }
-            }
-            .padding(18)
-            .frame(maxWidth: .infinity)
-            .onGeometryChange(for: CGFloat.self) {
-                $0.size.height.rounded(.up)
-            } action: {
-                resize($0)
+                .padding(18)
+                .frame(maxWidth: .infinity)
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.height.rounded(.up)
+                } action: {
+                    resize($0)
+                }
             }
         }
         // A temporary difference between the window and content heights
@@ -71,9 +76,10 @@ struct DashboardView: View {
         .buttonStyle(.plain)
         .onReceive(
             NotificationCenter.default.publisher(for: .EKEventStoreChanged)
-                .debounce(for: .milliseconds(200), scheduler: RunLoop.main)
+                .throttle(for: .milliseconds(300), scheduler: DispatchQueue.main, latest: true)
         ) { _ in revision += 1 }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in revision += 1 }
+        .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in revision += 1 }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             revision += 1
         }
@@ -135,6 +141,9 @@ struct DashboardView: View {
             sectionToggle("Timers and Pomodoro", isOn: $timers).disabled(timer.countdown != nil)
             sectionToggle("Reminders", isOn: $reminders)
             sectionToggle("Calendar", isOn: $events)
+            Divider()
+            Text("Dashboard access").font(.headline)
+            AgendaAccessSettings()
             Button("Done") { editing = false }.buttonStyle(.glassProminent).frame(
                 maxWidth: .infinity, alignment: .trailing)
         }

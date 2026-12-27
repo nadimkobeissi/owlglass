@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nadim Kobeissi
 // SPDX-License-Identifier: GPL-3.0-only
 
+import CoreGraphics
 import Foundation
 
 struct CalendarPage: Equatable {
@@ -18,16 +19,78 @@ struct CalendarPage: Equatable {
     }
 }
 
-struct Appointment: Identifiable, Sendable {
+struct EventCalendar: Identifiable, Sendable {
     let id: String
+    let name: String
+    let color: CGColor?
+}
+
+struct Appointment: Identifiable, Sendable {
+    let identifier: String
+    let source: EventCalendar
     let title: String
     let location: String?
     let start: Date
     let end: Date
     let allDay: Bool
+    let notes: String?
+    let url: URL?
+
+    // Occurrences of a recurring event share a calendar item identifier.
+    var id: String { "\(identifier)-\(start.timeIntervalSinceReferenceDate)" }
+
+    var calendarURL: URL {
+        let occurrence = start.ISO8601Format(.iso8601.dateSeparator(.omitted).timeSeparator(.omitted))
+        return URL(string: "ical://ekevent")!.appending(component: occurrence)
+            .appending(component: identifier)
+            .appending(queryItems: [
+                URLQueryItem(name: "method", value: "show"), URLQueryItem(name: "options", value: "more"),
+            ])
+    }
+
+    var webURL: URL? {
+        guard let url, let scheme = url.scheme?.lowercased(), ["https", "http"].contains(scheme),
+            url.host != nil
+        else { return nil }
+        return url
+    }
 
     func overlaps(_ interval: DateInterval) -> Bool {
         start < interval.end && (end > interval.start || start >= interval.start)
+    }
+}
+
+/// Build the day lists once per fetch, including events that started before the visible page.
+struct CalendarSchedule: Sendable {
+    private let range: DateInterval
+    private var days: [Date: [Appointment]] = [:]
+
+    init(page: CalendarPage, events: [Appointment], calendar: Calendar) {
+        range = page.range
+        let sorted = events.sorted { lhs, rhs in
+            if lhs.allDay != rhs.allDay { return lhs.allDay }
+            if lhs.start != rhs.start { return lhs.start < rhs.start }
+            if lhs.end != rhs.end { return lhs.end < rhs.end }
+            return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
+        }
+        for day in page.days {
+            let interval = calendar.dateInterval(of: .day, for: day)!
+            days[day] = sorted.filter { $0.overlaps(interval) }
+        }
+    }
+
+    func includes(_ date: Date) -> Bool { date >= range.start && date < range.end }
+
+    subscript(day: Date) -> [Appointment] { days[day] ?? [] }
+
+    func markers(on day: Date) -> [EventCalendar] {
+        var seen = Set<EventCalendar.ID>()
+        var sources: [EventCalendar] = []
+        for event in self[day] where seen.insert(event.source.id).inserted {
+            sources.append(event.source)
+            if sources.count == 3 { break }
+        }
+        return sources
     }
 }
 

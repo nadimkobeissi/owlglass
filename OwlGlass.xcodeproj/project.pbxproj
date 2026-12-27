@@ -73,6 +73,7 @@
 		BD73A04EAF76839E6C0C98D8 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47C278E496132AC91859B0FA /* DashboardView.swift */; };
 		C39F4862054A38E33CB0C6FE /* OwlGlassIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 922C78C0EBFDB713623AE38C /* OwlGlassIcon.swift */; };
 		C3F7ED22BAD2BD2742253BC4 /* OwlGlassController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A992319C971FCD6CD373B2F7 /* OwlGlassController.swift */; };
+		C4F3762998B671ADDD4F6A98 /* CalendarCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6876597F88E8485E4A832218 /* CalendarCard.swift */; };
 		C5702B7C9268F4AA6686385A /* MediaRemoteStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55324FEB5414EFC0D2B3C98E /* MediaRemoteStream.swift */; };
 		C8BB909B46A0A90359E3BEE1 /* GlobalShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8934BE26A0776F06B24147CD /* GlobalShortcuts.swift */; };
 		CE194513706187699B695494 /* SystemActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE0AF412C062896C7326BC8C /* SystemActivity.swift */; };
@@ -140,6 +141,7 @@
 		55EEBC2406FF9D04478BC37B /* DesktopSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopSession.swift; sourceTree = "<group>"; };
 		5D8C9401B6DF0A152C8F3628 /* LauncherView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LauncherView.swift; sourceTree = "<group>"; };
 		61C709F0205A89099041108F /* AgendaStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgendaStore.swift; sourceTree = "<group>"; };
+		6876597F88E8485E4A832218 /* CalendarCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarCard.swift; sourceTree = "<group>"; };
 		6C678B7A22B6309CFA7CC59E /* SnapLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapLayout.swift; sourceTree = "<group>"; };
 		7481B5E2D6730826E8578DB6 /* WindowProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowProbe.swift; sourceTree = "<group>"; };
 		74C93D292425F0C99816CA12 /* AgendaCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgendaCards.swift; sourceTree = "<group>"; };
@@ -205,6 +207,7 @@
 			children = (
 				74C93D292425F0C99816CA12 /* AgendaCards.swift */,
 				DB5BECA8D2CB659616894057 /* BarView.swift */,
+				6876597F88E8485E4A832218 /* CalendarCard.swift */,
 				47C278E496132AC91859B0FA /* DashboardView.swift */,
 				EABBC5E6E57FA2C62E1624A8 /* DragSnapper.swift */,
 				7ED4895369A4FA6DAEDF1F51 /* HoverPreview.swift */,
@@ -463,6 +466,7 @@
 				824FA8E3A10AA835DA9B102F /* BarLayout.swift in Sources */,
 				6DBB108720C49EC201D7FB0E /* BarView.swift in Sources */,
 				7B8EDE17289924ACF428A4C1 /* Calculator.swift in Sources */,
+				C4F3762998B671ADDD4F6A98 /* CalendarCard.swift in Sources */,
 				2ED76A92D64CA6BD13341BE6 /* Countdown.swift in Sources */,
 				BD73A04EAF76839E6C0C98D8 /* DashboardView.swift in Sources */,
 				305460ABE943A3389015263C /* Desktop.swift in Sources */,

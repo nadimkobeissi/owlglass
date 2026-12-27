@@ -4,182 +4,9 @@
 import EventKit
 import SwiftUI
 
-struct CalendarCard: View {
-    let store: AgendaStore
-    let revision: Int
-    @Environment(\.calendar) private var calendar
-    @State private var day = Date()
-    @State private var expanded = false
-    @State private var events: [Appointment] = []
-    @State private var access = EKEventStore.authorizationStatus(for: .event)
-
-    private struct Query: Equatable {
-        let range: DateInterval
-        let revision: Int
-        let access: EKAuthorizationStatus
-    }
-
-    var body: some View {
-        let page = CalendarPage(day: day, expanded: expanded, calendar: calendar)
-        VStack(spacing: 10) {
-            navigation
-            grid(page)
-            if access == .fullAccess {
-                agenda
-                QuickAdd(
-                    prompt: calendar.isDateInToday(day) ? "Add to today: lunch 13:00" : "Add event: lunch 13:00",
-                    help:
-                        "Add an event on the selected day. Include a time for a one-hour event, or just a title for all day."
-                ) { text in
-                    let entry = try AgendaEntry(text, on: day, calendar: calendar)
-                    try await store.addEvent(entry, calendar: calendar)
-                }
-            } else {
-                ConnectButton(kind: .event, store: store, access: $access)
-            }
-        }
-        .task(id: Query(range: page.range, revision: revision, access: access)) {
-            let status = EKEventStore.authorizationStatus(for: .event)
-            guard status == access else {
-                access = status
-                return
-            }
-            guard access == .fullAccess else {
-                events = []
-                return
-            }
-            let items = await store.events(in: page.range)
-            if !Task.isCancelled { events = items }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
-            if calendar.isDateInYesterday(day) { day = .now }
-        }
-    }
-
-    private var navigation: some View {
-        HStack(spacing: 8) {
-            Button {
-                expanded.toggle()
-            } label: {
-                HStack(spacing: 12) {
-                    Text(day, format: .dateTime.month(.wide).year()).font(.system(size: 14, weight: .semibold))
-                    Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.caption).foregroundStyle(
-                        Color.dashboardSecondary)
-                }.contentShape(Rectangle())
-            }
-            .help(expanded ? "Show week" : "Show month")
-            Spacer()
-            if !calendar.isDateInToday(day) {
-                Button("Today") { day = .now }.foregroundStyle(.tint)
-            }
-            step(-1)
-            step(1)
-        }
-    }
-
-    private func step(_ delta: Int) -> some View {
-        let title = (delta < 0 ? "Previous " : "Next ") + (expanded ? "month" : "week")
-        return Button {
-            day = calendar.date(byAdding: expanded ? .month : .weekOfYear, value: delta, to: day) ?? day
-        } label: {
-            Image(systemName: delta < 0 ? "chevron.left" : "chevron.right")
-                .frame(width: 26, height: 24).contentShape(Rectangle())
-        }
-        .foregroundStyle(Color.dashboardSecondary).help(title).accessibilityLabel(title)
-    }
-
-    private func grid(_ page: CalendarPage) -> some View {
-        Grid(horizontalSpacing: 0, verticalSpacing: 4) {
-            GridRow {
-                ForEach(page.days.prefix(7), id: \.self) { date in
-                    Text(date, format: .dateTime.weekday(.abbreviated))
-                        .font(.caption).foregroundStyle(Color.dashboardSecondary).lineLimit(1).frame(
-                            maxWidth: .infinity)
-                }
-            }
-            ForEach(0..<(page.days.count / 7), id: \.self) { week in
-                GridRow {
-                    ForEach(0..<7, id: \.self) { offset in
-                        dayButton(page.days[week * 7 + offset])
-                    }
-                }
-            }
-        }
-    }
-
-    private func dayButton(_ date: Date) -> some View {
-        let selected = calendar.isDate(day, inSameDayAs: date)
-        let today = calendar.isDateInToday(date)
-        let interval = calendar.dateInterval(of: .day, for: date)!
-        let count = events.lazy.filter { $0.overlaps(interval) }.prefix(3).count
-        return Button {
-            day = date
-            expanded = false
-        } label: {
-            VStack(spacing: 3) {
-                Text(date, format: .dateTime.day()).font(.system(size: 14, weight: .semibold))
-                HStack(spacing: 2) {
-                    ForEach(0..<count, id: \.self) { _ in
-                        Circle().frame(width: 3, height: 3)
-                    }
-                }.frame(height: 3).foregroundStyle(selected ? .black : Color.dashboardAccent)
-            }
-            .padding(.top, 4)
-            .frame(width: 36, height: 36)
-            .foregroundStyle(selected ? Color.black : Color.primary)
-            .background(selected ? Color.dashboardAccent : .clear, in: .rect(cornerRadius: 12))
-            .overlay {
-                if today && !selected {
-                    RoundedRectangle(cornerRadius: 12).stroke(Color.dashboardAccent, lineWidth: 1.5)
-                }
-            }
-            .opacity(expanded && !calendar.isDate(day, equalTo: date, toGranularity: .month) ? 0.45 : 1)
-            .contentShape(Rectangle())
-        }
-        .accessibilityLabel(Text(date, format: .dateTime.weekday(.wide).month(.wide).day().year()))
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-
-    private var agenda: some View {
-        let interval = calendar.dateInterval(of: .day, for: day)!
-        let items = events.filter { $0.overlaps(interval) }
-        return VStack(spacing: 4) {
-            if items.isEmpty {
-                Text("No events").foregroundStyle(Color.dashboardSecondary).frame(maxWidth: .infinity, minHeight: 34)
-            }
-            ForEach(items) { event in
-                HStack(spacing: 9) {
-                    Capsule().fill(Color.dashboardAccent).frame(width: 3, height: 20)
-                    Group {
-                        if event.allDay {
-                            Text("All day")
-                        } else if event.start < interval.start {
-                            Text("Ongoing")
-                        } else {
-                            Text(event.start, format: .dateTime.hour().minute())
-                        }
-                    }
-                    .font(.callout.weight(.medium).monospacedDigit()).foregroundStyle(Color.dashboardSecondary)
-                    .frame(width: 64, alignment: .leading)
-                    Text(event.title).layoutPriority(1)
-                    if let location = event.location {
-                        Text(location).font(.callout).foregroundStyle(Color.dashboardSecondary)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .lineLimit(1)
-                .padding(.horizontal, 8).frame(height: 36)
-                .background(.primary.opacity(0.075), in: .rect(cornerRadius: 11))
-                .accessibilityElement(children: .combine)
-                .help([event.title, event.location].compactMap { $0 }.joined(separator: " · "))
-            }
-        }
-    }
-}
-
 struct ReminderCard: View {
     let store: AgendaStore
-    let revision: Int
+    @Binding var revision: Int
     @Environment(\.calendar) private var calendar
     @State private var access = EKEventStore.authorizationStatus(for: .reminder)
     @State private var filter = ToDo.Filter.today
@@ -243,6 +70,7 @@ struct ReminderCard: View {
                     let date = filter == .all ? nil : filter == .today ? today.start : today.end
                     let entry = try AgendaEntry(text, on: date, calendar: calendar)
                     try await store.addReminder(entry, calendar: calendar)
+                    revision += 1
                 }
             } else {
                 ConnectButton(kind: .reminder, store: store, access: $access)
@@ -280,6 +108,7 @@ struct ReminderCard: View {
                     do {
                         try await store.complete(item.id)
                         items.removeAll { $0.id == item.id }
+                        revision += 1
                     } catch { message = error.localizedDescription }
                 }
             } label: {
@@ -308,49 +137,115 @@ struct ReminderCard: View {
     }
 }
 
-private struct ConnectButton: View {
-    let kind: EKEntityType
-    let store: AgendaStore
-    @Binding var access: EKAuthorizationStatus
-    @State private var error: String?
-    @State private var requesting = false
+struct AgendaAccessSettings: View {
+    @State private var store = AgendaStore()
+    @State private var events = EKEventStore.authorizationStatus(for: .event)
+    @State private var reminders = EKEventStore.authorizationStatus(for: .reminder)
 
     var body: some View {
-        let calendar = kind == .event
-        let name = calendar ? "Calendar" : "Reminders"
-        let blocked = access == .denied || access == .restricted
-        Button {
-            if blocked {
-                let pane = calendar ? "Calendars" : "Reminders"
-                if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_\(pane)") {
-                    NSWorkspace.shared.open(url)
-                }
-            } else {
-                requesting = true
-                Task {
-                    defer { requesting = false }
-                    do {
-                        try await store.request(kind)
-                        access = EKEventStore.authorizationStatus(for: kind)
-                    } catch { self.error = error.localizedDescription }
-                }
-            }
-        } label: {
-            HStack(spacing: 9) {
-                Image(systemName: calendar ? "calendar" : "list.bullet.circle").font(.title3)
-                Text(blocked ? "Review \(name) access in System Settings" : "Connect \(name)")
-                Spacer()
-                Image(systemName: blocked ? "arrow.up.right" : "plus").foregroundStyle(Color.dashboardSecondary)
-            }
-            .padding(.horizontal, 14).frame(height: 40)
-            .background(.primary.opacity(0.075), in: .rect(cornerRadius: 12))
+        Group {
+            ConnectButton(kind: .event, store: store, access: $events, settings: true)
+            ConnectButton(kind: .reminder, store: store, access: $reminders, settings: true)
         }
-        .disabled(requesting)
-        if let error { Text(error).font(.callout).foregroundStyle(.red) }
+        .onAppear(perform: checkAccess)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            checkAccess()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged).receive(on: DispatchQueue.main)) {
+            _ in checkAccess()
+        }
+    }
+
+    private func checkAccess() {
+        events = EKEventStore.authorizationStatus(for: .event)
+        reminders = EKEventStore.authorizationStatus(for: .reminder)
     }
 }
 
-private struct QuickAdd: View {
+struct ConnectButton: View {
+    let kind: EKEntityType
+    let store: AgendaStore
+    @Binding var access: EKAuthorizationStatus
+    var settings = false
+    @State private var error: String?
+    @State private var requesting = false
+    @State private var triedUpgrade = false
+
+    private var name: String { kind == .event ? "Calendar" : "Reminders" }
+    private var symbol: String { kind == .event ? "calendar" : "list.bullet.circle" }
+    private var canRequest: Bool { access.canRequestFullAccess && !(access == .writeOnly && triedUpgrade) }
+
+    private var status: String {
+        switch access {
+        case .fullAccess: "Full access"
+        case .writeOnly: "Add only"
+        case .denied: "Access denied"
+        case .restricted: "Restricted"
+        default: "Not connected"
+        }
+    }
+
+    var body: some View {
+        if settings {
+            HStack(spacing: 10) {
+                Image(systemName: symbol).frame(width: 20)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name)
+                    Text(status).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                if requesting {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Button(canRequest ? "Allow Full Access…" : "System Settings…", action: connect)
+                        .buttonStyle(.bordered)
+                        .accessibilityLabel(
+                            canRequest ? "Allow \(name) access" : "Review \(name) access in System Settings")
+                }
+            }
+        } else {
+            Button(action: connect) {
+                HStack(spacing: 9) {
+                    Image(systemName: symbol).font(.title3)
+                    Text(canRequest ? "Connect \(name)" : "Review \(name) access in System Settings")
+                    Spacer()
+                    Image(systemName: canRequest ? "plus" : "arrow.up.right").foregroundStyle(Color.dashboardSecondary)
+                }
+                .padding(.horizontal, 14).frame(height: 40)
+                .background(.primary.opacity(0.075), in: .rect(cornerRadius: 12))
+            }
+            .disabled(requesting)
+        }
+        if let error { Text(error).font(.callout).foregroundStyle(.red) }
+    }
+
+    private func connect() {
+        error = nil
+        access = EKEventStore.authorizationStatus(for: kind)
+        guard canRequest else {
+            let pane = kind == .event ? "Calendars" : "Reminders"
+            let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_\(pane)")!
+            if !NSWorkspace.shared.open(url) {
+                error = "Open System Settings › Privacy & Security › \(pane) to review OwlGlass access."
+            }
+            return
+        }
+        requesting = true
+        Task {
+            defer { requesting = false }
+            do {
+                try await store.request(kind)
+            } catch {
+                self.error = error.localizedDescription
+            }
+            access = EKEventStore.authorizationStatus(for: kind)
+            // macOS may keep write-only access after the full-access prompt.
+            triedUpgrade = access == .writeOnly
+        }
+    }
+}
+
+struct QuickAdd: View {
     let prompt: String
     let help: String
     let save: (String) async throws -> Void

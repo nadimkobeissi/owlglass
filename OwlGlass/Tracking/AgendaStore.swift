@@ -3,6 +3,10 @@
 
 import EventKit
 
+extension EKAuthorizationStatus {
+    var canRequestFullAccess: Bool { self == .notDetermined || self == .writeOnly }
+}
+
 /// Keep EventKit objects and synchronous database calls away from the UI.
 actor AgendaStore {
     private lazy var store = EKEventStore()
@@ -28,16 +32,29 @@ actor AgendaStore {
         }
     }
 
-    func events(in range: DateInterval) -> [Appointment] {
-        guard !Task.isCancelled else { return [] }
-        let predicate = store.predicateForEvents(withStart: range.start, end: range.end, calendars: nil)
-        return store.events(matching: predicate).compactMap { event -> Appointment? in
-            guard event.status != .canceled, let start = event.startDate, let end = event.endDate else { return nil }
+    func refreshSources() {
+        guard !Task.isCancelled, EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return }
+        store.refreshSourcesIfNecessary()
+    }
+
+    func schedule(for page: CalendarPage, calendar: Calendar) -> CalendarSchedule? {
+        guard !Task.isCancelled, EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return nil }
+        let predicate = store.predicateForEvents(withStart: page.range.start, end: page.range.end, calendars: nil)
+        var sources: [String: EventCalendar] = [:]
+        let events = store.events(matching: predicate).compactMap { event -> Appointment? in
+            guard !Task.isCancelled, event.status != .canceled, let start = event.startDate, let end = event.endDate,
+                let source = event.calendar
+            else { return nil }
+            let id = source.calendarIdentifier
+            let info = sources[id] ?? EventCalendar(id: id, name: source.title, color: source.cgColor)
+            sources[id] = info
             return Appointment(
-                id: "\(event.calendarItemIdentifier)-\(start.timeIntervalSinceReferenceDate)",
+                identifier: event.calendarItemIdentifier, source: info,
                 title: event.title ?? "Untitled", location: event.location, start: start, end: end,
-                allDay: event.isAllDay)
-        }.sorted { $0.start < $1.start }
+                allDay: event.isAllDay, notes: event.notes, url: event.url)
+        }
+        guard !Task.isCancelled else { return nil }
+        return CalendarSchedule(page: page, events: events, calendar: calendar)
     }
 
     func reminders(filter: ToDo.Filter, today: DateInterval, calendar: Calendar) async throws -> [ToDo] {
