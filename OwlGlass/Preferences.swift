@@ -25,9 +25,15 @@ final class Preferences {
         }
     }
     var pins: [ApplicationItem] { pinList.applications }
+    var favoriteFolders: [URL] {
+        didSet { defaults.set(favoriteFolders.map(\.path), forKey: "favoriteFolders") }
+    }
 
     init() {
         let saved = UserDefaults.standard
+        favoriteFolders = (saved.stringArray(forKey: "favoriteFolders") ?? []).map {
+            URL(filePath: $0, directoryHint: .isDirectory)
+        }
         mode = DisplayMode(rawValue: saved.string(forKey: "mode") ?? "") ?? .separate
         density = Density(rawValue: saved.string(forKey: "density") ?? "") ?? .standard
         appearance = Appearance(rawValue: saved.string(forKey: "appearance") ?? "") ?? .system
@@ -44,7 +50,7 @@ final class Preferences {
             })
     }
 
-    func isPinned(_ url: URL) -> Bool { pins.contains { $0.url.path == url.path } }
+    func isPinned(_ url: URL) -> Bool { pinList.contains(.app(url)) }
 
     func togglePin(_ url: URL) {
         if isPinned(url) {

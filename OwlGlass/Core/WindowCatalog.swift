@@ -139,26 +139,26 @@ struct WindowCatalog {
     mutating func entries(
         apps: [RunningApp], front: pid_t?, trusted: Bool, space: SpaceSnapshot
     ) -> [Entry] {
-        var result: [Entry] = []
-        var ids: Set<Entry.ID> = []
+        // AX returns the frontmost window first. Append new buttons in discovery
+        // order and keep existing buttons in place through focus and Space changes.
+        var known = Set(order)
+        var byID: [Entry.ID: Entry] = [:]
+        func add(_ entry: Entry) {
+            guard byID[entry.id] == nil else { return }
+            byID[entry.id] = entry
+            if known.insert(entry.id).inserted { order.append(entry.id) }
+        }
         for app in apps {
             let foreground = front == app.id && !app.hidden
             if !trusted || unsupported.contains(app.id) {
-                let item = Entry(app: app, window: nil, active: foreground)
-                if ids.insert(item.id).inserted { result.append(item) }
+                add(Entry(app: app, window: nil, active: foreground))
                 continue
             }
             for window in windows[app.id] ?? [] {
-                let item = Entry(app: app, window: window, active: foreground && window.focused && !window.minimized)
-                if ids.insert(item.id).inserted { result.append(item) }
+                add(Entry(app: app, window: window, active: foreground && window.focused && !window.minimized))
             }
         }
-        // AX returns the frontmost window first. Retain the original button order
-        // through focus changes, minimization, title changes and Space switches.
-        order.removeAll { !ids.contains($0) }
-        let existing = Set(order)
-        order.append(contentsOf: result.map(\.id).filter { !existing.contains($0) })
-        let byID = Dictionary(uniqueKeysWithValues: result.map { ($0.id, $0) })
+        order.removeAll { byID[$0] == nil }
         return order.compactMap { byID[$0] }.filter { entry in
             guard let window = entry.window else { return true }
             return space.contains(window, of: entry.app) || visibilityChanges[window.id] != nil

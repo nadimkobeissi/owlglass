@@ -21,12 +21,11 @@ struct BarLayout: Equatable {
     let width: CGFloat
     let clockWidth: CGFloat
     let accessWidth: CGFloat
-    let overflow: Bool
     let labels: Bool
 
     init(
         screen: CGRect, density: Density, titles: Bool, clock: Bool,
-        needsAccess: Bool, items: Int, pins: Int
+        needsAccess: Bool, items: Int, pins: Int, pinnedTasks: Int = 0
     ) {
         self.density = density
         let available = screen.width
@@ -34,8 +33,10 @@ struct BarLayout: Equatable {
         let gap = Self.spacing
         let divider = Self.separator
         let basic = 2 * Self.inset + side + divider + Self.desktop
-        // Keep a pin slot, a window and its overflow menu reachable on narrow displays.
-        let minimumPins = pins > 0 ? side + divider : 0
+        // A running app uses a task slot. Reserve the separator even if
+        // every launcher has expanded and there are no compact icons left.
+        let pinDivider = pins > 0 || pinnedTasks > 0 ? divider - gap : 0
+        let minimumPins = pinDivider + (pins > 0 ? side + gap : 0)
         let trailingRoom = available - basic - minimumPins - side - gap - Self.overflow - divider
         let minimumAccess: CGFloat = needsAccess ? 28 : 0
         clockWidth =
@@ -50,14 +51,14 @@ struct BarLayout: Equatable {
         pinOverflow = pins > pinCapacity
         let pinSlots = min(pins, pinCapacity)
         pinCount = pinSlots - (pinOverflow ? 1 : 0)
-        let pinned = pinSlots == 0 ? 0 : CGFloat(pinSlots) * (side + gap) - gap + divider
-        let room = remaining - pinned
+        let room = remaining - CGFloat(pinSlots) * (side + gap) - pinDivider
         let minimum = titles ? density.minimumItemWidth : side
         let preferred = titles ? density.itemWidth : side
-        capacity = max(1, Int((room + gap) / (minimum + gap)))
-        let needsOverflow = items > capacity
-        overflow = needsOverflow
-        let taskRoom = room - (needsOverflow ? Self.overflow + gap : 0)
+        // Between two tasks the divider replaces a gap. At the end of
+        // the row it needs its full width, unless overflow follows it.
+        let inlineRoom = room - (pinnedTasks > 0 && pinnedTasks == items ? gap : 0)
+        capacity = max(1, Int((inlineRoom + gap) / (minimum + gap)))
+        let taskRoom = items > capacity ? room - Self.overflow - gap : inlineRoom
         count = min(items, max(1, Int((taskRoom + gap) / (minimum + gap))))
         let slots = CGFloat(max(1, count))
         width = max(0, min(items == 0 ? 144 : preferred, (taskRoom + gap) / slots - gap))
@@ -65,9 +66,9 @@ struct BarLayout: Equatable {
         frame = CGRect(x: screen.minX, y: screen.minY, width: screen.width, height: density.height)
     }
 
-    func split<Item: ActivatableItem>(_ items: [Item]) -> (visible: [Item], more: [Item]) {
-        var visible = Array(items.prefix(count))
-        var more = Array(items.dropFirst(count))
+    func split(_ groups: [TaskGroup]) -> (visible: [TaskGroup], more: [TaskGroup]) {
+        var visible = Array(groups.prefix(count))
+        var more = Array(groups.dropFirst(count))
         if let index = more.firstIndex(where: \.active), let last = visible.popLast() {
             visible.append(more.remove(at: index))
             more.insert(last, at: 0)
@@ -76,13 +77,7 @@ struct BarLayout: Equatable {
     }
 }
 
-protocol ActivatableItem {
-    var active: Bool { get }
-}
-
-extension Entry: ActivatableItem {}
-
-struct TaskGroup: Identifiable, Equatable, ActivatableItem {
+struct TaskGroup: Identifiable, Equatable {
     let entries: [Entry]
     var id: Entry.ID { grouped ? .application(first.app.id) : first.id }
     var grouped: Bool { entries.count > 1 }

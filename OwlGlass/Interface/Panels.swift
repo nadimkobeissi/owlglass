@@ -88,7 +88,7 @@ final class TaskbarPopup: GlassPanel {
 
     override var canBecomeKey: Bool { true }
     var dismiss: (() -> Void)?
-    var navigate: ((Int) -> Void)?
+    var launcher: LauncherState?
     private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     func present() {
@@ -234,16 +234,21 @@ final class TaskbarPopup: GlassPanel {
     // The field editor consumes arrow keys before SwiftUI's move commands.
     // Leave them alone while an input method is composing text.
     override func sendEvent(_ event: NSEvent) {
-        if event.type == .keyDown, let navigate,
+        if event.type == .keyDown, launcherShortcut(event) { return }
+        if event.type == .keyDown, let launcher,
             event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty,
             (firstResponder as? NSTextView)?.hasMarkedText() != true
         {
+            if event.charactersIgnoringModifiers == "\u{1B}" {
+                launcher.escape()
+                return
+            }
             switch event.specialKey {
             case .downArrow:
-                navigate(1)
+                launcher.move(1)
                 return
             case .upArrow:
-                navigate(-1)
+                launcher.move(-1)
                 return
             default: break
             }
@@ -256,9 +261,28 @@ final class TaskbarPopup: GlassPanel {
         dismiss?()
     }
 
-    override func cancelOperation(_ sender: Any?) { dismiss?() }
+    override func cancelOperation(_ sender: Any?) {
+        if let launcher { launcher.escape() } else { dismiss?() }
+    }
+
+    private func launcherShortcut(_ event: NSEvent) -> Bool {
+        guard let launcher, event.modifierFlags.intersection([.command, .option, .control, .shift]) == .command,
+            (firstResponder as? NSTextView)?.hasMarkedText() != true, let hit = launcher.current
+        else { return false }
+        if event.charactersIgnoringModifiers == "k" {
+            let menu = launcher.menu(for: hit)
+            menu.popUp(positioning: nil, at: CGPoint(x: glass.bounds.midX, y: 44), in: glass)
+            return true
+        }
+        if event.charactersIgnoringModifiers == "\r" || event.charactersIgnoringModifiers == "\u{3}" {
+            if hit.location != nil { launcher.reveal(hit) } else { NSSound.beep() }
+            return true
+        }
+        return false
+    }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if launcherShortcut(event) { return true }
         if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
             let key = event.charactersIgnoringModifiers,
             let action = [
@@ -288,7 +312,7 @@ final class BarController {
     var layout: BarLayout { contents.layout }
     var choosing: Entry.ID?
     private(set) var drag: BarDrag?
-    private var press: (source: BarItemID, point: CGPoint)?
+    private var press: (source: BarItem.ID, point: CGPoint)?
     @ObservationIgnored private var hint: GlassPanel?
     private let panel = TaskbarPanel()
     private let reorder: ([Entry]) -> Void
@@ -328,7 +352,10 @@ final class BarController {
     func update(screen: Display, contents: BarContents) {
         let moved = layout != contents.layout || self.screen != screen
         if moved || self.contents != contents { hover.dismiss() }
-        if moved { endDrag() }
+        // A launcher and a full-width task can trade places without
+        // changing the total space used. Discard stale insertion points.
+        if moved || (press != nil && self.contents.pins.map(\.id) != contents.pins.map(\.id)) { endDrag() }
+        if let choosing, contents.item(.task(choosing))?.group?.grouped != true { self.choosing = nil }
         if self.screen != screen { self.screen = screen }
         if self.contents != contents { self.contents = contents }
         if moved || panel.appearance?.name != app.preferences.appearance.native?.name { position() }
@@ -374,7 +401,7 @@ final class BarController {
 }
 
 struct BarDrag: Equatable {
-    let source: BarItemID
+    let source: BarItem.ID
     let drop: BarDrop
     let label: String
 }
@@ -402,7 +429,7 @@ extension BarController {
         }
         guard let press else { return false }
         let source = press.source
-        let destination = layout.destination(point, asApp: event.modifierFlags.contains(.option))
+        let destination = contents.destination(point, asApp: event.modifierFlags.contains(.option))
         if event.type == .leftMouseDragged {
             if drag == nil {
                 guard hypot(point.x - press.point.x, point.y - press.point.y) >= 5 else { return true }
@@ -414,20 +441,15 @@ extension BarController {
         } else {
             let moved = drag != nil
             endDrag()
-            if moved { drop(source, at: destination) } else if contents.hit(point) == source { activate(source) }
+            guard let item = contents.item(source) else { return true }
+            if moved { drop(item, at: destination) } else if contents.hit(point) == source { activate(item) }
         }
         return true
     }
 
     func contextMenu(at point: CGPoint) -> NSMenu {
-        var pin: VisiblePin?
-        var group: TaskGroup?
-        switch contents.hit(point) {
-        case .pin(let id): pin = contents.pins.first { $0.id == id }
-        case .task(let id): group = contents.visible.first { $0.id == id }
-        case nil: break
-        }
-        return NSHostingMenu(rootView: TaskbarMenu(owner: app, pin: pin, group: group))
+        let item = contents.hit(point).flatMap(contents.item)
+        return NSHostingMenu(rootView: TaskbarMenu(owner: app, item: item))
     }
 
     private func endDrag() {
@@ -436,18 +458,18 @@ extension BarController {
         hint?.orderOut(nil)
     }
 
-    private func updateDrag(_ source: BarItemID, _ destination: BarDrop, x: CGFloat) {
+    private func updateDrag(_ source: BarItem.ID, _ destination: BarDrop, x: CGFloat) {
+        guard let item = contents.item(source) else { return }
         let label: String
-        switch (source, destination) {
+        switch (item.pin, destination) {
         case (_, .cancel): label = "Release to cancel"
-        case (.pin(.app), .task): label = "Unpin app"
-        case (.pin(.window), .task): label = "Unpin and move window"
-        case (.pin, .pin): label = "Move pin"
-        case (.task(let id), .pin(_, let asApp)):
-            let group = contents.visible.first { $0.id == id }
-            let window = group?.grouped == false && group?.first.window != nil
+        case (.app, .task): label = "Unpin app"
+        case (.window, .task): label = "Unpin and move window"
+        case (.some, .pin): label = "Move pin"
+        case (nil, .pin(_, let asApp)):
+            let window = item.group?.grouped == false && item.group?.first.window != nil
             label = window && !asApp ? "Pin window   ·   ⌥ Pin app" : "Pin app"
-        case (.task, .task): label = "Move   ·   Drag left to pin"
+        case (nil, .task): label = "Move   ·   Drag left to pin"
         }
         let next = BarDrag(source: source, drop: destination, label: label)
         if hint == nil {
@@ -467,54 +489,46 @@ extension BarController {
         if !hint.isVisible { hint.orderFrontRegardless() }
     }
 
-    func activate(_ item: BarItemID, toggle: Bool = true) {
+    func activate(_ item: BarItem, toggle: Bool = true) {
         hover.dismiss()
         app.dismissPopup()
         switch item {
-        case .pin(let id):
-            guard let pin = contents.pins.first(where: { $0.id == id }) else { return }
+        case .pin(let pin):
             if let entry = pin.window {
                 app.desktop.select(entry, toggle: toggle)
-            } else if let item = pin.pin.application {
-                app.activatePin(item)
+            } else if let appPin = pin.pin.application {
+                app.activatePin(appPin)
             }
-        case .task(let id):
-            guard let group = contents.visible.first(where: { $0.id == id }) else { return }
-            if group.grouped {
-                choosing = choosing == id ? nil : id
+        case .task(let group, _):
+            if group.grouped && toggle {
+                choosing = choosing == group.id ? nil : group.id
             } else {
-                app.desktop.select(group.first, toggle: toggle)
+                app.desktop.select(group.keyboardTarget, toggle: toggle)
             }
         }
     }
 
-    func drop(_ source: BarItemID, at destination: BarDrop) {
+    private func drop(_ source: BarItem, at destination: BarDrop) {
         let preferences = app.preferences
         switch destination {
         case .cancel: return
         case .pin(let slot, let asApp):
             let target: TaskbarPin
-            switch source {
-            case .pin(let id):
-                guard let original = contents.pins.first(where: { $0.id == id }) else { return }
-                target = original.pin
-            case .task(let id):
-                guard let group = contents.visible.first(where: { $0.id == id }) else { return }
-                if !asApp, !group.grouped, let window = group.first.window {
-                    target = .window(window.id)
-                } else if let url = group.first.app.url {
-                    target = .app(ApplicationItem(url: url, name: group.first.app.name))
-                } else {
-                    return
-                }
+            if let pin = source.pin {
+                target = pin
+            } else if let group = source.group, !asApp, !group.grouped, let window = group.first.window {
+                target = .window(window.id)
+            } else if let app = source.group?.first.app, let url = app.url {
+                target = .app(ApplicationItem(url: url, name: app.name))
+            } else {
+                return
             }
-            let anchor = contents.pins.indices.contains(slot) ? contents.pins[slot].id : nil
-            preferences.pinList.place(target, before: anchor)
+            preferences.pinList.place(target, before: contents.pinAnchor(at: slot))
         case .task(let index):
-            if let reordered = contents.reordered(source, to: index) {
+            if let reordered = contents.reordered(source.id, to: index) {
                 reorder(reordered)
             }
-            if case .pin(let id) = source { preferences.pinList.remove(id) }
+            if let pin = source.pin { preferences.pinList.remove(pin.id) }
         }
     }
 }

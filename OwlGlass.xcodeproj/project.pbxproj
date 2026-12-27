@@ -15,8 +15,10 @@
 		18C94EF07C2589250CC2C811 /* NowPlaying.swift in Sources */ = {isa = PBXBuildFile; fileRef = 253A78E3B91261F632CDD453 /* NowPlaying.swift */; };
 		1A8EA54DD441262428954629 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28D5302207D6D4960DFEF9D4 /* Models.swift */; };
 		1CEBE56165F6FA5B1908DAF8 /* Playback.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22ABFCE874C8ABA1D43EDEF5 /* Playback.swift */; };
+		1E4BE26773FACBA5FC06C5F7 /* UpdateCheckerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 796E6241F61CD458A4707DA9 /* UpdateCheckerTests.swift */; };
 		23F1020B4D07E176E385D1F9 /* WindowCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38C78881420552646AA73B7A /* WindowCatalog.swift */; };
 		24485D140289691D62AC94BA /* Shortcut.swift in Sources */ = {isa = PBXBuildFile; fileRef = 546E8533677307DB486661D5 /* Shortcut.swift */; };
+		24B7C5E29AE4075B7F90A22B /* LauncherActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80C5DCB0FA39779917049121 /* LauncherActions.swift */; };
 		298E7F3E25EC319542E73529 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 914550C09D32FB70CA89ACC0 /* SettingsView.swift */; };
 		2B03E24E29D8F41C9B06813B /* Panels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4672EF268E9877FF61A9D3AE /* Panels.swift */; };
 		2ED76A92D64CA6BD13341BE6 /* Countdown.swift in Sources */ = {isa = PBXBuildFile; fileRef = F958595C3DBDD0D0FCD71715 /* Countdown.swift */; };
@@ -28,6 +30,7 @@
 		409B1B6E5D3D9D90AE3F5DE8 /* MediaRemoteAdapter.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 495FFC171572BD4DBE68A28F /* MediaRemoteAdapter.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		4178A009B8D58F299A99A3A5 /* BarLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DDE01B217449AE68EB6C033 /* BarLayout.swift */; };
 		41A38126A77E0D11DABFBD13 /* MinimizeButtons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49DDFD249D15A5B5988AD657 /* MinimizeButtons.swift */; };
+		4B3A38106CFC1025E25431D7 /* UpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 338A91116ECACF1C1910A49A /* UpdateChecker.swift */; };
 		4D19C82A57C672882D102AA8 /* MediaRemote.m in Sources */ = {isa = PBXBuildFile; fileRef = 7A68386A40BA0AB7DD0E1856 /* MediaRemote.m */; };
 		4FA947095EC4DDDC9D4CC2BF /* Agenda.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DECE6643EA23FD21F6692E9 /* Agenda.swift */; };
 		54E2DC129A9280DB66D2CB98 /* WindowProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7481B5E2D6730826E8578DB6 /* WindowProbe.swift */; };
@@ -45,6 +48,7 @@
 		77171225E828D07B002459DF /* DashboardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 492A05A7C9DF6FF2C844B3B7 /* DashboardTests.swift */; };
 		7B8EDE17289924ACF428A4C1 /* Calculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5DE10771CDC9EAF9817A2DF /* Calculator.swift */; };
 		824FA8E3A10AA835DA9B102F /* BarLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DDE01B217449AE68EB6C033 /* BarLayout.swift */; };
+		83ACB71BB60E3C78B6F51A24 /* LauncherTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC67AD09D1B55804B1DFE849 /* LauncherTests.swift */; };
 		86B2006832042767299E9703 /* MediaRemoteAdapter-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 89378A933715FE1F31858A3B /* MediaRemoteAdapter-LICENSE.txt */; };
 		8B0900B58664B73224B07669 /* DesktopSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55EEBC2406FF9D04478BC37B /* DesktopSession.swift */; };
 		8E2BCBD059FCD08446A9B660 /* AgendaStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61C709F0205A89099041108F /* AgendaStore.swift */; };
@@ -57,6 +61,7 @@
 		992DD1A7C050FEFC41900592 /* OwlGlassTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09CF20789734EA426B52C665 /* OwlGlassTests.swift */; };
 		9A94B93308A31CAA2CDDDCC1 /* GlobalShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8934BE26A0776F06B24147CD /* GlobalShortcuts.swift */; };
 		9AA5C437BE7CE808D161EA91 /* WindowCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38C78881420552646AA73B7A /* WindowCatalog.swift */; };
+		9C651C9940069B9AC9A6F166 /* UpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 338A91116ECACF1C1910A49A /* UpdateChecker.swift */; };
 		A02D51E5DB743EABB43E2502 /* LauncherIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BA27F8BAD84A34A05DACBC6 /* LauncherIndex.swift */; };
 		A0A504283DD7482DFA54A2D8 /* Agenda.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DECE6643EA23FD21F6692E9 /* Agenda.swift */; };
 		A0F7E771F061901813B48EC0 /* SpotlightTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B9F6F55EF778CA1AA5882EB /* SpotlightTests.swift */; };
@@ -71,6 +76,7 @@
 		B72FF591B363B9F2A283428B /* DesktopSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55EEBC2406FF9D04478BC37B /* DesktopSession.swift */; };
 		B81A5EE06FE5C4B809838F7F /* TimerCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DE8C77899607BBDA6CF4E2F /* TimerCard.swift */; };
 		BD73A04EAF76839E6C0C98D8 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47C278E496132AC91859B0FA /* DashboardView.swift */; };
+		BF53603678C27CC5E523D8C0 /* LauncherCalculations.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82F32176665ED77264297949 /* LauncherCalculations.swift */; };
 		C39F4862054A38E33CB0C6FE /* OwlGlassIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 922C78C0EBFDB713623AE38C /* OwlGlassIcon.swift */; };
 		C3F7ED22BAD2BD2742253BC4 /* OwlGlassController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A992319C971FCD6CD373B2F7 /* OwlGlassController.swift */; };
 		C4F3762998B671ADDD4F6A98 /* CalendarCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6876597F88E8485E4A832218 /* CalendarCard.swift */; };
@@ -79,10 +85,12 @@
 		CE194513706187699B695494 /* SystemActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE0AF412C062896C7326BC8C /* SystemActivity.swift */; };
 		CE684641783105B4297A8E50 /* run.pl in Resources */ = {isa = PBXBuildFile; fileRef = B5979EFAFCC9137FF138B695 /* run.pl */; };
 		CF88965FFE8CEA147F72FEA1 /* SpotlightSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0F4835F1EE6CB845CF19FB7 /* SpotlightSearch.swift */; };
+		CFED180F3879309F321C236D /* LauncherCalculations.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82F32176665ED77264297949 /* LauncherCalculations.swift */; };
 		D1DA0E94715A82BD2D113B4E /* Shortcut.swift in Sources */ = {isa = PBXBuildFile; fileRef = 546E8533677307DB486661D5 /* Shortcut.swift */; };
 		D71046CCE687FD3D4446858F /* SystemActivityCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3978527F980B81077492B5DF /* SystemActivityCard.swift */; };
 		D9C18271BCA2673B5D8FEC2A /* AgendaStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61C709F0205A89099041108F /* AgendaStore.swift */; };
 		DFFB564550DAF1F58735B516 /* PlayerCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A3133A9A3A503AC853A2000 /* PlayerCard.swift */; };
+		E059DA693BF8D045678D3A9A /* UpdateNotice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A7C03A0E5DEA9A5EA61E82D /* UpdateNotice.swift */; };
 		E1B3528D8F41ABB6A44826B6 /* LauncherView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D8C9401B6DF0A152C8F3628 /* LauncherView.swift */; };
 		E4432689EE535710CE991B6B /* WindowArea.swift in Sources */ = {isa = PBXBuildFile; fileRef = C922D26A3700C6D5EF36D2BF /* WindowArea.swift */; };
 		EDB81EAD3AA529C82DBF910D /* PlayerAutomation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13E6886776163DFA794DDF78 /* PlayerAutomation.swift */; };
@@ -121,6 +129,7 @@
 		0F9F7461FAE5D62CB20DE94E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		13E6886776163DFA794DDF78 /* PlayerAutomation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerAutomation.swift; sourceTree = "<group>"; };
 		15AAFD99444217B0407DA696 /* OwlGlassTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OwlGlassTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		1A7C03A0E5DEA9A5EA61E82D /* UpdateNotice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateNotice.swift; sourceTree = "<group>"; };
 		1AC1734328C616DE504ED44C /* Desktop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Desktop.swift; sourceTree = "<group>"; };
 		1DDE01B217449AE68EB6C033 /* BarLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarLayout.swift; sourceTree = "<group>"; };
 		1FC203382E3C94C91507C294 /* Preferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Preferences.swift; sourceTree = "<group>"; };
@@ -128,6 +137,7 @@
 		253A78E3B91261F632CDD453 /* NowPlaying.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlaying.swift; sourceTree = "<group>"; };
 		28D5302207D6D4960DFEF9D4 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		32F9FBF64E5C0BC6B405E2E7 /* OwlGlass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OwlGlass.swift; sourceTree = "<group>"; };
+		338A91116ECACF1C1910A49A /* UpdateChecker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateChecker.swift; sourceTree = "<group>"; };
 		38C78881420552646AA73B7A /* WindowCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowCatalog.swift; sourceTree = "<group>"; };
 		3978527F980B81077492B5DF /* SystemActivityCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemActivityCard.swift; sourceTree = "<group>"; };
 		4672EF268E9877FF61A9D3AE /* Panels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Panels.swift; sourceTree = "<group>"; };
@@ -146,8 +156,11 @@
 		7481B5E2D6730826E8578DB6 /* WindowProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowProbe.swift; sourceTree = "<group>"; };
 		74C93D292425F0C99816CA12 /* AgendaCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgendaCards.swift; sourceTree = "<group>"; };
 		75A91CA00DBD6EC0AC555EA8 /* LICENSE */ = {isa = PBXFileReference; path = LICENSE; sourceTree = "<group>"; };
+		796E6241F61CD458A4707DA9 /* UpdateCheckerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateCheckerTests.swift; sourceTree = "<group>"; };
 		7A68386A40BA0AB7DD0E1856 /* MediaRemote.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = MediaRemote.m; sourceTree = "<group>"; };
 		7ED4895369A4FA6DAEDF1F51 /* HoverPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HoverPreview.swift; sourceTree = "<group>"; };
+		80C5DCB0FA39779917049121 /* LauncherActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LauncherActions.swift; sourceTree = "<group>"; };
+		82F32176665ED77264297949 /* LauncherCalculations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LauncherCalculations.swift; sourceTree = "<group>"; };
 		848DF58CE51CD62EB9D79E7C /* OwlGlass.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OwlGlass.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		84FDB505B9A5FC84F854CC2C /* MediaRemoteAdapter.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = MediaRemoteAdapter.m; sourceTree = "<group>"; };
 		8934BE26A0776F06B24147CD /* GlobalShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalShortcuts.swift; sourceTree = "<group>"; };
@@ -176,6 +189,7 @@
 		F0F4835F1EE6CB845CF19FB7 /* SpotlightSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpotlightSearch.swift; sourceTree = "<group>"; };
 		F5922EBA9704F5C8C7CE8B0C /* UpgradeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpgradeTests.swift; sourceTree = "<group>"; };
 		F958595C3DBDD0D0FCD71715 /* Countdown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Countdown.swift; sourceTree = "<group>"; };
+		FC67AD09D1B55804B1DFE849 /* LauncherTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LauncherTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -195,8 +209,10 @@
 			isa = PBXGroup;
 			children = (
 				492A05A7C9DF6FF2C844B3B7 /* DashboardTests.swift */,
+				FC67AD09D1B55804B1DFE849 /* LauncherTests.swift */,
 				09CF20789734EA426B52C665 /* OwlGlassTests.swift */,
 				8B9F6F55EF778CA1AA5882EB /* SpotlightTests.swift */,
+				796E6241F61CD458A4707DA9 /* UpdateCheckerTests.swift */,
 				F5922EBA9704F5C8C7CE8B0C /* UpgradeTests.swift */,
 			);
 			path = Tests;
@@ -211,6 +227,7 @@
 				47C278E496132AC91859B0FA /* DashboardView.swift */,
 				EABBC5E6E57FA2C62E1624A8 /* DragSnapper.swift */,
 				7ED4895369A4FA6DAEDF1F51 /* HoverPreview.swift */,
+				80C5DCB0FA39779917049121 /* LauncherActions.swift */,
 				5D8C9401B6DF0A152C8F3628 /* LauncherView.swift */,
 				922C78C0EBFDB713623AE38C /* OwlGlassIcon.swift */,
 				4672EF268E9877FF61A9D3AE /* Panels.swift */,
@@ -218,6 +235,7 @@
 				914550C09D32FB70CA89ACC0 /* SettingsView.swift */,
 				3978527F980B81077492B5DF /* SystemActivityCard.swift */,
 				8DE8C77899607BBDA6CF4E2F /* TimerCard.swift */,
+				1A7C03A0E5DEA9A5EA61E82D /* UpdateNotice.swift */,
 			);
 			path = Interface;
 			sourceTree = "<group>";
@@ -278,6 +296,7 @@
 				D5DE10771CDC9EAF9817A2DF /* Calculator.swift */,
 				F958595C3DBDD0D0FCD71715 /* Countdown.swift */,
 				981A8C3289B5B15C38AD48BE /* DockSettings.swift */,
+				82F32176665ED77264297949 /* LauncherCalculations.swift */,
 				4BA27F8BAD84A34A05DACBC6 /* LauncherIndex.swift */,
 				A9551F930A9D3BC23B0575EB /* LegacyInstallation.swift */,
 				28D5302207D6D4960DFEF9D4 /* Models.swift */,
@@ -304,6 +323,7 @@
 				13E6886776163DFA794DDF78 /* PlayerAutomation.swift */,
 				F0F4835F1EE6CB845CF19FB7 /* SpotlightSearch.swift */,
 				CE0AF412C062896C7326BC8C /* SystemActivity.swift */,
+				338A91116ECACF1C1910A49A /* UpdateChecker.swift */,
 				7481B5E2D6730826E8578DB6 /* WindowProbe.swift */,
 			);
 			path = Tracking;
@@ -476,6 +496,8 @@
 				767A06439CDE59765F4F019C /* DragSnapper.swift in Sources */,
 				C8BB909B46A0A90359E3BEE1 /* GlobalShortcuts.swift in Sources */,
 				5DD6BDB6C8E7FFC83918795F /* HoverPreview.swift in Sources */,
+				24B7C5E29AE4075B7F90A22B /* LauncherActions.swift in Sources */,
+				BF53603678C27CC5E523D8C0 /* LauncherCalculations.swift in Sources */,
 				A02D51E5DB743EABB43E2502 /* LauncherIndex.swift in Sources */,
 				E1B3528D8F41ABB6A44826B6 /* LauncherView.swift in Sources */,
 				91DE8683D16E62FC1E1B8E48 /* LegacyInstallation.swift in Sources */,
@@ -499,6 +521,8 @@
 				D71046CCE687FD3D4446858F /* SystemActivityCard.swift in Sources */,
 				B1DC140A95AD751061C330EF /* TaskbarPins.swift in Sources */,
 				B81A5EE06FE5C4B809838F7F /* TimerCard.swift in Sources */,
+				4B3A38106CFC1025E25431D7 /* UpdateChecker.swift in Sources */,
+				E059DA693BF8D045678D3A9A /* UpdateNotice.swift in Sources */,
 				6F0F199FED476B8C9C42ACE6 /* WindowArea.swift in Sources */,
 				9AA5C437BE7CE808D161EA91 /* WindowCatalog.swift in Sources */,
 				5AD25142D9BE4A3198ADA787 /* WindowProbe.swift in Sources */,
@@ -519,7 +543,9 @@
 				B72FF591B363B9F2A283428B /* DesktopSession.swift in Sources */,
 				098AB08DF710E94914B2A2D4 /* DockSettings.swift in Sources */,
 				9A94B93308A31CAA2CDDDCC1 /* GlobalShortcuts.swift in Sources */,
+				CFED180F3879309F321C236D /* LauncherCalculations.swift in Sources */,
 				AA420998951620B350D273E7 /* LauncherIndex.swift in Sources */,
+				83ACB71BB60E3C78B6F51A24 /* LauncherTests.swift in Sources */,
 				68EA8EC44D5ED745CA6622E6 /* LegacyInstallation.swift in Sources */,
 				AD7463CD2BEF96990F73C80C /* MediaRemoteStream.swift in Sources */,
 				41A38126A77E0D11DABFBD13 /* MinimizeButtons.swift in Sources */,
@@ -534,6 +560,8 @@
 				A0F7E771F061901813B48EC0 /* SpotlightTests.swift in Sources */,
 				CE194513706187699B695494 /* SystemActivity.swift in Sources */,
 				58C3BDB20B9DC93EEF1564FD /* TaskbarPins.swift in Sources */,
+				9C651C9940069B9AC9A6F166 /* UpdateChecker.swift in Sources */,
+				1E4BE26773FACBA5FC06C5F7 /* UpdateCheckerTests.swift in Sources */,
 				910235B3A6598025A62D0F6C /* UpgradeTests.swift in Sources */,
 				E4432689EE535710CE991B6B /* WindowArea.swift in Sources */,
 				23F1020B4D07E176E385D1F9 /* WindowCatalog.swift in Sources */,

@@ -30,9 +30,11 @@ enum SearchFolder: String, CaseIterable, Sendable {
 
 @MainActor
 enum SpotlightSearch {
-    static func matches(for text: String) async -> FileMatches {
+    static func matches(for text: String, calculate: Bool = true) async -> FileMatches {
         guard !Task.isCancelled, text.utf8.count <= LauncherQuery.byteLimit else { return FileMatches() }
-        let words = LauncherQuery(text).words
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if LauncherQuery.isPath(trimmed) { return await directPath(trimmed) }
+        let words = LauncherQuery(trimmed, calculate: calculate).words
         guard !words.isEmpty, words.count <= 32 else { return FileMatches() }
 
         // Give each kind its own budget. A common filename can otherwise
@@ -41,6 +43,19 @@ enum SpotlightSearch {
         async let files = search(words, folders: false)
         let matches = await FileMatches(folders: folders, files: files)
         return Task.isCancelled ? FileMatches() : matches
+    }
+
+    /// Resolve only the requested item. No shell expansion or directory enumeration.
+    @concurrent private static func directPath(_ text: String) async -> FileMatches {
+        let path = (text as NSString).expandingTildeInPath
+        var directory: ObjCBool = false
+        guard !text.utf8.contains(0), FileManager.default.fileExists(atPath: path, isDirectory: &directory)
+        else { return FileMatches() }
+        let url = URL(filePath: path, directoryHint: directory.boolValue ? .isDirectory : .notDirectory)
+        if directory.boolValue && (try? url.resourceValues(forKeys: [.isPackageKey]).isPackage) != true {
+            return FileMatches(folders: [url])
+        }
+        return FileMatches(files: [url])
     }
 
     private static func search(_ words: [String], folders: Bool) async -> [URL] {

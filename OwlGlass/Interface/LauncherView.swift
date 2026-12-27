@@ -6,6 +6,26 @@ import SwiftUI
 @Observable @MainActor
 final class LauncherState {
     let app: OwlGlassController
+    let display: Display.ID?
+    struct Request: Equatable {
+        var text: String
+        var scope: LauncherScope
+    }
+
+    struct Row: Identifiable {
+        let hit: SearchHit
+        let heading: String?
+        var id: SearchHit.ID { hit.id }
+    }
+
+    var scope = LauncherScope.all {
+        didSet {
+            guard scope != oldValue else { return }
+            selection = nil
+            matches = nil
+        }
+    }
+    var request: Request { Request(text: query, scope: scope) }
     var query = "" {
         didSet {
             guard query != oldValue else { return }
@@ -15,41 +35,77 @@ final class LauncherState {
     }
     var selection: SearchHit.ID?
     private var matches: FileMatches?
-    @ObservationIgnored private var cache: (index: LauncherIndex, hits: [SearchHit])?
+    @ObservationIgnored private var cache: (index: LauncherIndex, rows: [Row])?
 
-    init(app: OwlGlassController) { self.app = app }
+    init(app: OwlGlassController, display: Display.ID? = nil) {
+        self.app = app
+        self.display = display
+    }
 
     var tooLong: Bool { query.utf8.count > LauncherQuery.byteLimit }
-    var searching: Bool { !tooLong && matches == nil && query.contains { !$0.isWhitespace } }
+    var searching: Bool { scope.searchesFiles && !tooLong && matches == nil && query.contains { !$0.isWhitespace } }
+    var canClear: Bool { !query.isEmpty || scope != .all }
+
+    var prompt: String {
+        switch scope {
+        case .all: "Search or calculate"
+        case .files: "Search files and folders"
+        default: "Search \(scope.rawValue.lowercased())"
+        }
+    }
+
+    func escape() {
+        if canClear {
+            query = ""
+            scope = .all
+        } else {
+            app.dismissPopup()
+        }
+    }
+
+    func reveal(_ hit: SearchHit) {
+        guard let url = hit.location else { return }
+        app.dismissPopup()
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+    }
+
+    func menu(for hit: SearchHit) -> NSMenu {
+        NSHostingMenu(rootView: LauncherActions(state: self, hit: hit))
+    }
 
     func searchFiles() async {
-        let text = query
+        let pending = request
+        let text = pending.text
         guard searching else { return }
         do {
             // The broadest searches are also the most likely to be superseded.
             try await Task.sleep(for: .milliseconds(text.utf8.count < 3 ? 230 : 130))
         } catch { return }
-        let found = await SpotlightSearch.matches(for: text)
-        guard !Task.isCancelled, text == query else { return }
+        let found = await SpotlightSearch.matches(for: text, calculate: pending.scope == .all)
+        guard !Task.isCancelled, pending == request else { return }
         matches = found
     }
 
-    var results: [SearchHit] {
+    var results: [Row] {
         // Arrow navigation changes selection without changing the search.
         let index = LauncherIndex(
-            query: query, entries: app.desktop.buttons, apps: app.applications, pins: app.preferences.pins,
-            matches: matches ?? FileMatches())
-        if let cache, cache.index == index { return cache.hits }
-        let hits = index.results()
-        cache = (index, hits)
-        return hits
+            query: query, entries: app.desktop.buttons, apps: app.applications, pins: app.preferences.pinList.order,
+            matches: matches ?? FileMatches(), scope: scope, history: app.desktop.history,
+            favorites: app.preferences.favoriteFolders, showingDesktop: app.desktop.showingDesktop,
+            trusted: app.desktop.trusted)
+        if let cache, cache.index == index { return cache.rows }
+        let rows = index.groups().flatMap { group in
+            group.hits.enumerated().map { Row(hit: $1, heading: $0 == 0 ? group.title : nil) }
+        }
+        cache = (index, rows)
+        return rows
     }
 
     // The field editor can retain its submit handler while Spotlight adds
     // matches or the user moves the selection. Resolve the row at Return.
     var current: SearchHit? {
         let hits = results
-        return selection.flatMap { id in hits.first { $0.id == id } } ?? hits.first
+        return selection.flatMap { id in hits.first { $0.id == id } }?.hit ?? hits.first?.hit
     }
 
     func move(_ step: Int) {
@@ -73,15 +129,16 @@ struct LauncherView: View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.primary.opacity(0.65))
-                TextField("Search or calculate", text: $state.query)
+                TextField(state.prompt, text: $state.query)
                     .textFieldStyle(.plain)
-                    .accessibilityLabel("Search apps, windows, folders and files or calculate")
-                    .help("Search apps, windows, folders and files, or enter a calculation")
+                    .accessibilityLabel("Search apps, windows, files and commands or calculate")
+                    .help("Search by name, enter a path or calculate")
                     .focused($focused)
                     .onSubmit { if let hit = state.current { open(hit) } }
                 if !state.query.isEmpty {
                     Button {
                         state.query = ""
+                        focused = true
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                     }
@@ -89,6 +146,29 @@ struct LauncherView: View {
                     .foregroundStyle(.primary.opacity(0.65))
                     .accessibilityLabel("Clear search")
                 }
+                Menu {
+                    Picker("Search in", selection: $state.scope) {
+                        ForEach(LauncherScope.allCases, id: \.self) { scope in
+                            Text(scope.rawValue).tag(scope)
+                        }
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                } label: {
+                    HStack(spacing: 5) {
+                        Text(state.scope.rawValue).font(.callout.weight(.medium))
+                        Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+                    }
+                    .padding(.horizontal, 10)
+                    .frame(height: 27)
+                    .background(Color.primary.opacity(0.08), in: Capsule())
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .accessibilityLabel("Search in \(state.scope.rawValue)")
+                .help("Filter by windows, apps, files or commands")
+                .onChange(of: state.scope) { focused = true }
             }
             .font(.system(size: 18))
             .padding(.horizontal, 22)
@@ -104,31 +184,47 @@ struct LauncherView: View {
                     .accessibilityLabel("Searching folders and files")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if hits.isEmpty {
-                ContentUnavailableView.search(text: state.query)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                ContentUnavailableView {
+                    Label(state.query.isEmpty ? "Search by Name" : "No Results", systemImage: "magnifyingglass")
+                } description: {
+                    if state.scope == .files && state.query.isEmpty {
+                        Text("Type a file or folder name, or paste a path.")
+                    } else if state.scope.searchesFiles && !state.query.isEmpty {
+                        Text("Missing files? Check access to Documents, Desktop and Downloads.")
+                    }
+                } actions: {
+                    if state.scope.searchesFiles && !state.query.isEmpty {
+                        Button("Folder Access…") { app.showSettings(.search) }
+                    } else if state.scope == .all {
+                        Button("Browse Applications") { state.scope = .apps }
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollViewReader { reader in
                     ScrollView {
                         LazyVStack(spacing: 2) {
-                            ForEach(hits.enumerated(), id: \.element.id) { index, hit in
+                            ForEach(hits) { row in
                                 VStack(spacing: 0) {
-                                    if index == 0 || section(hit) != section(hits[index - 1]) {
-                                        Text(section(hit))
+                                    if let heading = row.heading {
+                                        Text(heading)
                                             .font(.system(size: 11, weight: .semibold))
                                             .foregroundStyle(.primary.opacity(0.65))
                                             .frame(maxWidth: .infinity, alignment: .leading)
                                             .padding(.horizontal, 12)
-                                            .padding(.top, index == 0 ? 2 : 10)
+                                            .padding(.top, row.id == hits.first?.id ? 2 : 10)
                                             .padding(.bottom, 6)
                                     }
-                                    LauncherRow(app: app, hit: hit, selected: current?.id == hit.id) { open(hit) }
+                                    LauncherRow(state: state, hit: row.hit, selected: current?.id == row.id) {
+                                        open(row.hit)
+                                    }
                                 }
-                                .id(hit.id)
+                                .id(row.id)
                             }
                         }
                         .padding(10)
                     }
-                    .onChange(of: state.query) { _, _ in
+                    .onChange(of: state.request) { _, _ in
                         if let first = hits.first { reader.scrollTo(first.id, anchor: .top) }
                     }
                     .onChange(of: state.selection) { previous, id in
@@ -151,22 +247,23 @@ struct LauncherView: View {
                     Label("Settings", systemImage: "gearshape").font(.callout)
                 }
                 .buttonStyle(.plain)
-                Button {
-                    app.showSettings(.search)
-                } label: {
-                    Label("Folder Access…", systemImage: "folder.badge.plus")
-                }
-                .buttonStyle(.plain)
-                .padding(.leading, 6)
-                .help("Include Documents, Desktop or Downloads in search results")
                 Spacer()
                 if hits.count > 1 {
                     Image(systemName: "arrow.up.arrow.down")
                     Text("Navigate")
                 }
                 if let current {
+                    Menu {
+                        LauncherActions(state: state, hit: current)
+                    } label: {
+                        Text("Actions ⌘K")
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .padding(.leading, 7)
                     Image(systemName: "return").padding(.leading, 7)
-                    Text(current.id == .calculation ? "Copy result" : "Open")
+                    Text(current.action)
                 }
             }
             .foregroundStyle(.primary.opacity(0.65))
@@ -174,25 +271,14 @@ struct LauncherView: View {
             .padding(.horizontal, 22)
             .frame(height: 42)
         }
-        .task(id: state.query) { await state.searchFiles() }
+        .task(id: state.request) { await state.searchFiles() }
         .onAppear { focused = true }
-        .onExitCommand { app.dismissPopup() }
-    }
-
-    private func section(_ hit: SearchHit) -> String {
-        switch hit {
-        case .window: app.desktop.trusted ? "Windows" : "Running"
-        case .application(let item):
-            state.query.isEmpty && app.preferences.isPinned(item.url) ? "Pinned" : "Applications"
-        case .folder: "Folders"
-        case .file: "Files"
-        case .calculation: "Result"
-        }
+        .onExitCommand { state.escape() }
     }
 }
 
 private struct LauncherRow: View {
-    let app: OwlGlassController
+    let state: LauncherState
     let hit: SearchHit
     let selected: Bool
     let open: () -> Void
@@ -201,42 +287,53 @@ private struct LauncherRow: View {
     var body: some View {
         HStack(spacing: 4) {
             Button(action: open) {
-                HStack(spacing: 10) {
-                    label
-                }
-                .lineLimit(1)
-                .padding(.leading, 9)
-                .frame(height: 42)
-                .contentShape(Rectangle())
+                HStack(spacing: 10) { label }
+                    .lineLimit(1)
+                    .padding(.leading, 9)
+                    .frame(height: 44)
+                    .contentShape(Rectangle())
             }
-            if let url = hit.appURL {
-                let pinned = app.preferences.isPinned(url)
-                Button {
-                    app.preferences.togglePin(url)
-                } label: {
-                    Image(systemName: pinned ? "pin.fill" : "pin")
-                        .font(.callout)
-                        .foregroundStyle(pinned ? Color.accentColor : .secondary)
-                        .frame(width: 30, height: 32)
-                        .contentShape(Rectangle())
-                }
-                .opacity(hovered || pinned || selected ? 1 : 0)
-                .accessibilityLabel(pinned ? "Unpin \(hit.name)" : "Pin \(hit.name)")
-                .help(pinned ? "Unpin" : "Pin to taskbar")
+            .buttonStyle(.plain)
+            .focusable(false)
+            Menu {
+                LauncherActions(state: state, hit: hit)
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(hovered || selected ? .primary : .secondary)
+                    .frame(width: 30, height: 32)
+                    .contentShape(Rectangle())
             }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .focusable(false)
+            .accessibilityLabel("Actions for \(hit.name)")
+            .help("Actions (⌘K)")
         }
-        .buttonStyle(.plain)
-        .focusable(false)
         .padding(.trailing, 6)
         .background(
             selected ? Color.accentColor.opacity(0.17) : Color.primary.opacity(hovered ? 0.07 : 0),
             in: .rect(cornerRadius: 13)
         )
         .onHover { hovered = $0 }
+        .contextMenu { LauncherActions(state: state, hit: hit) }
+    }
+
+    private func highlighted(_ text: String) -> Text {
+        let input = LauncherQuery(state.query, calculate: false)
+        var title = AttributedString(text)
+        for match in input.highlights(in: text) {
+            if let range = Range(match, in: title) {
+                title[range].foregroundColor = Color.accentColor
+                title[range].inlinePresentationIntent = .stronglyEmphasized
+            }
+        }
+        return Text(title)
     }
 
     @ViewBuilder private var label: some View {
-        let title = Text(hit.name)
+        let title = highlighted(hit.name)
             .font(.system(size: 13, weight: selected ? .semibold : .medium))
             .frame(maxWidth: .infinity, alignment: .leading)
         switch hit {
@@ -245,12 +342,10 @@ private struct LauncherRow: View {
             Text(value).font(.title2.monospacedDigit().weight(.medium))
                 .minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Image(systemName: "doc.on.doc").foregroundStyle(.secondary).padding(.trailing, 10)
+            Image(systemName: "doc.on.doc").foregroundStyle(.secondary)
                 .accessibilityLabel("Copy result")
-        case .folder, .file:
-            Image(systemName: isFolder ? "folder.fill" : "doc.text")
-                .font(.title2).foregroundStyle(isFolder ? Color.accentColor : .secondary)
-                .frame(width: 31).accessibilityHidden(true)
+        case .folder(let url), .file(let url):
+            AppIcon(url: url, size: 31)
             VStack(alignment: .leading, spacing: 1) {
                 title
                 if let subtitle = hit.subtitle {
@@ -258,19 +353,44 @@ private struct LauncherRow: View {
                 }
             }
             .truncationMode(.middle)
-            .padding(.trailing, 6)
-        case .application, .window:
+            if case .folder = hit, state.app.preferences.favoriteFolders.contains(where: { $0.path == url.path }) {
+                Image(systemName: "star.fill").foregroundStyle(Color.accentColor).accessibilityLabel("Favorite")
+            }
+        case .application(let item):
             AppIcon(url: hit.appURL, size: 31)
             title
-            if let subtitle = hit.subtitle {
-                Text(subtitle).font(.callout).foregroundStyle(.primary.opacity(0.65)).frame(
-                    maxWidth: 105, alignment: .trailing)
+            if state.app.preferences.pinList.contains(.application(item.bundlePath)) { pin("App") }
+        case .window(let entry):
+            AppIcon(url: hit.appURL, size: 31)
+            VStack(alignment: .leading, spacing: 1) {
+                title
+                if entry.window != nil && entry.title != entry.app.name {
+                    highlighted(entry.app.name).font(.caption).foregroundStyle(.secondary)
+                }
             }
+            if entry.active || entry.subdued || entry.window == nil {
+                Text(entry.status).font(.caption).foregroundStyle(.secondary)
+            }
+            if let window = entry.window, state.app.preferences.pinList.contains(.window(window.id)) {
+                pin("Window")
+            }
+        case .command(let command):
+            Image(systemName: symbol(command)).font(.title2).foregroundStyle(.secondary).frame(width: 31)
+            title
         }
     }
 
-    private var isFolder: Bool {
-        if case .folder = hit { return true }
-        return false
+    private func pin(_ kind: String) -> some View {
+        Label(kind, systemImage: "pin.fill").font(.caption).foregroundStyle(Color.accentColor)
+            .accessibilityLabel("Pinned \(kind)")
+    }
+
+    private func symbol(_ command: LauncherCommand) -> String {
+        switch command {
+        case .settings: "gearshape"
+        case .shortcuts: "keyboard"
+        case .folders: "folder.badge.plus"
+        case .desktop, .restore: "desktopwindow"
+        }
     }
 }

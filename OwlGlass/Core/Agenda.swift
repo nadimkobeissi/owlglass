@@ -4,7 +4,7 @@
 import CoreGraphics
 import Foundation
 
-struct CalendarPage: Equatable {
+struct CalendarPage {
     let range: DateInterval
     let days: [Date]
 
@@ -118,7 +118,7 @@ struct ToDo: Identifiable, Sendable {
 }
 
 /// A trailing 24-hour time is optional. Only explicit times make timed events.
-struct AgendaEntry: Equatable, Sendable {
+struct AgendaEntry: Sendable {
     let title: String
     let date: Date?
     let timed: Bool

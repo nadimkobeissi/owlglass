@@ -95,11 +95,14 @@ struct BarView: View {
         HStack(spacing: 0) {
             launcher
             separator
-            if layout.pinCount > 0 || layout.pinOverflow {
-                pinned
-                separator
+            HStack(spacing: 0) {
+                if bar.contents.hasPins {
+                    pinned
+                    separator
+                }
+                tasks
             }
-            tasks
+            .animation(reduceMotion ? nil : .smooth(duration: 0.2), value: bar.contents.visible.map(\.id))
             Spacer(minLength: 0)
             if layout.accessWidth > 0 || layout.clockWidth > 0 {
                 separator
@@ -150,14 +153,14 @@ struct BarView: View {
             case .pin(let slot, _):
                 Capsule().fill(Color.accentColor)
                     .frame(width: 3, height: side - 2)
-                    .offset(x: layout.pinX(slot) - 3)
+                    .offset(x: bar.contents.pinX(slot) - 3)
             case .task(let slot):
-                if case .pin(.app) = drag.source {
+                if case .pin(.application) = drag.source {
                     EmptyView()
                 } else {
                     Capsule().fill(Color.accentColor)
                         .frame(width: 3, height: side - 2)
-                        .offset(x: layout.taskX(slot) - 3)
+                        .offset(x: bar.contents.taskX(slot) - 3)
                 }
             }
         }
@@ -190,45 +193,26 @@ struct BarView: View {
     }
 
     private var pinned: some View {
-        let pins = bar.contents.pins
+        let contents = bar.contents
+        let pins = contents.pins
+        let dragging = bar.drag.flatMap { contents.item($0.source)?.pin }
         return HStack(spacing: BarLayout.spacing) {
-            ForEach(pins.prefix(layout.pinCount)) { pin in
-                Button {
-                    bar.activate(.pin(pin.id))
-                } label: {
-                    AppIcon(url: pin.url, size: layout.density.icon)
-                        .opacity(pin.window?.subdued == true ? 0.62 : 1)
-                        .frame(width: side, height: side)
-                }
-                .buttonStyle(TaskbarIconStyle(dragging: bar.drag != nil, pinPressed: bar.pressedPin == pin.id))
-                .overlay(alignment: .bottomTrailing) {
-                    if let entry = pin.window {
-                        Image(systemName: "macwindow")
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(.white)
-                            .padding(2)
-                            .background(entry.active ? Color.accentColor : Color.gray, in: Circle())
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
+            ForEach(pins) { item in
+                Group {
+                    switch item {
+                    case .pin(let pin): pinButton(pin)
+                    case .task(let group, _): TaskButton(bar: bar, group: group, layout: layout, pinned: true)
                     }
                 }
-                .opacity(bar.drag?.source == .pin(pin.id) ? 0.45 : 1)
-                .modifier(FileHover { bar.activate(.pin(pin.id), toggle: false) })
-                .accessibilityLabel("Pinned \(pin.window == nil ? "app" : "window"), \(pin.title)")
-                .help(pin.title)
-                .onHover { inside in
-                    guard let entry = pin.window, let index = pins.firstIndex(of: pin) else { return }
-                    bar.preview(inside ? entry : nil, x: layout.pinX(index) + side / 2)
-                }
-                .accessibilityAction(named: Text("Unpin")) { app.preferences.pinList.remove(pin.id) }
+                .opacity(item.pin == dragging ? 0.45 : 1)
             }
             if layout.pinOverflow {
                 Menu {
-                    ForEach(pins.dropFirst(layout.pinCount)) { pin in
+                    ForEach(contents.morePins) { pin in
                         Menu(pin.title) {
-                            Button("Open") { bar.activate(.pin(pin.id)) }
+                            Button("Open") { bar.activate(.pin(pin)) }
                             Button("Move to Front") {
-                                app.preferences.pinList.place(pin.pin, before: pins.first?.id)
+                                app.preferences.pinList.place(pin.pin, before: contents.pinAnchor(at: 0))
                             }
                             Button("Unpin") { app.preferences.pinList.remove(pin.id) }
                         }
@@ -243,10 +227,41 @@ struct BarView: View {
         }
     }
 
+    private func pinButton(_ pin: VisiblePin) -> some View {
+        Button {
+            bar.activate(.pin(pin))
+        } label: {
+            AppIcon(url: pin.url, size: layout.density.icon)
+                .opacity(pin.window?.subdued == true ? 0.62 : 1)
+                .frame(width: side, height: side)
+        }
+        .buttonStyle(TaskbarIconStyle(dragging: bar.drag != nil, pinPressed: bar.pressedPin == pin.id))
+        .overlay(alignment: .bottomTrailing) {
+            if let entry = pin.window {
+                Image(systemName: "macwindow")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.white)
+                    .padding(2)
+                    .background(entry.active ? Color.accentColor : Color.gray, in: Circle())
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+        .modifier(FileHover { bar.activate(.pin(pin), toggle: false) })
+        .accessibilityLabel("Pinned \(pin.window == nil ? "app" : "window"), \(pin.title)")
+        .help(pin.title)
+        .onHover { inside in
+            guard let entry = pin.window, let index = bar.contents.pins.firstIndex(where: { $0.id == .pin(pin.id) })
+            else { return }
+            bar.preview(inside ? entry : nil, x: bar.contents.pinX(index) + side / 2)
+        }
+        .accessibilityAction(named: Text("Unpin")) { app.preferences.pinList.remove(pin.id) }
+    }
+
     @ViewBuilder private var tasks: some View {
         let split = bar.contents
         HStack(spacing: BarLayout.spacing) {
-            if split.groups.isEmpty && split.pins.isEmpty {
+            if split.items.isEmpty {
                 Button {
                     app.togglePopup(.launcher, at: bar)
                 } label: {
@@ -258,9 +273,9 @@ struct BarView: View {
                         .modifier(Rollover())
                 }
             }
-            if !split.visible.isEmpty {
-                ForEach(split.visible) { group in
-                    TaskButton(bar: bar, group: group, layout: layout)
+            ForEach(split.unpinned) { item in
+                if let group = item.group {
+                    TaskButton(bar: bar, group: group, layout: layout, pinned: false)
                         .opacity(bar.drag?.source == .task(group.id) ? 0.45 : 1)
                         .transition(.opacity.combined(with: .scale(scale: reduceMotion ? 1 : 0.94)))
                 }
@@ -282,7 +297,6 @@ struct BarView: View {
                 }
             }
         }
-        .animation(reduceMotion ? nil : .smooth(duration: 0.2), value: split.visible.map(\.id))
     }
 
     private var accessButton: some View {
@@ -349,6 +363,7 @@ private struct TaskButton: View {
     // Reading bar.layout here would subscribe every button to the full
     // contents, including title changes in unrelated windows.
     let layout: BarLayout
+    let pinned: Bool
     private var entry: Entry { group.preferred }
     private var choosing: Binding<Bool> {
         Binding(
@@ -378,7 +393,7 @@ private struct TaskButton: View {
 
     var body: some View {
         Button {
-            bar.activate(.task(group.id))
+            bar.activate(.task(group))
         } label: {
             HStack(spacing: 7) {
                 AppIcon(url: entry.app.url, size: layout.density.icon)
@@ -429,13 +444,15 @@ private struct TaskButton: View {
                     Capsule().fill(entry.active ? Color.accentColor : Color.secondary)
                         .frame(width: indicatorWidth, height: entry.active ? 3 : 2)
                         .padding(.bottom, 1)
+                } else if pinned && !layout.labels {
+                    Circle().fill(.secondary).frame(width: 3, height: 3)
                 }
             }
             .contentShape(Capsule())
             .animation(.easeInOut(duration: 0.14), value: entry.active)
             .animation(.easeOut(duration: 0.12), value: hovered)
         }
-        .accessibilityLabel(label)
+        .accessibilityLabel(pinned ? "Pinned app, \(label)" : label)
         .accessibilityAddTraits(entry.active ? .isSelected : [])
         .onGeometryChange(for: CGFloat.self) {
             $0.frame(in: .named("taskbar")).midX
@@ -466,23 +483,28 @@ private struct TaskButton: View {
 
 struct TaskbarMenu: View {
     let owner: OwlGlassController
-    let pin: VisiblePin?
-    let group: TaskGroup?
+    let item: BarItem?
 
     @ViewBuilder var body: some View {
-        if let item = pin?.pin.application {
-            Button("Open \(item.name)") { owner.activatePin(item) }
-            PinButton(preferences: owner.preferences, url: item.url)
-            Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
-        } else if let group, group.grouped {
-            if let url = group.first.app.url { PinButton(preferences: owner.preferences, url: url) }
-            ForEach(group.entries) { member in
-                Menu(member.title) { EntryMenu(entry: member, app: owner) }
+        switch item {
+        case .pin(let pin):
+            if let app = pin.pin.application {
+                Button("Open \(app.name)") { owner.activatePin(app) }
+                PinButton(preferences: owner.preferences, url: app.url)
+                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([app.url]) }
+            } else if let window = pin.window {
+                EntryMenu(entry: window, app: owner)
             }
-        } else if let entry = pin?.window ?? group?.first {
-            EntryMenu(entry: entry, app: owner)
-        } else {
-            BarMenu(app: owner)
+        case .task(let group, _):
+            if group.grouped {
+                if let url = group.first.app.url { PinButton(preferences: owner.preferences, url: url) }
+                ForEach(group.entries) { member in
+                    Menu(member.title) { EntryMenu(entry: member, app: owner) }
+                }
+            } else {
+                EntryMenu(entry: group.first, app: owner)
+            }
+        case nil: BarMenu(app: owner)
         }
     }
 }
@@ -584,6 +606,7 @@ struct PinButton: View {
 struct EntryMenu: View {
     let entry: Entry
     let app: OwlGlassController
+    var destination: Display.ID?
 
     var body: some View {
         Text(entry.app.name)
@@ -593,22 +616,34 @@ struct EntryMenu: View {
                 app.preferences.toggleWindow(window.id)
             }
             Button(entry.subdued ? "Restore" : "Bring to Front", systemImage: "macwindow") {
+                app.dismissPopup()
                 app.desktop.select(entry, toggle: false)
             }
-            if !entry.subdued {
+            if !entry.subdued && !window.fullScreen {
+                if let destination, let frame = window.frame,
+                    Display.bestMatch(frame, in: app.desktop.displays) != destination
+                {
+                    Button("Move to This Display", systemImage: "display") {
+                        app.dismissPopup()
+                        app.desktop.move(entry, to: destination)
+                    }
+                }
                 Menu("Move & Resize", systemImage: "rectangle.split.2x1") {
                     ForEach(SnapPosition.allCases, id: \.self) { position in
                         Button(position.rawValue) {
+                            app.dismissPopup()
                             app.desktop.snap(position, owner: entry.app.id, window: window.id)
                         }
                     }
                 }
                 Button("Minimize", systemImage: "minus.circle") {
+                    app.dismissPopup()
                     app.desktop.perform(.minimize, entry: entry)
                 }
             }
             if window.canClose {
                 Button("Close Window", systemImage: "xmark.circle") {
+                    app.dismissPopup()
                     app.desktop.perform(.close, entry: entry)
                 }
             }
@@ -617,15 +652,18 @@ struct EntryMenu: View {
         if let url = entry.app.url {
             PinButton(preferences: app.preferences, url: url)
             Button("Show in Finder", systemImage: "folder") {
+                app.dismissPopup()
                 NSWorkspace.shared.activateFileViewerSelecting([url])
             }
         }
         Button(entry.app.hidden ? "Show App" : "Hide App", systemImage: entry.app.hidden ? "eye" : "eye.slash") {
+            app.dismissPopup()
             let running = NSRunningApplication(processIdentifier: entry.app.id)
             if entry.app.hidden { running?.unhide() } else { running?.hide() }
         }
         if entry.app.url?.lastPathComponent != "Finder.app" {
             Button("Quit \(entry.app.name)", systemImage: "power") {
+                app.dismissPopup()
                 NSRunningApplication(processIdentifier: entry.app.id)?.terminate()
             }
         }

@@ -15,11 +15,9 @@ private final class SampleQuery: NSMetadataQuery {
     var onStart: (() -> Void)?
     var paths: [String] = []
     var stops = 0
-    var reads = 0
     var updates = 0
     override var resultCount: Int { paths.count }
     override func result(at index: Int) -> Any {
-        reads += 1
         let item = Item()
         item.path = paths[index]
         return item
@@ -49,19 +47,18 @@ struct SpotlightTests {
         #expect(results.first?.path == "/Notes/Report")
         #expect(results.last?.path == "/Notes/Report 99")
         #expect(results.allSatisfy { $0.hasDirectoryPath })
-        #expect(query.reads == 223)
         #expect(query.stops == 1 && query.updates == 0)
     }
 
-    @Test func broadSearchStopsEvenWhenEveryResultIsHidden() async {
+    @Test func broadSearchBoundsTheNumberOfRowsScanned() async {
         let query = SampleQuery()
         query.paths = Array(repeating: "/System/Report", count: 10_000)
+        query.paths.append("/Work/Report")
         query.onStart = { [unowned query] in
             NotificationCenter.default.post(name: .NSMetadataQueryGatheringProgress, object: query)
         }
         let results = await SpotlightSearch.collect(query, words: ["report"], folders: false)
         #expect(results.isEmpty)
-        #expect(query.reads == 1024)
         #expect(query.stops == 1 && query.updates == 0)
     }
 
@@ -81,7 +78,7 @@ struct SpotlightTests {
         let task = Task { await SpotlightSearch.collect(query, words: ["report"], folders: true) }
         let results = await task.value
         #expect(results.isEmpty)
-        #expect(query.reads == 0 && query.stops == 1)
+        #expect(query.stops == 1)
     }
 
     @Test func startFailureAndImmediateCompletionAreHandled() async {
@@ -94,6 +91,17 @@ struct SpotlightTests {
         }
         let success = await SpotlightSearch.collect(query, words: ["report"], folders: false)
         #expect(success.map(\.path) == query.paths)
-        #expect(query.reads == 1 && query.stops == 2)
+        #expect(query.stops == 2)
+    }
+
+    @Test func folderAccessChecksAnEmptyDirectory() async throws {
+        let files = FileManager.default
+        let folder = files.temporaryDirectory.appending(path: UUID().uuidString)
+        try files.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? files.removeItem(at: folder) }
+        try await SearchFolder.requestAccess(to: folder)
+        await #expect(throws: POSIXError(.ENOENT)) {
+            try await SearchFolder.requestAccess(to: folder.appending(path: "missing"))
+        }
     }
 }

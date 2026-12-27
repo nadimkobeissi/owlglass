@@ -11,11 +11,13 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
     let dock = DockSession()
     let shortcuts = GlobalShortcuts()
     let minimizeButtons = MinimizeButtons()
+    let updates = UpdateChecker()
     var settingsTab = SettingsView.Tab.general
     @ObservationIgnored private var snapper: DragSnapper?
     private(set) var applications: [ApplicationItem] = []
     @ObservationIgnored private var bars: [Display.ID: BarController] = [:]
     @ObservationIgnored private var settings: NSWindow?
+    @ObservationIgnored var preview: NSPanel?
     @ObservationIgnored private var popup: TaskbarPopup?
     @ObservationIgnored private weak var presentingBar: BarController?
     @ObservationIgnored private var discovery: Task<Void, Never>?
@@ -30,6 +32,12 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
         update()
         dock.start()
         desktop.promptForPlacementIfNeeded()
+        Task { [weak self] in
+            await self?.updates.start { release in
+                guard let id = self?.desktop.displays.first?.id, let bar = self?.bars[id] else { return }
+                UpdateNotice.show(release, above: bar)
+            }
+        }
     }
 
     /// Recompute geometry once per observable change. Never resize on every
@@ -59,7 +67,7 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
             Task { @MainActor in self?.update() }
         }
 
-        let slots = active.map { $0.1.layout.pinCount + $0.1.layout.count }.max() ?? 0
+        let slots = active.map { $0.1.visible.count }.max() ?? 0
         minimizeButtons.configure(desktop, enabled: preferences.minimizeButtons)
         shortcuts.configure(
             slots: slots, numbers: preferences.numberShortcuts, trusted: desktop.trusted,
@@ -111,19 +119,12 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
             let bar = bars.values.first(where: { $0.screen.frame.contains(NSEvent.mouseLocation) })
                 ?? desktop.displays.first.flatMap({ bars[$0.id] })
         else { return }
-        dismissPopup()
-        if id <= bar.layout.pinCount {
-            bar.activate(.pin(bar.contents.pins[id - 1].id), toggle: false)
-        } else {
-            let index = id - bar.layout.pinCount - 1
-            let visible = bar.contents.visible
-            guard visible.indices.contains(index) else { return }
-            desktop.select(visible[index].keyboardTarget, toggle: false)
-        }
+        guard bar.contents.visible.indices.contains(id - 1) else { return }
+        bar.activate(bar.contents.visible[id - 1], toggle: false)
     }
 
     func activatePin(_ pin: ApplicationItem) {
-        let matches = desktop.entries.filter { $0.app.url?.standardizedFileURL == pin.url.standardizedFileURL }
+        let matches = desktop.entries.filter { $0.app.url?.applicationPath == pin.bundlePath }
         if let match = matches.first(where: { $0.active }) ?? matches.first(where: { !$0.subdued }) ?? matches.first {
             desktop.select(match, toggle: false)
         } else {
@@ -155,8 +156,8 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
         position(panel, at: bar)
         switch kind {
         case .launcher:
-            let state = LauncherState(app: self)
-            panel.navigate = state.move
+            let state = LauncherState(app: self, display: bar.screen.id)
+            panel.launcher = state
             panel.host(LauncherView(state: state, open: openResult))
             discoverApplications()
         case .dashboard:
@@ -172,11 +173,15 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
     }
 
     func openResult(_ hit: SearchHit) {
-        dismissPopup()
         switch hit {
-        case .window(let entry): desktop.select(entry, toggle: false)
-        case .application(let item): desktop.launch(item.url)
+        case .window(let entry):
+            dismissPopup()
+            desktop.select(entry, toggle: false)
+        case .application(let item):
+            dismissPopup()
+            desktop.launch(item.url)
         case .folder(let url), .file(let url):
+            dismissPopup()
             Task {
                 do {
                     _ = try await NSWorkspace.shared.open(url, configuration: .init())
@@ -184,10 +189,23 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
                     NSApp.presentError(error)
                 }
             }
-        case .calculation(let value):
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(value, forType: .string)
+        case .calculation(let value): copyResult(value)
+        case .command(let command):
+            switch command {
+            case .settings: showSettings(.general)
+            case .folders: showSettings(.search)
+            case .shortcuts: showSettings(.shortcuts)
+            case .desktop, .restore:
+                dismissPopup()
+                if desktop.showingDesktop == (command == .restore) { desktop.toggleDesktop() }
+            }
         }
+    }
+
+    func copyResult(_ value: String) {
+        dismissPopup()
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(value, forType: .string)
     }
 
     private func discoverApplications() {
@@ -221,7 +239,7 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
         let panel = popup
         popup = nil
         panel?.dismiss = nil
-        panel?.navigate = nil
+        panel?.launcher = nil
         panel?.dismissPanel()
         presentingBar?.presenting = false
         presentingBar = nil
@@ -259,9 +277,17 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
             window.center()
             settings = window
         }
+        guard let settings else { return }
+        if settings.isMiniaturized { settings.deminiaturize(nil) }
+        settings.makeKeyAndOrderFront(nil)
         NSApp.activate()
-        settings?.makeKeyAndOrderFront(nil)
         fitSettings()
+        // Let AppKit finish dismissing the menu or restoring the window before raising it.
+        // OwlGlass may still be inactive when opened from a nonactivating panel.
+        Task { @MainActor in
+            guard settings.isVisible, !settings.isMiniaturized else { return }
+            settings.orderFrontRegardless()
+        }
     }
 }
 
@@ -296,6 +322,16 @@ struct BarMenu: View {
         Divider()
         Button("Settings…", systemImage: "gearshape") { app.showSettings() }
             .keyboardShortcut(",")
+        if let release = app.updates.available {
+            Button("OwlGlass \(release.version) Available…", systemImage: "arrow.down.circle.fill") {
+                app.showSettings(.about)
+            }
+        } else {
+            Button("Check for Updates…", systemImage: "arrow.triangle.2.circlepath") {
+                app.showSettings(.about)
+                Task { await app.updates.check() }
+            }
+        }
         Divider()
         Button("Quit OwlGlass") { NSApp.terminate(nil) }.keyboardShortcut("q")
     }

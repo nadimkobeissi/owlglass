@@ -47,8 +47,7 @@ enum SnapPosition: String, CaseIterable, Sendable {
 extension WindowArea {
     /// AX coordinates, including displays to the left or above the primary.
     func workspace(on display: Display) -> CGRect {
-        var visible = display.visible
-        visible.origin.y = display.primaryTop - display.visible.maxY
+        var visible = display.visible.flipped(primaryTop: display.primaryTop)
         let screen = display.quartz
         for bar in bars where !screen.intersection(bar).isEmpty && bar.maxY == screen.maxY {
             visible.size.height = max(0, min(visible.maxY, bar.minY) - visible.minY)
@@ -60,6 +59,24 @@ extension WindowArea {
         guard let display = displays.first(where: { $0.id == displayID }) else { return nil }
         let space = workspace(on: display)
         return space.isEmpty ? nil : position.frame(in: space)
+    }
+
+    /// Keep the window's size and offset where possible, including on
+    /// displays above the primary screen or with a different taskbar height.
+    func moved(_ frame: CGRect, to id: Display.ID) -> CGRect? {
+        guard let sourceID = Display.bestMatch(frame, in: displays),
+            let source = displays.first(where: { $0.id == sourceID }),
+            let destination = displays.first(where: { $0.id == id })
+        else { return nil }
+        let from = workspace(on: source)
+        let to = workspace(on: destination)
+        guard !to.isEmpty, !frame.isEmpty else { return nil }
+        let width = min(frame.width, to.width)
+        let height = min(frame.height, to.height)
+        return CGRect(
+            x: min(to.maxX - width, to.minX + max(0, frame.minX - from.minX)),
+            y: min(to.maxY - height, to.minY + max(0, frame.minY - from.minY)),
+            width: width, height: height)
     }
 
     func zone(at point: CGPoint) -> (position: SnapPosition, display: Display)? {

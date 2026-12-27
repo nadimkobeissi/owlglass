@@ -56,16 +56,20 @@ extension String {
     var nonEmpty: String? { isEmpty ? nil : self }
 }
 
+extension CGRect {
+    /// Convert in either direction between AppKit and the top-left origin used by AX and Quartz.
+    func flipped(primaryTop: CGFloat) -> CGRect {
+        CGRect(x: minX, y: primaryTop - maxY, width: width, height: height)
+    }
+}
+
 struct Display: Identifiable, Equatable, Sendable {
     let id: UInt32
     let frame: CGRect
     let visible: CGRect
     let primaryTop: CGFloat
 
-    /// Accessibility and WindowServer use a top-left origin on the primary display.
-    var quartz: CGRect {
-        CGRect(x: frame.minX, y: primaryTop - frame.maxY, width: frame.width, height: frame.height)
-    }
+    var quartz: CGRect { frame.flipped(primaryTop: primaryTop) }
 
     static func bestMatch(_ rect: CGRect?, in displays: [Display]) -> UInt32? {
         guard let rect else { return displays.first?.id }
@@ -128,12 +132,20 @@ enum Appearance: String, CaseIterable {
     case dark = "Dark"
 }
 
-struct ApplicationItem: Identifiable, Equatable, Sendable {
+extension URL {
+    // macOS can launch a bundle through a symlink (e.g. /Applications/Safari.app)
+    // and report the resolved path for the running process.
+    var applicationPath: String { resolvingSymlinksInPath().standardizedFileURL.path }
+}
+
+struct ApplicationItem: Equatable, Sendable {
     let url: URL
     let name: String
-    var id: URL { url }
+    let bundlePath: String
+
     init(url: URL, name: String? = nil) {
         self.url = url
+        bundlePath = url.applicationPath
         if let name {
             self.name = name
             return

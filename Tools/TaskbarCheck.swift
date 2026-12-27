@@ -85,21 +85,33 @@ final class TaskbarCheck: NSObject, NSApplicationDelegate {
             menu.update()
             return menu.items.map(\.title)
         }
-        @MainActor func task(_ i: Int) -> CGFloat { bar.layout.taskX(i) + 15 }
-        @MainActor func pin(_ i: Int) -> CGFloat { bar.layout.pinX(i) + 15 }
+        @MainActor func task(_ i: Int) -> CGFloat { bar.contents.taskX(i) + 15 }
+        @MainActor func pin(_ i: Int) -> CGFloat { bar.contents.pinX(i) + 15 }
 
         check("Task menu offers both pins", menu(task(0)).contains("Pin Window") && menu(task(0)).contains("Pin App"))
         await drag(task(2), task(0))
         check(
             "Reorder via the window catalog",
-            bar.contents.visible.map(\.first.title) == ["Maps", "TextEdit", "Preview", "Books"])
+            bar.contents.visible.flatMap(\.entries).map(\.title) == ["Maps", "TextEdit", "Preview", "Books"])
         await drag(task(1), 15)
         check(
             "Drag to pin a specific window",
-            bar.contents.pins.first?.window?.window?.id == windows[0].id && bar.contents.visible.count == 3)
+            bar.contents.pins.first?.id == .pin(.window(windows[0].id)) && bar.contents.unpinned.count == 3)
         await drag(task(1), 15, option: true)
         check(
-            "Option-drag to pin an app", bar.contents.pins.first?.url == apps[1].url && bar.contents.visible.count == 3)
+            "Option-drag replaces the launcher with a regular task in the pin's position",
+            bar.contents.pins.first?.id == .task(.window(windows[1].id))
+                && bar.contents.visible.count == 4 && bar.contents.unpinned.count == 2)
+        check(
+            "Open pin offers window controls",
+            menu(pin(0)).contains("Close Window") && menu(pin(0)).contains("Unpin App"))
+
+        catalog.update(.windows([]), for: apps[1].id)
+        bar.update(screen: screen, contents: model())
+        let appPin = preferences.pinList.order.first?.id
+        check(
+            "Closing the last window restores the launcher", bar.contents.pins.first?.id == appPin.map(BarItem.ID.pin))
+        check("Idle pin offers launch", menu(pin(0)).contains("Open Preview") && !menu(pin(0)).contains("Close Window"))
 
         var pressChanged = false
         withObservationTracking {
@@ -108,7 +120,7 @@ final class TaskbarCheck: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated { pressChanged = true }
         }
         mouse(.leftMouseDown, at: pin(0))
-        check("Pressing an app pin notifies the view", pressChanged && bar.pressedPin == bar.contents.pins.first?.id)
+        check("Pressing an app pin notifies the view", pressChanged && bar.pressedPin == appPin)
         mouse(.leftMouseDragged, at: pin(0) + 2)
         check("Small movements keep the app pin pressed", bar.pressedPin != nil && bar.drag == nil)
         mouse(.leftMouseUp, at: pin(1))
@@ -122,18 +134,34 @@ final class TaskbarCheck: NSObject, NSApplicationDelegate {
         check("Starting a drag clears the press", bar.drag != nil && bar.pressedPin == nil)
         mouse(.leftMouseUp, at: pin(0), y: -80)
 
+        catalog.update(.windows([windows[1]]), for: apps[1].id)
+        bar.update(screen: screen, contents: model())
+        check("Reopening restores the task in place", bar.contents.pins.first?.id == .task(.window(windows[1].id)))
         await drag(pin(1), pin(0) - 7)
-        check("Reorder mixed pins", bar.contents.pins.first?.id == .window(windows[0].id))
+        check("Reorder mixed pins", bar.contents.pins.first?.id == .pin(.window(windows[0].id)))
         check("Pin-specific menus", menu(pin(0)).contains("Unpin Window") && menu(pin(1)).contains("Unpin App"))
         await drag(pin(0), task(1))
         check(
             "Return pinned window to a specific slot",
             bar.contents.pins.count == 1
-                && bar.contents.visible.map(\.first.title) == ["Maps", "TextEdit", "Preview", "Books"])
+                && bar.contents.visible.flatMap(\.entries).map(\.title) == ["Preview", "Maps", "TextEdit", "Books"])
         await drag(pin(0), task(1), cancel: true)
         check("Cancel by dragging away", bar.contents.pins.count == 1)
         await drag(pin(0), task(3))
-        check("Unpin app", bar.contents.pins.isEmpty)
+        check(
+            "Unpin app back into the requested slot",
+            bar.contents.pins.isEmpty
+                && bar.contents.visible.flatMap(\.entries).map(\.title) == ["Maps", "TextEdit", "Books", "Preview"])
+
+        await drag(task(0), 15, option: true)
+        await drag(task(2), 15, option: true)
+        await drag(pin(1), pin(0))
+        check(
+            "Dragging a running app persists its pin order",
+            preferences.pins.map(\.name) == ["Maps", "Preview"]
+                && bar.contents.visible.flatMap(\.entries).map(\.title) == ["Maps", "Preview", "TextEdit", "Books"])
+        preferences.pinList = PinList()
+        bar.update(screen: screen, contents: model())
         await checkLauncherLifecycle(at: bar)
         bar.close()
         await checkPopup()
@@ -156,7 +184,10 @@ final class TaskbarCheck: NSObject, NSApplicationDelegate {
         try? await Task.sleep(for: .milliseconds(40))
         press(kVK_Escape, "\u{1B}", in: panel)
         try? await Task.sleep(for: .milliseconds(80))
-        check("Escape dismisses with a pending search", !panel.isVisible && !bar.presenting)
+        check("Escape clears a pending search", panel.isVisible && editor.string.isEmpty && bar.presenting)
+        press(kVK_Escape, "\u{1B}", in: panel)
+        try? await Task.sleep(for: .milliseconds(80))
+        check("Escape dismisses an empty launcher", !panel.isVisible && !bar.presenting)
         controller.dismissPopup()
         controller.togglePopup(.launcher, at: bar)
         try? await Task.sleep(for: .milliseconds(160))
@@ -181,7 +212,7 @@ final class TaskbarCheck: NSObject, NSApplicationDelegate {
         let panel = TaskbarPopup(.launcher)
         let state = LauncherState(app: controller)
         var submitted: SearchHit?
-        panel.navigate = state.move
+        panel.launcher = state
         panel.place(at: CGRect(x: 120, y: 180, width: 440, height: 508))
         panel.host(LauncherView(state: state) { submitted = $0 })
         panel.present()
@@ -217,6 +248,41 @@ final class TaskbarCheck: NSObject, NSApplicationDelegate {
         press(kVK_Return, "\r", in: panel)
         try? await Task.sleep(for: .milliseconds(60))
         check("Return submits the latest calculation", submitted == .calculation("12"))
+        checkLauncherActions(state, item: item)
+        state.scope = .apps
+        state.query = "1+1"
+        check("Apps scope skips calculations and Spotlight", state.current == .application(item) && !state.searching)
+        state.scope = .commands
+        state.query = "shortcuts"
+        check("Commands scope finds settings", state.current == .command(.shortcuts))
+        press(kVK_Escape, "\u{1B}", in: panel)
+        check("Escape resets the scope and query", !state.canClear && state.scope == .all && state.query.isEmpty)
+    }
+
+    private func checkLauncherActions(_ state: LauncherState, item: ApplicationItem) {
+        func actions(_ hit: SearchHit) -> Set<String> {
+            let menu = state.menu(for: hit)
+            menu.update()
+            return Set(menu.items.map(\.title))
+        }
+        let window = WindowInfo(
+            id: UUID(), title: "Sample", frame: nil, minimized: false, focused: false, canClose: true)
+        let app = RunningApp(id: 900001, name: "Preview", url: item.url, hidden: false)
+        let entry = Entry(app: app, window: window, active: false)
+        check(
+            "Launcher distinguishes window and app pins",
+            actions(.window(entry)).isSuperset(of: ["Pin Window", "Unpin App", "Move & Resize", "Close Window"]))
+        check(
+            "Application actions", actions(.application(item)).isSuperset(of: ["Unpin App", "Open", "Show in Finder"]))
+        let file = URL(filePath: #filePath)
+        check(
+            "File actions",
+            actions(.file(file)).isSuperset(of: ["Quick Look", "Open With", "Show in Finder", "Copy Path"]))
+        check(
+            "Folder actions",
+            actions(.folder(file.deletingLastPathComponent())).isSuperset(of: ["Open in Terminal", "Add to Favorites"]))
+        check(
+            "Calculation actions", actions(.calculation("12")).isSuperset(of: ["Copy Expression", "Copy Result"]))
     }
 
     private func checkDashboardTransition() async {

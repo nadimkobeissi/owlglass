@@ -12,17 +12,12 @@ struct WindowArea: Equatable, Sendable {
     init(displays: [Display] = [], barFrames: [CGRect] = []) {
         self.displays = displays
         let primaryTop = displays.first?.primaryTop ?? 0
-        bars = barFrames.map {
-            CGRect(x: $0.minX, y: primaryTop - $0.maxY, width: $0.width, height: $0.height)
-        }
+        bars = barFrames.map { $0.flipped(primaryTop: primaryTop) }
     }
 
     func fitAppKit(_ frame: CGRect) -> CGRect? {
         guard let top = displays.first?.primaryTop else { return nil }
-        func flip(_ rect: CGRect) -> CGRect {
-            CGRect(x: rect.minX, y: top - rect.maxY, width: rect.width, height: rect.height)
-        }
-        return fit(flip(frame)).map(flip)
+        return fit(frame.flipped(primaryTop: top))?.flipped(primaryTop: top)
     }
 
     func overlapsBar(_ frame: CGRect) -> Bool {

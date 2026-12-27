@@ -43,30 +43,23 @@ extension AXUIElement {
         if origin != frame.origin, let value = AXValueCreate(.cgPoint, &origin) {
             AXUIElementSetAttributeValue(self, kAXPositionAttribute as CFString, value)
         }
-        var values: CFArray?
-        let names = [kAXPositionAttribute, kAXSizeAttribute] as CFArray
-        guard AXUIElementCopyMultipleAttributeValues(self, names, [], &values) == .success,
-            let pair = values as? [AnyObject], pair.count == 2
-        else { return nil }
+        guard let pair = attributes([kAXPositionAttribute, kAXSizeAttribute]) else { return nil }
         return frameOfWindow(position: pair[0], size: pair[1])
     }
 
-    fileprivate func readWindow() -> [AnyObject]? {
+    fileprivate func attributes(_ names: [String]) -> [AnyObject]? {
         var values: CFArray?
-        guard AXUIElementCopyMultipleAttributeValues(self, windowAttributes as CFArray, [], &values) == .success,
-            let array = values as? [AnyObject], array.count == windowAttributes.count
+        guard AXUIElementCopyMultipleAttributeValues(self, names as CFArray, [], &values) == .success,
+            let array = values as? [AnyObject], array.count == names.count
         else { return nil }
         return array
     }
 
     fileprivate func buttonBounds() -> CGRect? {
-        var values: CFArray?
-        let names = [kAXPositionAttribute, kAXSizeAttribute, kAXEnabledAttribute] as CFArray
-        guard AXUIElementCopyMultipleAttributeValues(self, names, [], &values) == .success,
-            let attributes = values as? [AnyObject], attributes.count == 3,
-            attributes[2] as? Bool == true
+        guard let values = attributes([kAXPositionAttribute, kAXSizeAttribute, kAXEnabledAttribute]),
+            values[2] as? Bool == true
         else { return nil }
-        return frameOfWindow(position: attributes[0], size: attributes[1])
+        return frameOfWindow(position: values[0], size: values[1])
     }
 }
 
@@ -89,13 +82,11 @@ enum WindowCommand {
 /// Hashes only narrow the set of windows to refresh. An unknown hash
 /// triggers a full read, and a collision refreshes every matching window.
 struct WindowChange: Sendable {
+    static let events = AsyncStream.makeStream(of: WindowChange.self, bufferingPolicy: .bufferingNewest(256))
+
     let pid: pid_t
     let changed: CFHashCode?
     var titleOnly = false
-}
-
-enum WindowEvents {
-    static let changes = AsyncStream.makeStream(of: WindowChange.self, bufferingPolicy: .bufferingNewest(256))
 }
 
 private func windowChanged(
@@ -112,7 +103,7 @@ private func windowChanged(
     let change = WindowChange(
         pid: pid_t(Int(bitPattern: context)), changed: hash,
         titleOnly: notification as String == kAXTitleChangedNotification)
-    WindowEvents.changes.continuation.yield(change)
+    WindowChange.events.continuation.yield(change)
 }
 
 /// Each process has its own isolation domain. No AX object crosses between
@@ -219,7 +210,7 @@ actor WindowProbe {
                 continue
             }
             AXUIElementSetMessagingTimeout(element, 0.25)
-            guard let attributes = element.readWindow(), let role = attributes[0] as? String else {
+            guard let attributes = element.attributes(windowAttributes), let role = attributes[0] as? String else {
                 if let previous { next.append((element, previous)) }
                 continue
             }
@@ -302,16 +293,23 @@ actor WindowProbe {
         Task {
             try? await Task.sleep(for: .milliseconds(300))
             guard corrections[id] != nil, let window = tracked.first(where: { $0.info.id == id }) else { return }
-            WindowEvents.changes.continuation.yield(WindowChange(pid: pid, changed: CFHash(window.element)))
+            WindowChange.events.continuation.yield(WindowChange(pid: pid, changed: CFHash(window.element)))
         }
     }
 
     func currentFrame(of id: UUID) -> CGRect? {
         guard let element = tracked.first(where: { $0.info.id == id })?.element,
-            let attributes = element.readWindow(),
+            let attributes = element.attributes(windowAttributes),
             attributes[3] as? Bool != true, attributes[8] as? Bool != true
         else { return nil }
         return frameOfWindow(position: attributes[4], size: attributes[5])
+    }
+
+    func move(_ id: UUID, to display: Display.ID, in area: WindowArea) -> Bool {
+        guard let element = tracked.first(where: { $0.info.id == id })?.element,
+            let current = currentFrame(of: id), let target = area.moved(current, to: display)
+        else { return false }
+        return place(element, from: current, to: target, in: area)
     }
 
     func snap(_ position: SnapPosition, in area: WindowArea, display: Display.ID?, window id: UUID?) -> Bool {
@@ -321,13 +319,17 @@ actor WindowProbe {
         } else {
             element = app.element(kAXFocusedWindowAttribute)
         }
-        guard let element, let values = element.readWindow(),
+        guard let element, let values = element.attributes(windowAttributes),
             values[0] as? String == kAXWindowRole,
             values[3] as? Bool != true, values[8] as? Bool != true,
             let current = frameOfWindow(position: values[4], size: values[5]),
             let screen = display ?? Display.bestMatch(current, in: area.displays),
             let target = area.target(position, displayID: screen)
         else { return false }
+        return place(element, from: current, to: target, in: area)
+    }
+
+    private func place(_ element: AXUIElement, from current: CGRect, to target: CGRect, in area: WindowArea) -> Bool {
         if current == target { return true }
         guard let applied = element.place(current, at: target) else { return false }
         if applied.matches(target, tolerance: 1) { return true }
@@ -343,7 +345,7 @@ actor WindowProbe {
     /// minimized state while its windows are already off screen. Restore
     /// the app even if the request times out or the window closes.
     private func changeVisibility(_ window: AXUIElement, id: UUID, minimizing: Bool) async -> Bool {
-        guard !changingVisibility, let attributes = window.readWindow(),
+        guard !changingVisibility, let attributes = window.attributes(windowAttributes),
             attributes[8] as? Bool != true
         else { return false }
         let wasHidden = app.attribute(kAXHiddenAttribute) as? Bool == true

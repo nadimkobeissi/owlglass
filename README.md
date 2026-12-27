@@ -4,49 +4,46 @@
 
 <h1 align="center">OwlGlass</h1>
 
-<p align="center">A taskbar for macOS that gives each window its own button. <a href="https://nadimkobeissi.github.io/owlglass/">Try the demo</a>.</p>
+<p align="center">A macOS taskbar with a button for every window. <a href="https://nadimkobeissi.github.io/owlglass/">Try it in your browser</a>.</p>
 
-![OwlGlass taskbar with five windows, one minimized and one active](Documentation/Taskbar.png)
+![OwlGlass showing five windows, with Winter break minimized and OwlGlass active](Documentation/Taskbar.png)
 
 ## Install
 
-OwlGlass runs on **macOS 26 or later**. Starting with 1.0, install it with [Homebrew](https://brew.sh/).
+Requires **macOS 26 or later**. Install with [Homebrew](https://brew.sh/).
 
 ```sh
 brew install --cask nadimkobeissi/owlglass/owlglass
 ```
 
-You can also download the app ZIP from [GitHub Releases](https://github.com/nadimkobeissi/owlglass/releases), unzip it and drag **OwlGlass.app** into **Applications**.
+Or [download the latest release](https://github.com/nadimkobeissi/owlglass/releases/latest), unzip it and drag **OwlGlass.app** into **Applications**.
 
 > [!IMPORTANT]
-> OwlGlass restarts and hides the Dock while it runs. Choose **Quit OwlGlass** from the menu bar owl to restore your Dock settings. [Dock recovery](Documentation/Guide.md#dock-and-recovery)
+> OwlGlass restarts and hides the Dock while it runs. Choose **Quit OwlGlass** from the menu bar owl to restore the Dock before updating or uninstalling. [Dock recovery](Documentation/Guide.md#dock-and-recovery)
 
-Open **OwlGlass** from Applications. Enable it in **System Settings → Privacy & Security → Accessibility** to control individual windows. Without access, you’ll see one button per app.
+Open OwlGlass and enable it in **System Settings → Privacy & Security → Accessibility**. Without access, you’ll see one button per app.
 
 ## Using OwlGlass
 
-| To | What to do |
-| --- | --- |
-| Switch windows | Click a window title. Click the active window again to minimize it. |
-| Pin a window or app | Drag a window onto the owl. Hold Option while dragging to pin the app across launches. |
-| Snap a window | Press ⌃⌥← or ⌃⌥→ for half the screen, or ⌃⌥↑ to fill it. |
-| Search or calculate | Press ⌥Space or click the taskbar owl. Press Return to open a result or copy an answer. |
-| Open the dashboard | Click the clock for CPU usage, memory pressure, playback, timers, reminders and your calendar. |
+- Click a window title to switch to it. Click again to minimize.
+- Drag a window onto the owl to pin it. Hold Option to pin the app across launches.
+- Press ⌃⌥← or ⌃⌥→ to snap a window to either side, or ⌃⌥↑ to fill the screen above the bar.
+- Click the clock for timers, playback, reminders and your calendar.
 
-Choose **Settings** from the menu bar owl to change shortcuts, choose displays or enable **Open at Login**. The [user guide](Documentation/Guide.md) covers more gestures and [optional permissions](Documentation/Guide.md#permissions-and-privacy).
+### Launcher
 
-Quit OwlGlass before updating with `brew upgrade --cask owlglass` or removing it with `brew uninstall --cask owlglass`.
+Click the owl or press **⌥Space**. Press **Return** to switch back to your previous window, or type to search. Try `sfr` for Safari, `~/Downloads` for a folder, or `15% of 80` for an answer you can copy.
 
-## For developers
+Choose **Windows**, **Apps**, **Files** or **Commands** from the **All** menu to narrow the results. Press **⌘K** on a result to pin a window, preview a file or save a favorite folder. **⌘Return** reveals a file, folder or app in Finder.
 
-With **Xcode 27 or later**, build and run from source.
+[Try the launcher with sample files](https://nadimkobeissi.github.io/owlglass/#launcher) · [Launcher shortcuts and examples](Documentation/Guide.md#launcher)
 
-```sh
-git clone https://github.com/nadimkobeissi/owlglass.git OwlGlass
-cd OwlGlass
-make run
-```
+The [user guide](Documentation/Guide.md) covers gestures, shortcuts and [optional permissions](Documentation/Guide.md#permissions-and-privacy).
 
-`make build` writes `dist/OwlGlass.app` without launching it. Run `make lint` and `make test` before submitting changes. See [Contributing](CONTRIBUTING.md), [Releasing](Documentation/Releasing.md) and [Security](SECURITY.md).
+## Build from source
 
-© 2026 [Nadim Kobeissi](https://github.com/nadimkobeissi) · [GPL-3.0-only](LICENSE) · Inspired by [uBar](https://ubarapp.com/) and [Taskbar](https://lawand.io/taskbar/).
+With **Xcode 27 or later**, open `OwlGlass.xcodeproj` or run `make build` from the checkout. The app is written to `dist/OwlGlass.app`. Use `make run` to build and launch it.
+
+[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [GPL-3.0-only](LICENSE)
+
+© 2026 [Nadim Kobeissi](https://github.com/nadimkobeissi) · Inspired by [uBar](https://ubarapp.com/) and [Taskbar](https://lawand.io/taskbar/).

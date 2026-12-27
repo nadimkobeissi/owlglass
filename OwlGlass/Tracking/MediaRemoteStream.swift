@@ -11,9 +11,9 @@ final class MediaRemoteStream {
     private let input = Pipe()
     private let output = Pipe()
 
-    func start(bundle: Bundle = .main) throws -> AsyncStream<Data> {
-        guard let script = bundle.url(forResource: "run", withExtension: "pl"),
-            let framework = bundle.privateFrameworksURL?.appending(
+    func start() throws -> AsyncStream<Data> {
+        guard let script = Bundle.main.url(forResource: "run", withExtension: "pl"),
+            let framework = Bundle.main.privateFrameworksURL?.appending(
                 path: "MediaRemoteAdapter.framework/MediaRemoteAdapter")
         else { throw CocoaError(.fileNoSuchFile) }
         process.executableURL = URL(filePath: "/usr/bin/perl")
@@ -34,12 +34,7 @@ final class MediaRemoteStream {
                 continuation.yield(bytes)
             }
         }
-        do {
-            try process.run()
-        } catch {
-            stop()
-            throw error
-        }
+        try process.run()
         return stream
     }
 

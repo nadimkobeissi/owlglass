@@ -6,7 +6,7 @@ import ApplicationServices
 import Observation
 
 extension SpaceSnapshot {
-    @concurrent static func current(visibleOnly: Bool = false, owners: Set<pid_t>? = nil) async -> SpaceSnapshot {
+    @concurrent static func current(visibleOnly: Bool = false, owners: Set<pid_t>) async -> SpaceSnapshot {
         var result = SpaceSnapshot()
         var options: CGWindowListOption = .excludeDesktopElements
         if visibleOnly { options.insert(.optionOnScreenOnly) }
@@ -16,7 +16,7 @@ extension SpaceSnapshot {
         else { return result }
         for row in rows {
             guard let pid = row[kCGWindowOwnerPID as String] as? pid_t,
-                owners?.contains(pid) != false,
+                owners.contains(pid),
                 let layer = row[kCGWindowLayer as String] as? Int,
                 layer == 0 || (visibleOnly && layer > 0),
                 let bounds = row[kCGWindowBounds as String] as? NSDictionary,
@@ -36,6 +36,7 @@ final class Desktop {
     // Keep the high-frequency AX frames out of the SwiftUI view graph.
     // Hover capture and snapping always consult the latest entries.
     private(set) var buttons: [Entry] = []
+    private(set) var history = WindowHistory()
     private(set) var knownWindowIDs = Set<UUID>()
     private(set) var displays: [Display] = []
     private(set) var apps: [RunningApp] = []
@@ -118,7 +119,7 @@ final class Desktop {
             listeners.append(screens)
         }
         let events = Task { [weak self] in
-            for await event in WindowEvents.changes.stream {
+            for await event in WindowChange.events.stream {
                 self?.schedule(event)
             }
         }
@@ -260,7 +261,7 @@ final class Desktop {
         }
     }
 
-    private func refresh(all: Bool, updateWorkspace: Bool = true) {
+    private func refresh(all: Bool, updateWorkspace: Bool) {
         if all {
             let permission = AXIsProcessTrusted()
             if permission != trusted {
@@ -288,26 +289,24 @@ final class Desktop {
         }
         let live = Set(apps.map(\.id))
         for pid in probes.keys where !live.contains(pid) { remove(pid) }
-        if trusted {
-            for pid in live where probes[pid] == nil {
-                probes[pid] = WindowProbe(pid: pid)
-                pending.insert(pid)
-            }
-            if all {
-                pending.formUnion(live)
-                changes.removeAll(keepingCapacity: true)
-            }
-            pending.formIntersection(live)
-            changes = changes.filter { live.contains($0.key) }
-            for pid in pending.subtracting(reading) { read(pid) }
-        } else {
+        guard trusted else {
             pending.removeAll()
             changes.removeAll()
-        }
-        guard trusted else {
             publish()
             return
         }
+        for pid in live where probes[pid] == nil {
+            probes[pid] = WindowProbe(pid: pid)
+            pending.insert(pid)
+        }
+        if all {
+            pending = live
+            changes.removeAll(keepingCapacity: true)
+        } else {
+            pending.formIntersection(live)
+            changes = changes.filter { live.contains($0.key) }
+        }
+        for pid in pending.subtracting(reading) { read(pid) }
         if all { publish() } else { queuePublication() }
         // WindowServer enumeration is relatively expensive. Read once per
         // burst even when several apps continuously change their titles.
@@ -355,14 +354,21 @@ final class Desktop {
 
     private func publish() {
         let known = catalog.knownWindowIDs
-        if knownWindowIDs != known { knownWindowIDs = known }
+        let changed = knownWindowIDs != known
+        if changed { knownWindowIDs = known }
         let list = catalog.entries(apps: apps, front: front, trusted: trusted, space: space)
-        guard list != entries else { return }
+        let updated = list != entries
+        if changed || updated {
+            var next = history
+            next.update(list, known: known)
+            if next != history { history = next }
+        }
+        guard updated else { return }
         entries = list
         if !list.elementsEqual(buttons, by: { $0.sameButton(as: $1, displays: displays) }) { buttons = list }
     }
 
-    func reserve(_ barFrames: [CGRect], trackMinimizeButtons: Bool = true) {
+    func reserve(_ barFrames: [CGRect], trackMinimizeButtons: Bool) {
         let next = WindowArea(displays: displays, barFrames: barFrames)
         guard next != area || self.trackMinimizeButtons != trackMinimizeButtons else { return }
         area = next
@@ -409,6 +415,16 @@ final class Desktop {
             let success = await probe.snap(position, in: area, display: display, window: window)
             if !success && window == nil { NSSound.beep() }
             schedule(WindowChange(pid: pid, changed: nil))
+        }
+    }
+
+    func move(_ entry: Entry, to display: Display.ID) {
+        let pid = entry.app.id
+        guard let window = entry.window, let probe = probes[pid], trusted else { return }
+        Task {
+            let moved = await probe.move(window.id, to: display, in: area)
+            if moved { select(entry, toggle: false) } else { NSSound.beep() }
+            schedule(pid)
         }
     }
 

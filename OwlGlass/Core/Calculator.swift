@@ -3,7 +3,7 @@
 
 import Foundation
 
-/// Parse only arithmetic. A number on its own is still a search, as are
+/// A number on its own is still a search, as are
 /// incomplete expressions and names that happen to start with digits.
 struct Calculator {
     private var input: Substring
@@ -28,7 +28,21 @@ struct Calculator {
     static func result(for query: String, locale: Locale = .current) -> String? {
         // Bound the work and storage per keystroke.
         guard query.utf8.count <= 256 else { return nil }
-        let text = locale.decimalSeparator == "," ? query.replacingOccurrences(of: ",", with: ".") : query
+        let normalized = locale.decimalSeparator == "," ? query.replacingOccurrences(of: ",", with: ".") : query
+        let phrase = normalized.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        if phrase.hasPrefix("today") || phrase.prefixMatch(of: /\d{4}-\d\d-\d\d/) != nil {
+            return dateResult(phrase)
+        }
+        if phrase.contains(" to ") || phrase.contains(" in ") {
+            return conversion(phrase, locale: locale)
+        }
+        if phrase.contains("%"), phrase.contains("of") {
+            return percentage(phrase, locale: locale)
+        }
+        return arithmetic(normalized, locale: locale)
+    }
+
+    static func arithmetic(_ text: String, locale: Locale) -> String? {
         var parser = Calculator(input: text[...])
         guard let value = parser.evaluate(), parser.calculated else { return nil }
         // Preserve exact answers that fit, even when the integer part alone

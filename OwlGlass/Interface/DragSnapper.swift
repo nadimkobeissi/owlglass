@@ -90,7 +90,7 @@ final class DragSnapper {
                     moving = match
                 }
                 if moving != nil, let frame = desktop.area.target(zone.position, displayID: zone.display.id) {
-                    showPreview(frame, top: zone.display.primaryTop)
+                    showPreview(frame.flipped(primaryTop: zone.display.primaryTop))
                 }
             }
         }
@@ -137,8 +137,7 @@ final class DragSnapper {
         if preview?.isVisible == true { preview?.orderOut(nil) }
     }
 
-    private func showPreview(_ target: CGRect, top: CGFloat) {
-        let frame = CGRect(x: target.minX, y: top - target.maxY, width: target.width, height: target.height)
+    private func showPreview(_ frame: CGRect) {
         if preview == nil {
             let panel = NSPanel(
                 contentRect: frame, styleMask: [.borderless, .nonactivatingPanel],

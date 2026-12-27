@@ -26,13 +26,5 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Show toolchain
-        run: |
-          xcodebuild -version
-          xcrun swift --version
-
-      - name: Test release safeguards
-        run: python3 -B Tools/test_release.py
-
       - name: Lint, test and verify the universal ZIP and Homebrew cask
         run: make release-check

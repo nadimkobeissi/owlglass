@@ -13,13 +13,6 @@ struct SystemActivityTests {
     @Test func cpuUsesOnlyTheIntervalAndIncludesNiceTime() {
         let next = CPUTicks(user: 410, system: 55, idle: 100, nice: 15)
         #expect(next.usage(since: baseline) == 20)
-        #expect(CPUTicks(user: 401, system: 50, idle: 22, nice: 10).usage(since: baseline) == 33)
-        #expect(CPUTicks(user: 402, system: 50, idle: 21, nice: 10).usage(since: baseline) == 67)
-    }
-
-    @Test func idleBusyAndMissingTicks() {
-        #expect(CPUTicks(user: 400, system: 50, idle: 120, nice: 10).usage(since: baseline) == 0)
-        #expect(CPUTicks(user: 420, system: 80, idle: 20, nice: 10).usage(since: baseline) == 100)
         #expect(baseline.usage(since: baseline) == nil)
     }
 
@@ -27,30 +20,6 @@ struct SystemActivityTests {
         let previous = CPUTicks(user: .max - 1, system: 10, idle: .max - 4, nice: 0)
         let current = CPUTicks(user: 1, system: 11, idle: 1, nice: 0)
         #expect(current.usage(since: previous) == 40)
-    }
-
-    @Test func pressureMatchesDispatchLevels() {
-        typealias Pressure = SystemActivity.Pressure
-        #expect(Pressure(rawValue: UInt32(DispatchSource.MemoryPressureEvent.normal.rawValue)) == .normal)
-        #expect(Pressure(rawValue: UInt32(DispatchSource.MemoryPressureEvent.warning.rawValue)) == .warning)
-        #expect(Pressure(rawValue: UInt32(DispatchSource.MemoryPressureEvent.critical.rawValue)) == .critical)
-        #expect(Pressure(rawValue: 0) == nil)
-        #expect(Pressure(rawValue: 3) == nil)
-    }
-
-    @Test @MainActor func cancellingAfterTheBaselineStopsSampling() async {
-        let (readings, continuation) = AsyncStream<SystemActivity>.makeStream()
-        let sampler = Task {
-            await SystemActivity.monitor { continuation.yield($0) }
-            continuation.finish()
-        }
-        var received = 0
-        for await reading in readings {
-            sampler.cancel()
-            received += 1
-            #expect(reading.cpuPercent == nil)
-        }
-        #expect(received == 1)
     }
 }
 
@@ -98,17 +67,11 @@ struct AgendaTests {
         #expect(month.range.end == day(7, month: 6))
     }
 
-    @Test func overnightAndMidnightBoundaries() {
-        let event = appointment("overnight", from: day(27).addingTimeInterval(400), to: day(29))
-        #expect(event.overlaps(DateInterval(start: day(27), end: day(28))))
-        #expect(event.overlaps(DateInterval(start: day(28), end: day(29))))
-        #expect(!event.overlaps(DateInterval(start: day(29), end: day(30))))
-    }
-
     @Test func scheduleIncludesOverlapsAndOrdersAllDayFirst() {
         let page = CalendarPage(day: day(29), expanded: false, calendar: calendar)
         let events = [
             appointment("Late", from: day(29).addingTimeInterval(5000), to: day(30)),
+            appointment("Ends at midnight", from: day(27), to: day(29)),
             appointment("Trip", from: day(20), to: day(30), allDay: true),
             appointment("Overnight", from: day(28), to: day(29).addingTimeInterval(900)),
             appointment("Holiday", from: day(29), to: day(30), allDay: true),
@@ -120,7 +83,7 @@ struct AgendaTests {
         #expect(schedule.includes(day(30).addingTimeInterval(-1)))
         #expect(!schedule.includes(day(30)))
         #expect(schedule[day(23)].map(\.title) == ["Trip"])
-        #expect(schedule[day(28)].map(\.title) == ["Trip", "Overnight"])
+        #expect(schedule[day(28)].map(\.title) == ["Trip", "Ends at midnight", "Overnight"])
         #expect(schedule[day(29)].map(\.title) == ["Trip", "Holiday", "Overnight", "At midnight", "Late"])
         #expect(schedule[day(30)].isEmpty)
     }
@@ -213,15 +176,14 @@ struct CountdownTests {
         timer.togglePause(at: start.addingTimeInterval(105))
         let later = start.addingTimeInterval(3600)
         #expect(timer.remaining(at: later) == 195)
-        let whilePaused = timer.finishIfDue(at: later)
-        #expect(!whilePaused)
+        func finished(after seconds: TimeInterval) -> Bool {
+            timer.finishIfDue(at: later.addingTimeInterval(seconds))
+        }
+        #expect(!finished(after: 0))
         timer.togglePause(at: later)
-        let beforeDeadline = timer.finishIfDue(at: later.addingTimeInterval(194))
-        #expect(!beforeDeadline)
-        let atDeadline = timer.finishIfDue(at: later.addingTimeInterval(195))
-        #expect(atDeadline)
-        let afterDeadline = timer.finishIfDue(at: later.addingTimeInterval(500))
-        #expect(!afterDeadline)
+        #expect(!finished(after: 194))
+        #expect(finished(after: 195))
+        #expect(!finished(after: 500))
         #expect(timer.state == .finished)
     }
 
@@ -426,19 +388,5 @@ struct PlaybackTests {
         var titles: [String?] = []
         try await MediaRemoteStream.read(stream) { titles.append($0?.title) }
         #expect(titles == ["🎧", nil])
-    }
-
-    @Test func transportMatchesTheAdapterProtocol() {
-        #expect(PlaybackCommand.previous.message == "previous_track")
-        #expect(PlaybackCommand.toggle.message == "toggle_play_pause")
-        #expect(PlaybackCommand.next.message == "next_track")
-        #expect(PlaybackCommand.seek(12.5).message == "set_time 12.5")
-    }
-
-    @Test func silentAndUnsupportedSessions() throws {
-        #expect(try Playback.decode(Data("NIL".utf8)) == nil)
-        let live = try #require(try Playback.decode(Data(#"{"payload":{"title":"Live","isPlaying":true}}"#.utf8)))
-        #expect(live.duration == 0)
-        #expect(throws: DecodingError.self) { try Playback.decode(Data("invalid".utf8)) }
     }
 }

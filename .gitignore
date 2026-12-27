@@ -15,6 +15,7 @@ xcuserdata/
 *.trace/
 *.log
 .DS_Store
+__pycache__/
 
 # Local signing materials and environment overrides
 .env

@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Nadim Kobeissi
 // SPDX-License-Identifier: GPL-3.0-only
 
-// Run from the repository root with the command in README.md.
 import SwiftUI
 
 @main @MainActor

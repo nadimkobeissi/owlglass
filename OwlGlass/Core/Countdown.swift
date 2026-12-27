@@ -4,7 +4,7 @@
 import Foundation
 
 /// A running timer owns a deadline, never a counter that needs a background tick.
-struct Countdown: Equatable {
+struct Countdown {
     enum Phase: Equatable {
         case timer(minutes: Int)
         case focus(round: Int)

@@ -62,7 +62,7 @@ struct SettingsView: View {
             case .general: general
             case .search: search
             case .shortcuts: ShortcutSettings(app: app)
-            case .about: AboutView()
+            case .about: AboutView(updates: app.updates)
             }
         }
         .frame(width: 510, height: 610)
@@ -245,11 +245,13 @@ extension SettingsView {
 }
 
 private struct AboutView: View {
-    private static let repository = URL(string: "https://github.com/nadimkobeissi/owlglass")!
+    @Bindable var updates: UpdateChecker
+    private let repository = OwlGlassRelease.repository
+    private let command = "brew upgrade --cask owlglass"
 
     private var version: String {
         let bundle = Bundle.main
-        let release = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
+        let release = OwlGlassRelease.installed?.version ?? "—"
         guard let build = bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String else {
             return "Version \(release)"
         }
@@ -280,14 +282,32 @@ private struct AboutView: View {
                 HStack {
                     Text("Source").foregroundStyle(.secondary)
                     Spacer()
-                    Link(destination: Self.repository) {
+                    Link(destination: repository) {
                         HStack(spacing: 4) {
                             Text("github.com/nadimkobeissi/owlglass")
                             Image(systemName: "arrow.up.right").font(.caption).accessibilityHidden(true)
                         }
                     }
                     .accessibilityLabel("OwlGlass on GitHub")
-                    .help(Self.repository.absoluteString)
+                    .help(repository.absoluteString)
+                }
+                Divider()
+                HStack {
+                    Toggle("Check automatically", isOn: $updates.automatic)
+                        .help("Check GitHub at every launch and daily while OwlGlass is running.")
+                    Spacer()
+                    Button("Check for Updates") { Task { await updates.check() } }
+                        .disabled(updates.state == .checking)
+                }
+                switch updates.state {
+                case .idle: EmptyView()
+                case .checking: Text("Checking GitHub…").foregroundStyle(.secondary)
+                case .current: Label("OwlGlass is up to date.", systemImage: "checkmark.circle")
+                case .failed: Text("Couldn’t check GitHub. Try again later.").foregroundStyle(.secondary)
+                }
+                if let release = updates.available {
+                    Divider()
+                    instructions(for: release)
                 }
             }
             .padding(16)
@@ -298,6 +318,34 @@ private struct AboutView: View {
         }
         .padding(.bottom, 28)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func instructions(for release: OwlGlassRelease) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("OwlGlass \(release.version) is available").font(.headline)
+                Spacer()
+                Link(updates.usesHomebrew ? "Release Notes" : "Download on GitHub", destination: release.page)
+            }
+            if updates.usesHomebrew {
+                Text("Quit OwlGlass to restore the Dock, then run this command in Terminal.")
+                HStack {
+                    Text(command).monospaced().textSelection(.enabled)
+                    Spacer()
+                    Button("Copy Command", systemImage: "doc.on.doc") {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(command, forType: .string)
+                    }
+                    .labelStyle(.iconOnly)
+                    .help("Copy Homebrew command")
+                }
+            } else {
+                Text(
+                    "Unzip the download. Quit OwlGlass to restore the Dock before replacing the app in Applications."
+                )
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
