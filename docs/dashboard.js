@@ -63,9 +63,9 @@ function durationLabel(seconds) {
 // The silent player only advances the slider through fictional tracks.
 function setupPlayer(player, choice) {
   const tracks = [
-    { title: 'Alpine Glow', artist: 'The Quiet Hours', length: 214 },
-    { title: 'Night Crossing', artist: 'North Shore', length: 245 },
-    { title: 'On the Trail', artist: 'Juniper Lake', length: 182 }
+    { title: 'Blue Hour', artist: 'June Park', length: 214 },
+    { title: 'Night Bus', artist: 'North Arcade', length: 245 },
+    { title: 'Afterimage', artist: 'Pale Oaks', length: 182 }
   ];
   const source = player.querySelector('select');
   const slider = player.querySelector('input');
@@ -239,15 +239,15 @@ function setupAgenda(panel, status) {
   let today = new Date().setHours(0, 0, 0, 0);
   let selected = today;
   const reminders = [
-    { title: 'Download the trail map', list: 'Trip', day: offset(today, -1) },
-    { title: 'Charge the camera', list: 'Personal', day: today, time: '10:30' },
-    { title: 'Return the rental car', list: 'Trip', day: offset(today, 1) },
-    { title: 'Print the lake photos', list: 'Personal' }
+    { title: 'Confirm print order', list: 'Studio', day: offset(today, -1) },
+    { title: 'Pick up coffee', list: 'Personal', day: today, time: '10:30' },
+    { title: 'Return library books', list: 'Personal', day: offset(today, 1) },
+    { title: 'Update portfolio', list: 'Studio' }
   ];
   const events = [
-    { title: 'Picnic by the lake', location: 'Sand Harbor', day: today, time: '13:00' },
-    { title: 'Sunset hike', day: today, time: '16:30' },
-    { title: 'Travel day', day: offset(today, 1) }
+    { title: 'Design review', location: 'Studio B', day: today, time: '11:00' },
+    { title: 'Concert with Maya', day: today, time: '19:30' },
+    { title: 'Gallery opening', day: offset(today, 1) }
   ];
 
   const filters = panel.querySelectorAll('.filters button');

@@ -1,0 +1,20 @@
+cask "owlglass" do
+  version "@VERSION@"
+  sha256 "@SHA256@"
+
+  url "https://github.com/nadimkobeissi/owlglass/releases/download/v#{version}/OwlGlass-#{version}.zip"
+  name "OwlGlass"
+  desc "Taskbar for switching, pinning and arranging individual windows"
+  homepage "https://nadimkobeissi.github.io/owlglass/"
+
+  depends_on macos: :tahoe
+
+  app "OwlGlass.app"
+
+  uninstall quit: "com.nadimkobeissi.owlglass"
+
+  zap trash: [
+    "~/Library/Application Support/OwlGlass/Dock.lock",
+    "~/Library/Preferences/com.nadimkobeissi.owlglass.plist",
+  ]
+end

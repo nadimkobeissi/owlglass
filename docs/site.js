@@ -1,10 +1,27 @@
 const appearance = document.querySelector('.appearance');
-appearance.addEventListener('click', () => {
-  const dark = document.documentElement.classList.toggle('dark');
+function setDarkMode(dark) {
+  document.documentElement.classList.toggle('dark', dark);
   appearance.setAttribute('aria-checked', dark);
-});
+}
+setDarkMode(systemDarkMode.matches);
+systemDarkMode.addEventListener('change', event => setDarkMode(event.matches));
+appearance.addEventListener('click', () => setDarkMode(!document.documentElement.classList.contains('dark')));
 
 const setup = document.querySelector('dialog');
+const copyCommands = setup.querySelector('.copy-commands');
+const copyStatus = copyCommands.querySelector('span');
+const copyLabel = copyStatus.textContent;
+copyCommands.addEventListener('click', async () => {
+  const commands = setup.querySelector('code');
+  try {
+    await navigator.clipboard.writeText(commands.textContent);
+    copyStatus.textContent = 'Copied';
+  } catch {
+    window.getSelection().selectAllChildren(commands);
+    copyStatus.textContent = 'Selected for copying';
+  }
+});
+setup.addEventListener('close', () => { copyStatus.textContent = copyLabel; });
 for (const link of document.querySelectorAll('[aria-haspopup="dialog"]')) {
   link.addEventListener('click', event => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -23,7 +40,9 @@ setup.addEventListener('click', event => {
 const demo = document.querySelector('.demo');
 const tasks = [...demo.querySelectorAll('.windows button')];
 const preview = demo.querySelector('.preview');
+const windowInfo = preview.querySelector('.window-info');
 const thumbnails = document.querySelector('#thumbnails').content;
+document.querySelector('.mini-editor').append(thumbnails.querySelector('.source').cloneNode(true));
 const launcher = demo.querySelector('.launcher');
 const search = demo.querySelector('#search');
 const launcherDemo = setupLauncher(document.querySelector('.launcher-panel'), tasks, activate);
@@ -32,8 +51,13 @@ const dashboardPopup = demo.querySelector('.dashboard-popup');
 const stage = document.querySelector('.dashboard-stage');
 const panel = stage.querySelector('.dashboard-panel');
 const dashboard = setupDashboard(panel, clock);
-const workspace = setupDesktop(document.querySelector('.hero'), tasks, thumbnails, activate, closePopups);
+const workspace = setupDesktop(document.querySelector('.hero'), tasks, windowContent, activate, closePopups);
 let previewTimer;
+
+// Window identity is independent of the app, including in the hover preview.
+function windowContent(task) {
+  return thumbnails.querySelector(`[data-window="${task.dataset.window}"]`).cloneNode(true);
+}
 
 function closePopups() {
   clearTimeout(previewTimer);
@@ -61,12 +85,10 @@ function showPreview(task) {
 
   preview.style.setProperty('--x', center + 'px');
   preview.classList.toggle('minimized', status === 'Minimized');
-  preview.querySelector('.thumbnail').replaceChildren(
-    thumbnails.querySelector('[data-app="' + app + '"]').cloneNode(true)
-  );
-  preview.querySelector('img').src = task.querySelector('img').src;
-  preview.querySelector('strong').textContent = title;
-  preview.querySelector('span').textContent = title === app ? status : app + ' · ' + status;
+  preview.querySelector('.thumbnail').replaceChildren(windowContent(task));
+  windowInfo.querySelector('img').src = task.querySelector('img').src;
+  windowInfo.querySelector('strong').textContent = title;
+  windowInfo.querySelector('span').textContent = title === app ? status : app + ' · ' + status;
   preview.hidden = false;
 }
 
@@ -185,6 +207,10 @@ document.addEventListener('keydown', event => {
     event.preventDefault();
     if (!event.repeat) toggleLauncher();
     return;
+  }
+  if (workspace.playing && search.hidden && dashboardPopup.hidden && event.altKey &&
+      !event.metaKey && !event.shiftKey && !event.target.closest?.('input, select, textarea, [contenteditable], .content')) {
+    workspace.shortcut(event);
   }
   if (event.key !== 'Escape') return;
   if (workspace.playing && search.hidden && dashboardPopup.hidden && !event.target.closest?.('.content')) {

@@ -1,34 +1,40 @@
 // The two windows framing the headline become part of the working desktop.
 // Reuse the taskbar's window titles, artwork and thumbnail contents.
-function setupDesktop(hero, tasks, thumbnails, activate, closePopups) {
+function setupDesktop(hero, tasks, windowContent, activate, closePopups) {
   const desktop = hero.querySelector('#desktop');
   const controls = hero.querySelector('.arrange');
   const layouts = controls.querySelectorAll('[data-layout]');
+  const leftHalf = controls.querySelector('[data-layout="left"]');
   const reveal = controls.querySelector('.show-desktop');
   const start = hero.querySelector('.try-demo');
   const exit = hero.querySelector('.leave-demo');
   const frames = new Map();
-  const featured = new Set(['Safari', 'Notes']);
+  const featured = new Set(['posters', 'browser']);
+  const models = new Map();
   let selected;
   let layer = 0;
   let drag;
 
-  function createFrame(task) {
+  function createFrame(task, index) {
     const app = task.dataset.app;
     const title = task.querySelector('span').textContent;
     const frame = document.createElement('div');
-    frame.className = 'desk-window ' + app.toLowerCase();
+    frame.className = 'desk-window ' + task.dataset.window;
     const bar = document.createElement('button');
     bar.className = 'titlebar';
-    bar.textContent = app;
+    const label = document.createElement('span');
+    label.textContent = title;
+    bar.append(label);
     bar.setAttribute('aria-label', app === title ? app : app + ', ' + title);
     const icon = task.querySelector('img').cloneNode();
     icon.alt = '';
-    const sheet = thumbnails.querySelector('[data-app="' + app + '"]').cloneNode(true);
-    sheet.removeAttribute('data-app');
+    const sheet = windowContent(task);
     sheet.setAttribute('aria-hidden', 'true');
+    const shape = sheet.querySelector('.trefoil');
+    if (shape) models.set(frame, shape);
     frame.append(bar, icon, sheet);
-    frame.hidden = !featured.has(app);
+    frame.hidden = !featured.has(task.dataset.window);
+    task.dataset.slot = index + 1;
     desktop.append(frame);
     frames.set(task, frame);
 
@@ -36,8 +42,8 @@ function setupDesktop(hero, tasks, thumbnails, activate, closePopups) {
       if (exit.hidden) enter(task);
       else if (frame !== selected) activate(task, false, false);
     });
-    bar.addEventListener('focus', () => {
-      if (!exit.hidden && frame !== selected && bar.matches(':focus-visible')) activate(task, false, false);
+    frame.addEventListener('focusin', event => {
+      if (!exit.hidden && frame !== selected && event.target.matches(':focus-visible')) activate(task, false, false);
     });
     bar.addEventListener('pointerdown', event => {
       if (exit.hidden || !event.isPrimary || event.button !== 0) return;
@@ -66,9 +72,13 @@ function setupDesktop(hero, tasks, thumbnails, activate, closePopups) {
     const y = event.clientY - bounds.top;
     frame.style.setProperty('--x', (x - frame.offsetWidth * anchor) / bounds.width * 100 + '%');
     frame.style.setProperty('--y', (y - offset) / bounds.height * 100 + '%');
-    const halves = bounds.width > 500;
-    desktop.dataset.snap = y < 16 ? 'fill' :
-      halves && x < 20 ? 'left' : halves && x > bounds.width - 20 ? 'right' : '';
+    const side = x < 20 ? 'left' : x > bounds.width - 20 ? 'right' : '';
+    const edge = y < 24 ? 'top' : y > bounds.height - 24 ? 'bottom' : '';
+    if (side && leftHalf.offsetWidth) {
+      desktop.dataset.snap = edge ? edge + '-' + side : side;
+    } else {
+      desktop.dataset.snap = y < 16 ? 'fill' : '';
+    }
   }
 
   function endDrag(event) {
@@ -99,6 +109,11 @@ function setupDesktop(hero, tasks, thumbnails, activate, closePopups) {
     }
     selected = minimize ? null : frame;
     showDesktop(false);
+    for (const [view, shape] of models) {
+      if (view.hidden) continue;
+      models.delete(view);
+      enableOrbit(shape);
+    }
   }
 
   function enter(task) {
@@ -106,6 +121,7 @@ function setupDesktop(hero, tasks, thumbnails, activate, closePopups) {
     hero.classList.add('playing');
     hero.scrollIntoView({ block: 'start', behavior: 'instant' });
     for (const [item, frame] of frames) {
+      item.setAttribute('aria-keyshortcuts', 'Alt+' + item.dataset.slot);
       if (!frame.hidden) item.classList.remove('minimized');
     }
     activate(task, false, false);
@@ -126,9 +142,28 @@ function setupDesktop(hero, tasks, thumbnails, activate, closePopups) {
       frame.style.removeProperty('--y');
       frame.style.removeProperty('z-index');
       delete frame.dataset.position;
-      frame.hidden = !featured.has(task.dataset.app);
+      frame.hidden = !featured.has(task.dataset.window);
+      task.removeAttribute('aria-keyshortcuts');
     }
     start.focus({ preventScroll: true });
+  }
+
+  function shortcut(event) {
+    if (drag) return;
+    // Option can turn event.key into a symbol, so use the physical digit key.
+    if (!event.ctrlKey) {
+      const task = tasks.find(item => event.code === 'Digit' + item.dataset.slot);
+      if (!task) return;
+      event.preventDefault();
+      activate(task, false, false);
+      selected.querySelector('.titlebar').focus({ preventScroll: true });
+    } else {
+      const button = [...layouts].find(item =>
+        item.getAttribute('aria-keyshortcuts') === 'Control+Alt+' + event.key);
+      if (!button || button.disabled || !button.offsetWidth) return;
+      event.preventDefault();
+      button.click();
+    }
   }
 
   tasks.forEach(createFrame);
@@ -144,13 +179,13 @@ function setupDesktop(hero, tasks, thumbnails, activate, closePopups) {
     });
   }
   start.hidden = false;
-  start.addEventListener('click', () => enter(tasks.find(task => task.dataset.app === 'Safari')));
+  start.addEventListener('click', () => enter(tasks.find(task => task.getAttribute('aria-pressed') === 'true') || tasks[0]));
   exit.addEventListener('click', leave);
   hero.querySelector('.brand').addEventListener('click', () => {
     if (!exit.hidden) leave();
   });
   return {
-    select, leave,
+    select, leave, shortcut,
     get playing() { return !exit.hidden; },
     get cleared() { return desktop.classList.contains('cleared'); }
   };

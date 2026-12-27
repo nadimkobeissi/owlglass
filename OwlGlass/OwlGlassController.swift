@@ -162,7 +162,7 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
         case .dashboard:
             timer.finishIfDue()
             panel.host(
-                DashboardView(timer: timer) { [weak self, weak panel, weak bar] height in
+                DashboardView(timer: timer, presentation: panel.dashboard) { [weak self, weak panel, weak bar] height in
                     guard let self, let panel, let bar, panel === self.popup, height > 0 else { return }
                     panel.contentHeight = height
                     self.position(panel, at: bar)
@@ -203,9 +203,11 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
     private func position(_ panel: TaskbarPopup, at bar: BarController) {
         let visible = bar.screen.visible
         let dashboard = panel.kind == .dashboard
+        let availableHeight = max(1, visible.maxY - bar.layout.frame.maxY - 18)
+        let height = panel.contentHeight ?? availableHeight
         let size = CGSize(
             width: min(dashboard ? 456 : 440, visible.width - 20),
-            height: min(panel.contentHeight, max(1, visible.maxY - bar.layout.frame.maxY - 18)))
+            height: min(height, availableHeight))
         let center = dashboard ? visible.maxX : visible.minX + size.width / 2
         let frame = bar.popupFrame(size: size, center: center)
         if panel.appearance?.name != preferences.appearance.native?.name {
@@ -220,8 +222,7 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
         popup = nil
         panel?.dismiss = nil
         panel?.navigate = nil
-        panel?.orderOut(nil)
-        panel?.glass.contentView = nil
+        panel?.dismissPanel()
         presentingBar?.presenting = false
         presentingBar = nil
     }

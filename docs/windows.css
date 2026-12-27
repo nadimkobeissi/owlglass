@@ -1,0 +1,231 @@
+/* Each window illustration scales to the desktop, the hero or a hover preview. */
+.prints, .file-list, .messages {
+  background: var(--surface, #fff);
+  color: var(--ink);
+  text-align: left;
+}
+.dark .thumbnail { --surface: #171d2d; }
+
+/* Two views in Finder, one for artwork and one for recent downloads. */
+.print-files {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  height: 85%;
+  font-size: min(4.1cqw, 6.4cqh, 17px);
+  text-align: center;
+  letter-spacing: -.015em;
+}
+.print-files img {
+  width: min(25cqw, 44cqh);
+  height: auto;
+  margin: 0 auto .65em;
+  border-radius: .16em;
+  box-shadow: 0 0 0 1px #0001, 0 .15em .35em #0e13202b;
+}
+.folder-path {
+  display: flex;
+  align-items: center;
+  gap: .35em;
+  height: 15%;
+  padding-left: 5%;
+  border-top: 1px solid var(--soft);
+  font-size: min(3.35cqw, 6.3cqh, 14px);
+  color: var(--muted);
+}
+.folder-path svg, .file-list svg, .file-list img {
+  width: 1.3em;
+  height: 1.3em;
+  object-fit: contain;
+  color: #339cf5;
+  fill: #60bfff;
+}
+.folder-path svg:nth-child(2) { width: .72em; color: inherit; fill: none; }
+.file-list { padding: 1.5% 2%; }
+.file-list > div {
+  display: grid;
+  grid-template-columns: 52% 28% 20%;
+  height: 20%;
+  padding-inline: 3%;
+  align-items: center;
+  color: var(--muted);
+  font-size: min(4cqw, 8cqh, 17px);
+  font-variant-numeric: tabular-nums;
+  border-radius: .45em;
+}
+.file-list > div:nth-child(even) { background: var(--shelf); }
+.file-list b { font-size: .9em; font-weight: 550; }
+.file-list span:first-child { display: flex; align-items: center; gap: .55em; color: var(--ink); }
+.file-list :last-child { text-align: right; }
+.file-list svg:has([href="#file-icon"]) { color: #ed6352; fill: none; }
+
+.messages {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5%;
+  padding-inline: 5%;
+}
+.messages small { align-self: center; color: var(--muted); font-size: min(3.7cqw, 7cqh, 14px); }
+.messages span {
+  align-self: flex-start;
+  font-size: min(4.6cqw, 9.5cqh, 19px);
+  line-height: 1.2;
+  letter-spacing: -.01em;
+  padding: .38em .8em;
+  border-radius: 1.2em 1.2em 1.2em .3em;
+  background: var(--shelf);
+}
+.messages .outgoing {
+  align-self: flex-end;
+  border-radius: 1.2em 1.2em .3em 1.2em;
+  background: #0875e1;
+  color: white;
+}
+
+.source {
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  background: #171a28;
+  color: #e2e8ff;
+}
+.source code {
+  counter-reset: line;
+  display: block;
+  margin-block: auto;
+  font: 500 min(4.65cqw, 7cqh, 23px)/1.39 var(--mono);
+  letter-spacing: -.025em;
+}
+.source code > span {
+  display: block;
+  white-space: pre;
+}
+.source code span::before {
+  counter-increment: line;
+  content: counter(line);
+  display: inline-block;
+  color: #7882a5;
+  margin: 0 1.15em;
+}
+.source code span:nth-child(6) { background: #ffffff0f; }
+.source code span:nth-child(6)::after {
+  content: "";
+  display: inline-block;
+  width: .12em;
+  height: 1.15em;
+  background: #86c3ff;
+  vertical-align: middle;
+}
+.source b { font-weight: inherit; color: #dd91ff; }
+.source i { font-style: normal; color: #79baff; }
+.source u { text-decoration: none; color: #ffb478; }
+.source em { font-style: normal; color: #59e3ce; }
+.statusline {
+  background: #ffffff09;
+  border-top: 1px solid #ffffff0e;
+  color: #acb7da;
+  font: 500 min(3.4cqw, 5cqh, 14px)/2.1 var(--mono);
+  display: flex;
+  align-items: center;
+  gap: .55em;
+  padding-inline: 1.25em;
+}
+.statusline svg { width: 1.1em; }
+.statusline span { margin-left: auto; }
+
+.viewport {
+  position: relative;
+  background: radial-gradient(ellipse at 52% 85%, #24275a, #10132b 70%, #0c0f1d);
+  color: #e6edff;
+  display: grid;
+  place-items: center;
+}
+.viewport::before {
+  position: absolute;
+  content: "";
+  inset: 0;
+  background: radial-gradient(circle, #c0c8ff50 .75px, transparent 1px) center / 5cqw 5cqw;
+}
+.viewport > span {
+  position: absolute;
+  top: 7%;
+  left: 5%;
+  font: 500 min(3.1cqw, 5cqh, 14px) ui-monospace, monospace;
+  color: #bcc7f1;
+}
+.viewport > span::before {
+  content: "";
+  display: inline-block;
+  width: .65em;
+  aspect-ratio: 1;
+  margin-right: .55em;
+}
+.trefoil {
+  position: relative;
+  width: 100cqmin;
+  aspect-ratio: 1;
+  background: center / contain no-repeat url("assets/trefoil.webp");
+}
+.viewport[data-window="browser"] > span {
+  font: 650 min(4.5cqw, 6cqh, 20px) -apple-system, BlinkMacSystemFont, sans-serif;
+  letter-spacing: -.05em;
+  color: #fff;
+}
+.viewport[data-window="browser"] > span::before {
+  width: 1.15em;
+  height: .58em;
+  background: none;
+  border: .12em solid;
+  border-radius: 100%;
+  transform: rotate(-35deg);
+  margin-right: .38em;
+}
+.viewport[data-window="model"] { background: #343643; }
+.viewport[data-window="model"]::before {
+  background:
+    linear-gradient(#e460648f, #e460648f) center / 100% 1px no-repeat,
+    linear-gradient(90deg, #70cf838a, #70cf838a) center / 1px 100% no-repeat,
+    linear-gradient(90deg, #a4aec23b 1px, transparent 1px) center / 6cqw 6cqw,
+    linear-gradient(#a4aec23b 1px, transparent 1px) center / 6cqw 6cqw;
+  transform: perspective(65cqw) rotateX(56deg) rotateZ(-27deg) scale(2);
+}
+.viewport[data-window="model"] .trefoil { background-image: url("assets/mesh.webp"); }
+.viewport[data-window="model"] > span::before { background: #ff9a4f; border-radius: 50%; }
+.trefoil button { display: none; }
+.playing .viewport .trefoil:has(canvas) { background-image: none; }
+.playing .trefoil button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;
+}
+.playing .trefoil button:active { cursor: grabbing; }
+.trefoil canvas { display: block; width: 100%; }
+.playing .viewport:has(canvas)::after {
+  content: "Drag to rotate";
+  position: absolute;
+  bottom: 5%;
+  right: 4%;
+  pointer-events: none;
+  color: #eef0ff;
+  background: #101320a6;
+  font-size: min(3.2cqw, 5cqh, 13px);
+  padding: .36em .65em;
+  border-radius: 1em;
+}
+.viewport > svg {
+  position: absolute;
+  width: 12cqw;
+  max-width: 20cqh;
+  top: 5%;
+  right: 3%;
+  stroke: none;
+  fill: #000a;
+  text-anchor: middle;
+  font-size: 9px;
+  font-weight: 700;
+}

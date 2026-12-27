@@ -44,7 +44,7 @@ The [SwiftUI artwork](OwlGlass/Interface/OwlGlassIcon.swift) draws the app icon,
 
 ## Test a change
 
-[CI](.github/workflows/ci.yml) runs the formatter check, unit tests, release build and bundle checks on GitHub’s [Xcode 27 runner](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md). The workflow uses ad hoc signing and never opens the app.
+[CI](.github/workflows/ci.yml) tests the release script and runs `make release-check` on GitHub’s [Xcode 27 runner](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md). This checks formatting, runs the Swift tests, verifies the universal ad hoc app ZIP and audits the Homebrew cask. It never opens the app. Run `python3 -B Tools/test_release.py` to test the release safeguards separately. See [Releasing OwlGlass](Documentation/Releasing.md) for signing, notarization and publication.
 
 Dashboard tests use sample dates, countdowns and playback messages. For dashboard changes, also check calendar and reminder access independently, player changes and seeking, and timer completion with the panel closed. Use test calendars and lists for writes. Confirm the playback helper exits when you close the dashboard or select a direct player.
 
@@ -60,7 +60,7 @@ Run relevant interactive checks one at a time in a logged-in macOS session. They
 | `make benchmark` | CPU time in the running OwlGlass process during 360 moves with 12 windows |
 | `make benchmark-titles` | The same workload with 360 title changes on a stationary window |
 
-The placement check and both benchmarks require OwlGlass to be running with Accessibility enabled and a visible taskbar on the main display. The [QA report](Documentation/QA.md) describes the coverage and known gaps.
+The placement check and both benchmarks require OwlGlass to be running with Accessibility enabled and a visible taskbar on the main display. See the [user guide](Documentation/Guide.md#limits) for known limitations.
 
 ## Submit a change
 

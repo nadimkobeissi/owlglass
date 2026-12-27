@@ -17,9 +17,9 @@
   min-height: 680px;
   padding: 52px 7%;
   border-radius: 32px;
-  background: #badbfd url("assets/dawn.webp") 22% center / cover;
+  background: #badbfd url("assets/waves-light.webp") 22% center / cover;
 }
-.dark .dashboard-stage { background-image: url("assets/night.webp"); }
+.dark .dashboard-stage { background-image: url("assets/waves-dark.webp"); }
 .dashboard-stage:empty { visibility: hidden; }
 .dashboard:has(.dashboard-panel[hidden]) { display: block; }
 .dashboard-example:has(.dashboard-panel[hidden]) { display: none; }
@@ -136,7 +136,9 @@
 
 /* Now Playing */
 .player {
-  --art: url("assets/dawn.webp");
+  --art:
+    repeating-radial-gradient(ellipse at 32% 28%, #10113f 0 2%, transparent 3% 6%),
+    linear-gradient(128deg, #1beaf9 5%, #766fff 46%, #ff8cbe 82%);
   display: grid;
   grid-template-columns: 23% minmax(0, 1fr);
   align-items: center;
@@ -145,8 +147,17 @@
   background: linear-gradient(110deg, #f8a2633d, transparent 70%), var(--card);
   border-radius: 17px;
 }
-.player[data-track="1"] { --art: url("assets/night.webp"); }
-.player[data-track="2"] { --art: linear-gradient(140deg, #ffcb62, #ff6b44 45%, #743de1); }
+.player[data-track="1"] {
+  --art:
+    repeating-linear-gradient(90deg, #07101f99 0 5%, transparent 5% 10%),
+    radial-gradient(ellipse at 60% 70%, #cbff40 10%, #009979 39%, #091631 70%);
+}
+.player[data-track="2"] {
+  --art:
+    radial-gradient(circle at 50% 40%, #ffce75 0 24%, transparent 25%),
+    repeating-linear-gradient(transparent 0 4%, #291b50 5% 7%),
+    linear-gradient(155deg, #ff8352, #c12871 50%, #30226b);
+}
 .cover {
   grid-row: span 3;
   width: 100%;
@@ -174,7 +185,7 @@
 .player input {
   width: 100%;
   margin: 0;
-  height: 18px;
+  height: 24px;
   appearance: none;
   background: linear-gradient(to right, #ef772b var(--progress), var(--fill) var(--progress)) center / 100% 4px no-repeat;
   cursor: pointer;

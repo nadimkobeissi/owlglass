@@ -54,16 +54,26 @@ private final class ClickHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
+@MainActor @Observable
+final class DashboardPresentation {
+    var active = false
+    var scrollable = false
+}
+
 final class TaskbarPopup: GlassPanel {
     enum Kind { case launcher, dashboard }
 
     let kind: Kind
-    var contentHeight: CGFloat
+    var contentHeight: CGFloat?
+    private(set) lazy var dashboard = DashboardPresentation()
     private var targetFrame: CGRect?
+    private enum Phase { case measuring, revealing, ready, closing }
+    private var phase = Phase.ready
+    private var preparation: Task<Void, Never>?
 
     init(_ kind: Kind) {
         self.kind = kind
-        contentHeight = kind == .launcher ? 508 : 410
+        contentHeight = kind == .launcher ? 508 : nil
         super.init()
         title = kind == .launcher ? "OwlGlass" : "OwlGlass Dashboard"
         glass.cornerRadius = 28
@@ -83,45 +93,140 @@ final class TaskbarPopup: GlassPanel {
 
     func present() {
         alphaValue = 0
+        if kind == .dashboard { phase = .measuring }
         makeKeyAndOrderFront(nil)
-
-        // Animate the glass independently of layout, pivoting around the
-        // bottom corner above the button that opened the panel.
-        if !reduceMotion, let layer = glass.layer {
-            let scale: CGFloat = 0.96
-            let edge: CGFloat = kind == .launcher ? 0 : 1
-            let start = CGAffineTransform(
-                translationX: (edge - layer.anchorPoint.x) * layer.bounds.width * (1 - scale),
-                y: -layer.anchorPoint.y * layer.bounds.height * (1 - scale)
-            ).scaledBy(x: scale, y: scale)
-            let reveal = CABasicAnimation(keyPath: "transform")
-            reveal.fromValue = CATransform3DMakeAffineTransform(start)
-            reveal.toValue = CATransform3DIdentity
-            reveal.duration = 0.22
-            reveal.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.8, 0.3, 1)
-            layer.add(reveal, forKey: "reveal")
+        guard kind == .dashboard else {
+            reveal(duration: 0.18)
+            return
         }
-        animate(for: reduceMotion ? 0.1 : 0.18) { animator().alphaValue = 1 }
+
+        // Measure once at the available height. Give initial agenda and player
+        // results a bounded window to arrive without resizing on every result.
+        preparation = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(80)) } catch { return }
+            guard let self, isVisible, phase == .measuring else { return }
+            if let targetFrame {
+                updateScrolling(for: targetFrame)
+                if frame != targetFrame { setFrame(targetFrame, display: false) }
+            }
+            glass.layoutSubtreeIfNeeded()
+            phase = .revealing
+            dashboard.active = true
+            reveal(duration: 0.21)
+        }
+    }
+
+    private func reveal(duration: TimeInterval) {
+        if !reduceMotion {
+            scale(from: foldedTransform, to: CATransform3DIdentity, duration: kind == .dashboard ? duration : 0.22)
+        }
+        animate(for: reduceMotion ? 0.1 : duration) {
+            animator().alphaValue = 1
+        } completion: { [weak self] in
+            guard let self, phase == .revealing, let targetFrame else { return }
+            phase = .ready
+            // A late result should cause at most one resize after the reveal.
+            updateScrolling(for: targetFrame)
+            if frame != targetFrame { resize(to: targetFrame) }
+        }
+    }
+
+    func dismissPanel() {
+        guard phase != .closing else { return }
+        preparation?.cancel()
+        phase = .closing
+        ignoresMouseEvents = true
+        if kind == .dashboard { dashboard.active = false }
+        guard kind == .dashboard, isVisible, alphaValue > 0 else {
+            finishDismissal()
+            return
+        }
+        let duration = reduceMotion ? 0.09 : 0.14
+        if !reduceMotion {
+            let current = glass.layer?.presentation()?.transform ?? CATransform3DIdentity
+            scale(from: current, to: foldedTransform, duration: duration)
+        }
+        animate(for: duration) {
+            animator().alphaValue = 0
+        } completion: { [self] in
+            finishDismissal()
+        }
+    }
+
+    private func finishDismissal() {
+        orderOut(nil)
+        glass.contentView = nil
+    }
+
+    // Pivot the glass at the taskbar corner, leaving the scroll view at
+    // its actual size throughout the transition.
+    private var foldedTransform: CATransform3D {
+        let anchor = glass.layer?.anchorPoint ?? .zero
+        let scale: CGFloat = kind == .dashboard ? 0.978 : 0.96
+        let edge: CGFloat = kind == .dashboard ? 1 : 0
+        let transform = CGAffineTransform(
+            translationX: (edge - anchor.x) * glass.bounds.width * (1 - scale),
+            y: -anchor.y * glass.bounds.height * (1 - scale)
+        ).scaledBy(x: scale, y: scale)
+        return CATransform3DMakeAffineTransform(transform)
+    }
+
+    private func scale(from: CATransform3D, to: CATransform3D, duration: TimeInterval) {
+        let animation = CABasicAnimation(keyPath: "transform")
+        animation.fromValue = from
+        animation.toValue = to
+        animation.duration = duration
+        animation.timingFunction = kind == .launcher ? CAMediaTimingFunction(controlPoints: 0.2, 0.8, 0.3, 1) : timing
+        if phase == .closing {
+            animation.fillMode = .forwards
+            animation.isRemovedOnCompletion = false
+        }
+        glass.layer?.add(animation, forKey: "reveal")
     }
 
     func place(at target: CGRect) {
-        // During a resize, frame is an intermediate value. Compare destinations
-        // so unrelated taskbar refreshes don't restart the animation.
+        guard phase != .closing else { return }
+        if phase == .ready { updateScrolling(for: target) }
         guard target != targetFrame else { return }
         targetFrame = target
-        guard isVisible else {
-            setFrame(target, display: true)
-            return
+        guard phase == .ready else { return }
+        if isVisible {
+            resize(to: target)
+        } else {
+            setFrame(target, display: false)
         }
+    }
+
+    private func updateScrolling(for target: CGRect) {
+        if kind == .dashboard, let contentHeight {
+            dashboard.scrollable = contentHeight > target.height
+        }
+    }
+
+    private func resize(to target: CGRect) {
         // Only animate content height. A move must supersede any pending resize.
         let resize = frame.origin == target.origin && frame.width == target.width
         animate(for: resize && !reduceMotion ? 0.18 : 0) { animator().setFrame(target, display: true) }
     }
 
-    private func animate(for duration: TimeInterval, _ changes: () -> Void) {
+    private var timing: CAMediaTimingFunction {
+        switch phase {
+        case .revealing: CAMediaTimingFunction(controlPoints: 0.2, 0.8, 0.3, 1)
+        case .closing: CAMediaTimingFunction(controlPoints: 0.35, 0, 0.75, 0.65)
+        default: CAMediaTimingFunction(name: .easeOut)
+        }
+    }
+
+    private func animate(
+        for duration: TimeInterval, _ changes: () -> Void,
+        completion: (@MainActor @Sendable () -> Void)? = nil
+    ) {
         NSAnimationContext.runAnimationGroup { context in
             context.duration = duration
-            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            context.timingFunction = timing
+            if let completion {
+                context.completionHandler = { MainActor.assumeIsolated { completion() } }
+            }
             changes()
         }
     }
@@ -183,7 +288,7 @@ final class BarController {
     var layout: BarLayout { contents.layout }
     var choosing: Entry.ID?
     private(set) var drag: BarDrag?
-    @ObservationIgnored private var press: (source: BarItemID, point: CGPoint)?
+    private var press: (source: BarItemID, point: CGPoint)?
     @ObservationIgnored private var hint: GlassPanel?
     private let panel = TaskbarPanel()
     private let reorder: ([Entry]) -> Void
@@ -191,6 +296,12 @@ final class BarController {
     var presenting = false
     let app: OwlGlassController
     var screen: Display
+
+    // The panel handles pin clicks for reordering, bypassing SwiftUI's pressed state.
+    var pressedPin: TaskbarPin.ID? {
+        guard case .pin(let id) = press?.source, drag == nil else { return nil }
+        return id
+    }
 
     init(app: OwlGlassController, screen: Display, contents: BarContents, reorder: @escaping ([Entry]) -> Void) {
         self.app = app
@@ -320,7 +431,7 @@ extension BarController {
     }
 
     private func endDrag() {
-        press = nil
+        if press != nil { press = nil }
         if drag != nil { drag = nil }
         hint?.orderOut(nil)
     }

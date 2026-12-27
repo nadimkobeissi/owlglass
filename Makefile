@@ -1,7 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Nadim Kobeissi
 # SPDX-License-Identifier: GPL-3.0-only
 
-XCODE = xcodebuild -project OwlGlass.xcodeproj -scheme OwlGlass -destination 'platform=macOS' -derivedDataPath .build
+DERIVED_DATA ?= .build
+XCODE = xcodebuild -project OwlGlass.xcodeproj -scheme OwlGlass -destination 'platform=macOS' -derivedDataPath "$(DERIVED_DATA)"
 APP = dist/OwlGlass.app
 CHECK_APP = .build/PlacementCheck.app
 
@@ -12,7 +13,7 @@ ifneq ($(strip $(DEVELOPMENT_TEAM)),)
 SIGNING = CODE_SIGN_IDENTITY="Apple Development" DEVELOPMENT_TEAM="$(DEVELOPMENT_TEAM)"
 endif
 
-.PHONY: build run test icons check-placement check-controls check-desktop check-drag check-launcher benchmark benchmark-titles lint
+.PHONY: build run test release-check icons check-placement check-controls check-desktop check-drag check-launcher benchmark benchmark-titles lint
 build:
 	$(XCODE) -configuration Release $(SIGNING) CONFIGURATION_BUILD_DIR="$(CURDIR)/dist" build
 
@@ -21,6 +22,9 @@ run: build
 
 test:
 	$(XCODE) -configuration Debug test
+
+release-check:
+	python3 Tools/release.py --dry-run
 
 icons:
 	mkdir -p .build

@@ -123,24 +123,31 @@ function setupLauncher(panel, tasks, activate) {
   const feedback = panel.querySelector('.search-feedback');
   const navigate = panel.querySelector('.navigate');
   const action = panel.querySelector('.submit-action');
-  const apps = tasks.map(task => ({ name: task.dataset.app, task, group: 'Applications' }));
+  // Show Finder once under Applications and both folders under Windows.
+  const apps = tasks.filter((task, index) =>
+    tasks.findIndex(item => item.dataset.app === task.dataset.app) === index
+  ).map(task => ({ name: task.dataset.app, task, group: 'Applications' }));
   const windows = tasks.map(task => ({
     name: task.textContent.trim(), subtitle: task.dataset.app, task, group: 'Windows'
   }));
   const locations = [
-    { name: 'Trip photos', parent: 'Documents', group: 'Folders' },
-    { name: 'Trail maps', parent: 'Downloads', group: 'Folders' },
-    { name: 'Summer 2026', parent: 'Desktop', group: 'Folders' },
-    { name: 'Lake photos.zip', parent: 'Desktop' },
-    { name: 'Lake photos.zip', parent: 'Downloads' },
-    { name: 'Trail map.pdf', parent: 'Downloads' },
-    { name: 'Café stops.pdf', parent: 'Documents/Trip plans' },
-    { name: 'Trip budget 2026.numbers', parent: 'Documents' },
-    { name: '1+1.pdf', parent: 'Desktop' }
+    { name: 'Posters', parent: 'Documents', group: 'Folders' },
+    { name: 'Orbit Studio', parent: 'Desktop', group: 'Folders' },
+    { name: 'Fonts', parent: 'Downloads', group: 'Folders' },
+    { name: 'Orbit.pdf', parent: 'Documents/Posters' },
+    { name: 'Orbit.pdf', parent: 'Downloads' },
+    { name: 'Echo.pdf', parent: 'Documents/Posters' },
+    { name: 'Fold.pdf', parent: 'Documents/Posters' },
+    { name: 'Tickets.pdf', parent: 'Downloads' },
+    { name: 'Receipt 2026.pdf', parent: 'Downloads' },
+    { name: 'Knot.blend', parent: 'Desktop/Orbit Studio' },
+    { name: 'knot.ts', parent: 'Documents/Code/orbit/src' },
+    { name: 'Orbit 2048×2048.png', parent: 'Desktop/Orbit Studio' },
+    { name: 'Guest list.numbers', parent: 'Documents' }
   ].map(item => ({ group: 'Files', ...item, subtitle: '~/' + item.parent }));
   let hits = [];
   let selected = 0;
-  let inlineQuery = 'Photos';
+  let inlineQuery = samples.querySelector('button').textContent;
 
   function normalize(text) {
     return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();

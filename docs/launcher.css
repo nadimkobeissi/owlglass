@@ -12,9 +12,9 @@
   justify-items: center;
   padding: 48px 7%;
   border-radius: 32px;
-  background: #badbfd url("assets/dawn.webp") 82% center / cover;
+  background: #badbfd url("assets/waves-light.webp") 82% center / cover;
 }
-.dark .launcher-stage { background-image: url("assets/night.webp"); }
+.dark .launcher-stage { background-image: url("assets/waves-dark.webp"); }
 .launcher-stage:empty { visibility: hidden; }
 .launcher-feature:has(.launcher-panel[hidden]) { display: block; }
 .launcher-stage:has(.launcher-panel[hidden]) { display: none; }

@@ -69,7 +69,7 @@ svg {
   white-space: nowrap;
 }
 
-/* The mountain horizon and the demo stay aligned as the desktop scales. */
+/* Keep the wave crests level with the demo on every display. */
 .hero {
   position: relative;
   height: clamp(680px, 100svh, 1100px);
@@ -84,42 +84,16 @@ svg {
   inset: 0;
   z-index: -1;
   background-position: center;
-  background-size: 100% 100%, max(100%, 120cqh) 100%;
+  background-size: max(100%, 114cqh) 100%;
 }
-.hero::before {
-  background-image:
-    radial-gradient(ellipse at 50% 32%, #ffffffa6, transparent 62%),
-    linear-gradient(#e9f4ffa6, #edf5ff20 45%, transparent 68%, #03173337 80%, #031835d8),
-    url("assets/dawn.webp");
-  background-size: 100% 100%, 100% 100%, max(100%, 120cqh) 100%;
-}
+.hero::before { background-image: url("assets/waves-light.webp"); }
 .hero::after {
-  background-image: linear-gradient(transparent 42%, #000d3435 63%, #000c2533 80%, #00081d8c), url("assets/night.webp");
+  background-color: #0e1842;
+  background-image: url("assets/waves-dark.webp");
   opacity: 0;
   transition: opacity .55s ease;
 }
 .dark .hero::after { opacity: 1; }
-@media (prefers-reduced-motion: no-preference) {
-  .dark .masthead::after {
-    content: "";
-    position: absolute;
-    top: 6%;
-    left: 36%;
-    width: min(13vw, 170px);
-    height: 2px;
-    background: linear-gradient(90deg, white, #acd3ff88 20%, transparent);
-    filter: drop-shadow(0 0 5px #93beff);
-    transform-origin: left;
-    opacity: 0;
-    pointer-events: none;
-    animation: shooting-star 1.15s .42s ease-in;
-  }
-  @keyframes shooting-star {
-    from { transform: rotate(-24deg) scaleX(.1); }
-    28% { opacity: .9; }
-    to { transform: rotate(-24deg) translateX(-160%); }
-  }
-}
 
 .masthead, nav, .brand, .github, .appearance, .primary, .hint, .hero-actions, .try-demo, .leave-demo {
   display: flex;
@@ -445,9 +419,10 @@ h1 span {
   font-size: 12px;
 }
 .minimized .thumbnail { display: none; }
-.snap-art span::before, .thumbnail::before {
+.snap-art > div::before, .thumbnail::before {
   content: "";
   display: block;
+  flex: none;
   height: 22px;
   background:
     radial-gradient(circle at 11px 11px, #ff5f57 3px, transparent 3.5px),
@@ -456,18 +431,12 @@ h1 span {
     #f6f6f8;
   border-bottom: 1px solid #e8e8ec;
 }
-.thumbnail .photo, .thumbnail .webpage {
-  background: center / cover url("assets/night.webp");
-  height: 120px;
+.snap-art .mini-editor::before, .thumbnail:has(.source, [data-window="model"])::before,
+.dark :is(.thumbnail, .mini-browser)::before {
+  background-color: #272b3b;
+  border-color: #ffffff14;
 }
-.thumbnail .list, .thumbnail .note, .thumbnail .chat { padding: 10px 16px; }
-.thumbnail b { display: block; margin-bottom: 5px; font-size: 15px; }
-.thumbnail p { padding: 4px; border-radius: 5px; }
-.list p:nth-of-type(odd) { background: #f3f5fa; }
-.note p { padding: 3px 0; }
-.note p::before { content: "○"; margin-right: 6px; color: #bf8000; }
-.chat p { border-radius: 12px; background: #e9e9ee; width: fit-content; padding: 5px 10px; margin-block: 5px; }
-.chat p:nth-child(even) { margin-left: auto; background: #007aff; color: white; }
+.thumbnail > div { height: 119px; container-type: size; }
 
 /* Make room for a panel above either end of the taskbar. */
 .launcher-hint, .dashboard-hint, .close-hint, .launcher-close-hint { display: none; }
@@ -496,7 +465,7 @@ h1 span {
   color: #333e51;
 }
 .dark :is(.launcher-hint, .dashboard-hint) p { color: #e4ecff; }
-:is(#search, .dashboard-popup):not([hidden]) ~ .demo-tools .hint span { display: none; }
+:where(#search, .dashboard-popup):not([hidden]) ~ .demo-tools .hint span { display: none; }
 #search:not([hidden]) ~ .demo-tools .hint .launcher-close-hint,
 .dashboard-popup:not([hidden]) ~ .demo-tools .hint .close-hint { display: inline; }
 
@@ -575,51 +544,50 @@ h2 { font-size: clamp(42px, 4.25vw, 64px); letter-spacing: -.032em; line-height:
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(150deg, #ffd8be, #fff1da 52%, #ffb79b);
+  background: linear-gradient(150deg, #d5d7ff, #f1e7ff 52%, #c1a8ff);
 }
 .pin-art img {
   width: 52cqh;
   transform: rotate(-8deg);
-  filter: drop-shadow(0 9px 10px #973d282b);
+  filter: drop-shadow(0 9px 10px #6038bc33);
   transition: transform .36s;
 }
 .pin-art img:last-child { width: 43cqh; transform: translateY(13%) rotate(14deg); }
-.pin-art svg { width: 36cqh; transform: translateY(-38%); color: #be622f; stroke-width: 4; }
-.snap-art {
-  display: grid;
-  align-items: center;
-  background: linear-gradient(#926fff63, transparent), center 58% / cover url("assets/night.webp");
-}
-.snap-art span, .snap-art::before {
+.pin-art svg { width: 36cqh; transform: translateY(-38%); color: #6740cc; stroke-width: 4; }
+.snap-art { background: center bottom / cover url("assets/waves-dark.webp"); }
+.snap-art > div {
   position: absolute;
+  display: flex;
+  flex-direction: column;
+  top: 12%;
   width: 43%;
   height: 76%;
-  border: 1px solid #fffc;
-  border-radius: 10px;
-  box-sizing: border-box;
-}
-.snap-art::before {
-  content: "";
-  right: 6%;
-  border-style: dashed;
-  background: #ffffff47;
-}
-.snap-art span {
-  left: 6%;
   overflow: hidden;
-  background: center / cover url("assets/tahoe.webp");
-  transition: width .36s cubic-bezier(.15,.83,.3,1);
+  border: 1px solid #ffffff80;
+  border-radius: 10px;
+  box-shadow: 0 4px 14px #040e3766;
+  transition: transform .36s cubic-bezier(.15,.83,.3,1), width .36s;
+}
+.mini-editor { left: 6%; background: #171a28; }
+.mini-editor .source { flex: 1; container-type: size; }
+.mini-browser {
+  right: 6%;
+  background: #10172a center calc(50% + 11px) / auto calc(100% - 32px) no-repeat url("assets/trefoil.webp");
 }
 .dark .switch-art { background: linear-gradient(145deg, #264475, #3474a8); }
-.dark .pin-art { background: linear-gradient(145deg, #612d67, #bb605c); }
-.dark .pin-art svg { color: #ffd1b6; }
+.dark .pin-art { background: linear-gradient(145deg, #281e53, #625bbf); }
+.dark .pin-art svg { color: #d3c8ff; }
 @media (hover: hover) {
   article:hover .switch-art svg { transform: translate(10cqh, -34cqh); }
   article:hover .pin-art img:last-child { transform: translate(-54%, -10%) rotate(-5deg); }
-  article:hover .snap-art span { width: 88%; }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  article:not(:hover) .snap-art > div { width: 49%; }
+  article:not(:hover) .mini-editor { transform: translateY(-5%); }
+  article:not(:hover) .mini-browser { transform: translateY(5%); }
 }
 h3 { font-weight: 600; font-size: 25px; letter-spacing: -.02em; }
-.content p, dialog p, dialog ol {
+.content p, dialog p {
   margin-top: 12px;
   font-size: 17px;
   line-height: 1.55;
@@ -692,11 +660,12 @@ summary::after {
   transition: transform .2s;
 }
 details[open] summary::after { transform: rotate(45deg); }
-summary:hover::after, details a { color: var(--accent); }
-details a { text-decoration: underline; text-underline-offset: 3px; }
+summary:hover::after { color: var(--accent); }
+details a, dialog p a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .faq details p { margin: -4px 30px 25px 0; }
 .faq strong { font-weight: 600; color: var(--ink); }
 samp { font: .9em ui-monospace, monospace; color: var(--ink); white-space: nowrap; }
+.brew-command { white-space: normal; overflow-wrap: anywhere; user-select: all; }
 footer { display: flex; gap: 24px; align-items: center; padding: 30px 0 40px; }
 footer a, footer small { font-size: 14px; color: var(--muted); }
 footer .brand { font-size: 18px; color: var(--ink); }
@@ -706,7 +675,7 @@ footer a:not(.brand):hover { text-decoration: underline; }
 /* Setup sheet */
 body:has(dialog[open]) { overflow: hidden; }
 dialog {
-  width: min(440px, 92vw);
+  width: min(600px, 92vw);
   border: 1px solid var(--rim);
   border-radius: 30px;
   padding: 30px;
@@ -721,7 +690,7 @@ dialog::backdrop {
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
 }
-dialog button {
+dialog form button {
   position: absolute;
   right: 18px;
   top: 18px;
@@ -735,11 +704,30 @@ dialog button {
 dialog button:hover { background: var(--soft); }
 dialog img { margin: 0 auto 10px; }
 dialog h2 { font-size: 32px; }
-dialog p, dialog ol { font-size: 16px; }
-dialog p { text-wrap: balance; }
+dialog p { font-size: 16px; text-wrap: balance; }
 dialog .primary { margin: 22px auto; width: fit-content; font-size: 16px; }
-dialog ol { text-align: left; padding-left: 1.45em; }
-dialog li { padding-left: 4px; margin: 10px 0; }
+.commands {
+  margin: 22px auto;
+  text-align: left;
+  background: #151929;
+  color: #eef1ff;
+  border-radius: 16px;
+  padding: 8px 16px 16px;
+  font-size: 13px;
+}
+.commands > div, .copy-commands { display: flex; align-items: center; gap: 6px; }
+.commands > div { justify-content: space-between; color: #c1cbea; }
+.copy-commands { padding: 7px; color: #98cdff; border-radius: 7px; }
+.copy-commands:hover { background-color: #ffffff1a; }
+.commands pre {
+  border-top: 1px solid #ffffff26;
+  padding-top: 12px;
+  margin: 6px 0 0;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.commands code { font-family: ui-monospace, monospace; }
 dialog strong { color: var(--ink); font-weight: 550; }
 dialog .dock-note { font-size: 14px; padding-top: 16px; border-top: 1px solid var(--line); }
 
@@ -763,7 +751,7 @@ dialog .dock-note { font-size: 14px; padding-top: 16px; border-top: 1px solid va
   .feature-list { column-gap: 4%; }
   .keys { flex-wrap: wrap; }
 }
-@media (min-width: 901px) and (max-width: 1100px) {
+@media (min-width: 901px) {
   .windows button { flex-basis: auto; }
 }
 @media (max-width: 900px) {
@@ -831,12 +819,20 @@ dialog .dock-note { font-size: 14px; padding-top: 16px; border-top: 1px solid va
   h2 { font-size: 38px; }
   summary { font-size: 18px; }
   dialog { padding: 24px; }
+  dialog img { width: 58px; height: auto; margin-bottom: 4px; }
+  dialog h2 { font-size: 26px; }
+  dialog p, dialog .dock-note { font-size: 14px; }
+  dialog .primary, .commands { margin-block: 16px; }
+  .commands { padding: 6px 12px 12px; font-size: 12px; }
+  .commands pre { line-height: 1.45; }
 }
 @media (max-width: 430px) {
   .demo:has([value="large"]:checked) .windows button { flex-basis: 0; }
   .demo:has([value="large"]:checked) .windows button span { display: none; }
 }
 @media (max-width: 370px) {
+  .brew-command { font-size: 13px; }
+  dialog { padding-inline: 15px; }
   .leave-demo { padding: 8px; font-size: 12px; gap: 4px; }
   .hero-actions :is(.primary, .try-demo) { padding-inline: .95em; font-size: 15px; }
   .intro p { font-size: 15px; }

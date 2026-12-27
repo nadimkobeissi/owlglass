@@ -42,6 +42,28 @@ struct PressStyle: ButtonStyle {
     }
 }
 
+private struct TaskbarIconStyle: ButtonStyle {
+    let dragging: Bool
+    var pinPressed = false
+    @State private var hovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        let pressed = !dragging && (configuration.isPressed || pinPressed)
+        let highlighted = hovered && !dragging
+        let lifted = highlighted && !pressed && !reduceMotion
+        return configuration.label
+            .opacity(pressed ? 0.72 : 1)
+            .scaleEffect(lifted ? 1.06 : pressed && !reduceMotion ? 0.96 : 1)
+            .offset(y: lifted ? -1 : 0)
+            .background(Color.primary.opacity(pressed ? 0.14 : highlighted ? 0.08 : 0), in: Circle())
+            .contentShape(Rectangle())
+            .onHover { hovered = $0 }
+            .animation(.easeOut(duration: 0.12), value: highlighted)
+            .animation(reduceMotion ? nil : .snappy(duration: 0.16), value: pressed)
+    }
+}
+
 private struct Rollover: ViewModifier {
     @State private var hovered = false
     func body(content: Content) -> some View {
@@ -161,8 +183,8 @@ struct BarView: View {
                 }
             }
             .frame(width: side, height: side)
-            .modifier(Rollover())
         }
+        .buttonStyle(TaskbarIconStyle(dragging: bar.drag != nil))
         .accessibilityLabel("Open launcher")
         .help(app.shortcuts.keys.launcher.map { "Open launcher (\($0.description))" } ?? "Open launcher")
     }
@@ -177,16 +199,18 @@ struct BarView: View {
                     AppIcon(url: pin.url, size: layout.density.icon)
                         .opacity(pin.window?.subdued == true ? 0.62 : 1)
                         .frame(width: side, height: side)
-                        .overlay(alignment: .bottomTrailing) {
-                            if let entry = pin.window {
-                                Image(systemName: "macwindow")
-                                    .font(.system(size: 9, weight: .bold))
-                                    .foregroundStyle(.white)
-                                    .padding(2)
-                                    .background(entry.active ? Color.accentColor : Color.gray, in: Circle())
-                            }
-                        }
-                        .modifier(Rollover())
+                }
+                .buttonStyle(TaskbarIconStyle(dragging: bar.drag != nil, pinPressed: bar.pressedPin == pin.id))
+                .overlay(alignment: .bottomTrailing) {
+                    if let entry = pin.window {
+                        Image(systemName: "macwindow")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(2)
+                            .background(entry.active ? Color.accentColor : Color.gray, in: Circle())
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
                 }
                 .opacity(bar.drag?.source == .pin(pin.id) ? 0.45 : 1)
                 .modifier(FileHover { bar.activate(.pin(pin.id), toggle: false) })

@@ -4,6 +4,54 @@
 import Foundation
 import Testing
 
+@Suite("Dashboard system activity")
+struct SystemActivityTests {
+    private let baseline = CPUTicks(user: 400, system: 50, idle: 20, nice: 10)
+
+    @Test func cpuUsesOnlyTheIntervalAndIncludesNiceTime() {
+        let next = CPUTicks(user: 410, system: 55, idle: 100, nice: 15)
+        #expect(next.usage(since: baseline) == 20)
+        #expect(CPUTicks(user: 401, system: 50, idle: 22, nice: 10).usage(since: baseline) == 33)
+        #expect(CPUTicks(user: 402, system: 50, idle: 21, nice: 10).usage(since: baseline) == 67)
+    }
+
+    @Test func idleBusyAndMissingTicks() {
+        #expect(CPUTicks(user: 400, system: 50, idle: 120, nice: 10).usage(since: baseline) == 0)
+        #expect(CPUTicks(user: 420, system: 80, idle: 20, nice: 10).usage(since: baseline) == 100)
+        #expect(baseline.usage(since: baseline) == nil)
+    }
+
+    @Test func countersWrapIndependently() {
+        let previous = CPUTicks(user: .max - 1, system: 10, idle: .max - 4, nice: 0)
+        let current = CPUTicks(user: 1, system: 11, idle: 1, nice: 0)
+        #expect(current.usage(since: previous) == 40)
+    }
+
+    @Test func pressureMatchesDispatchLevels() {
+        typealias Pressure = SystemActivity.Pressure
+        #expect(Pressure(rawValue: UInt32(DispatchSource.MemoryPressureEvent.normal.rawValue)) == .normal)
+        #expect(Pressure(rawValue: UInt32(DispatchSource.MemoryPressureEvent.warning.rawValue)) == .warning)
+        #expect(Pressure(rawValue: UInt32(DispatchSource.MemoryPressureEvent.critical.rawValue)) == .critical)
+        #expect(Pressure(rawValue: 0) == nil)
+        #expect(Pressure(rawValue: 3) == nil)
+    }
+
+    @Test @MainActor func cancellingAfterTheBaselineStopsSampling() async {
+        let (readings, continuation) = AsyncStream<SystemActivity>.makeStream()
+        let sampler = Task {
+            await SystemActivity.monitor { continuation.yield($0) }
+            continuation.finish()
+        }
+        var received = 0
+        for await reading in readings {
+            sampler.cancel()
+            received += 1
+            #expect(reading.cpuPercent == nil)
+        }
+        #expect(received == 1)
+    }
+}
+
 @Suite("Dashboard agenda")
 struct AgendaTests {
     private var calendar: Calendar {

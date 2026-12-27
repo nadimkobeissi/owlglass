@@ -3,16 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>OwlGlass — A taskbar for your Mac</title>
-  <meta name="description" content="Switch windows, find apps and files, calculate, and check your calendar. OwlGlass is a free, open-source taskbar with a launcher and clock dashboard for macOS 26 and later.">
+  <meta name="color-scheme" content="light dark">
+  <title>OwlGlass — A per-window taskbar for macOS</title>
+  <meta name="description" content="Switch between windows by name, snap them side by side and find files with Spotlight. A free, open-source taskbar for macOS 26+.">
   <link rel="icon" href="assets/favicon.png">
-  <link rel="preload" href="assets/dawn.webp" as="image">
+  <link rel="preload" href="assets/waves-light.webp" as="image" media="(prefers-color-scheme: light)">
+  <link rel="preload" href="assets/waves-dark.webp" as="image" media="(prefers-color-scheme: dark)">
+  <script>
+    const systemDarkMode = window.matchMedia('(prefers-color-scheme: dark)');
+    if (systemDarkMode.matches) document.documentElement.classList.add('dark');
+  </script>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="desktop.css">
+  <link rel="stylesheet" href="windows.css">
   <link rel="stylesheet" href="launcher.css">
   <link rel="stylesheet" href="dashboard.css">
   <script src="launcher.js" defer></script>
   <script src="dashboard.js" defer></script>
+  <script src="trefoil.js" defer></script>
   <script src="desktop.js" defer></script>
   <script src="site.js" defer></script>
 </head>
@@ -52,9 +60,9 @@
 
       <div class="intro">
         <h1 id="headline">Every window. <span>One taskbar.</span></h1>
-        <p>Switch and snap windows, find files, and plan your day from one place on your Mac.</p>
+        <p>See each window by name. Switch with a click or a keyboard shortcut.</p>
         <div class="hero-actions">
-          <a href="https://github.com/nadimkobeissi/owlglass" class="primary get" aria-haspopup="dialog">
+          <a href="https://github.com/nadimkobeissi/owlglass#install" class="primary get" aria-haspopup="dialog">
             <svg width="21" height="24" viewBox="0 0 24 28" aria-hidden="true">
               <path fill="currentColor" stroke="none" d="M19.39 14.81c.04 4.15 3.65 5.53 3.69 5.55-.03.1-.58 1.98-1.9 3.93-1.14 1.68-2.34 3.35-4.21 3.39-1.84.03-2.44-1.1-4.55-1.1-2.1 0-2.77 1.06-4.51 1.13-1.81.07-3.19-1.82-4.34-3.48C1.21 20.82-.6 14.61 1.8 10.42a6.72 6.72 0 0 1 5.68-3.44c1.77-.03 3.45 1.2 4.54 1.2 1.08 0 3.12-1.49 5.26-1.27.9.04 3.42.37 5.04 2.77-.13.08-2.97 1.74-2.93 5.13ZM15.85 4.68C16.81 3.52 17.46 1.91 17.28.3c-1.38.06-3.05.93-4.04 2.08-.89 1.03-1.67 2.68-1.46 4.26 1.54.12 3.11-.79 4.07-1.96Z"/>
             </svg>
@@ -72,15 +80,15 @@
       </div>
 
       <div class="arrange" role="group" aria-label="Arrange demo windows" hidden>
-        <button data-layout="left" title="Left half">
+        <button data-layout="left" title="Left half (⌃⌥←)" aria-keyshortcuts="Control+Alt+ArrowLeft">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M5 7h6v10H5Z" fill="currentColor" stroke="none"/></svg>
           Left
         </button>
-        <button data-layout="fill" title="Fill screen">
+        <button data-layout="fill" title="Fill screen (⌃⌥↑)" aria-keyshortcuts="Control+Alt+ArrowUp">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M5 7h14v10H5Z" fill="currentColor" stroke="none"/></svg>
           Fill
         </button>
-        <button data-layout="right" title="Right half">
+        <button data-layout="right" title="Right half (⌃⌥→)" aria-keyshortcuts="Control+Alt+ArrowRight">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M13 7h6v10h-6Z" fill="currentColor" stroke="none"/></svg>
           Right
         </button>
@@ -93,15 +101,15 @@
           <span>Show desktop</span>
         </button>
       </div>
-      <div id="desktop" aria-label="Sample desktop" role="group"></div>
+      <div id="desktop" aria-label="Sample Mac desktop" role="group"></div>
 
       <div class="launcher-hint">
         <h2>Launcher</h2>
-        <p>Try <b>Photos</b> to search the sample apps, windows, folders and files. Enter <b>15% × 80</b> to calculate a tip.</p>
+        <p>Search <b>Finder</b> to switch between Posters and Downloads. Try <b>Orbit</b> to find the website and its poster.</p>
       </div>
       <div class="dashboard-hint">
         <h2>Clock dashboard</h2>
-        <p>Start a timer, check off a reminder or add an event. This silent demo uses sample data.</p>
+        <p>Start a focus timer, check off an errand or add lunch to your calendar. This silent demo uses sample data.</p>
       </div>
       <div class="demo" role="region" aria-label="Interactive OwlGlass taskbar demo">
         <div class="taskbar glass">
@@ -109,29 +117,29 @@
             <img src="assets/owlglass.webp" width="52" height="52" alt="">
           </button>
           <div class="windows" role="group" aria-label="Example windows">
-            <button data-app="Finder" aria-pressed="false">
+            <button data-app="Finder" data-window="posters" aria-pressed="true">
+              <img src="assets/apps/finder.webp" alt="Finder" width="42" height="42">
+              <span>Posters</span>
+            </button>
+            <button data-app="Safari" data-window="browser" aria-pressed="false">
+              <img src="assets/apps/safari.webp" alt="Safari" width="42" height="42">
+              <span>Orbit Studio</span>
+            </button>
+            <button data-app="Messages" data-window="chat" aria-pressed="false">
+              <img src="assets/apps/messages.webp" alt="Messages" width="42" height="42">
+              <span>Maya</span>
+            </button>
+            <button data-app="Finder" data-window="downloads" aria-pressed="false">
               <img src="assets/apps/finder.webp" alt="Finder" width="42" height="42">
               <span>Downloads</span>
             </button>
-            <button data-app="Safari" aria-pressed="true">
-              <img src="assets/apps/safari.webp" alt="Safari" width="42" height="42">
-              <span>Lake Tahoe</span>
+            <button data-app="Blender" data-window="model" aria-pressed="false">
+              <img src="assets/apps/blender.webp" alt="Blender" width="42" height="42">
+              <span>Knot.blend</span>
             </button>
-            <button data-app="Notes" aria-pressed="false">
-              <img src="assets/apps/notes.webp" alt="Notes" width="42" height="42">
-              <span>Trip plans</span>
-            </button>
-            <button data-app="Photos" aria-pressed="false">
-              <img src="assets/apps/photos.webp" alt="Photos" width="42" height="42">
-              <span>Favorites</span>
-            </button>
-            <button data-app="Mail" aria-pressed="false">
-              <img src="assets/apps/mail.webp" alt="Mail" width="42" height="42">
-              <span>Inbox</span>
-            </button>
-            <button data-app="Messages" aria-pressed="false">
-              <img src="assets/apps/messages.webp" alt="" width="42" height="42">
-              <span>Messages</span>
+            <button data-app="Zed" data-window="editor" aria-pressed="false">
+              <img src="assets/apps/zed.webp" alt="Zed" width="42" height="42">
+              <span>knot.ts</span>
             </button>
           </div>
           <button class="clock" aria-expanded="false" aria-controls="calendar" title="Clock dashboard">
@@ -161,9 +169,10 @@
               <path d="m8.6 8.6 5.8 13 1.8-5.3 5.4-1.9Z" fill="currentColor"/>
               <path d="M6.8 1.6v2.2M1.6 6.8h2.2M3 3l1.5 1.5m6.8-1.4L10 4.5M4.5 10 3 11.5"/>
             </svg>
-            <span class="pointer-hint">Hover to preview. Try the owl or the clock.</span>
+            <span class="pointer-hint">Hover to preview. Press ⌥Space to search.</span>
             <span class="touch-hint">Tap the owl to search or <a href="#dashboard">try the dashboard</a></span>
-            <span class="arrange-hint">Drag a title bar or click a task to switch.</span>
+            <span class="arrange-hint">Switch with ⌥1–6. Snap with ⌃⌥← ↑ →.</span>
+            <span class="drag-hint">Drag a title bar or tap a task to switch.</span>
             <span class="launcher-close-hint">Use the owl or press Escape to close.</span>
             <span class="close-hint">Click the clock or press Escape to close.</span>
           </p>
@@ -181,17 +190,17 @@
 
     <section class="features content" id="features" aria-labelledby="features-heading">
       <span class="section-name">Taskbar</span>
-      <h2 id="features-heading">Make room for work.</h2>
+      <h2 id="features-heading">Two folders, two shortcuts.</h2>
       <div class="feature-list">
         <article>
           <div class="feature-art switch-art" aria-hidden="true">
-            <span><img src="assets/apps/notes.webp" alt="">Trip plans</span>
-            <span><img src="assets/apps/safari.webp" alt="">Lake Tahoe</span>
+            <span><img src="assets/apps/finder.webp" alt="">Posters</span>
+            <span><img src="assets/apps/finder.webp" alt="">Downloads</span>
             <svg viewBox="0 0 32 32"><path d="M6 3v23l6.5-6 4.8 9.5 4.7-2.4-5-9.4 9-.7Z"/></svg>
           </div>
           <h3>Switch by window</h3>
-          <p>Each window gets its own icon and title. Click to bring it forward, then click again to minimize it.</p>
-          <p class="keys"><kbd>⌥</kbd><kbd>1</kbd> Switch to the first item</p>
+          <p>Each Finder window gets its own button. In the demo, press ⌥1 for Posters or ⌥4 for Downloads. Click the active button to minimize that window.</p>
+          <p class="keys"><kbd>⌥</kbd><kbd>1–9</kbd> Activate a taskbar item</p>
         </article>
         <article>
           <div class="feature-art pin-art" aria-hidden="true">
@@ -200,40 +209,41 @@
               <path d="M95 60Q77 3 6 26" stroke-dasharray="4 7"/>
               <path d="m15 12-10 14 16 6"/>
             </svg>
-            <img src="assets/apps/photos.webp" alt="">
+            <img src="assets/apps/messages.webp" alt="">
           </div>
-          <h3>Pin your favorites</h3>
-          <p>Drag a window onto the owl to pin it. Hold Option as you drag to keep the whole app pinned, even after a restart.</p>
+          <h3>Keep a chat handy</h3>
+          <p>Drag a conversation onto the owl to pin that window for the session. Hold Option as you drag to keep Messages pinned across launches.</p>
           <p class="keys"><kbd>⌥</kbd><b>+</b><kbd>Drag</kbd> Pin an app</p>
         </article>
         <article>
           <div class="feature-art snap-art" aria-hidden="true">
-            <span></span>
+            <div class="mini-editor"></div>
+            <div class="mini-browser"></div>
           </div>
-          <h3>Snap into place</h3>
-          <p>Drag a window to either side for half the screen, a corner for a quarter, or the top to fill the space above the bar.</p>
+          <h3>Work side by side</h3>
+          <p>Snap Zed to the left and your Safari preview to the right. Drag a window to a corner for a quarter of the screen.</p>
           <p class="keys"><kbd>⌃</kbd><kbd>⌥</kbd><kbd>←</kbd> Move to the left half</p>
         </article>
         <article>
           <svg viewBox="0 0 48 48" width="46" height="46" aria-hidden="true">
             <circle cx="20" cy="20" r="15"/><path d="m31 31 12 12"/>
           </svg>
-          <h3>Open the launcher</h3>
-          <p>Click the owl or press ⌥Space to search apps, windows, folders and files. Type an expression to get an instant answer.</p>
+          <h3>Find a window by name</h3>
+          <p>Press ⌥Space, type <samp>Maya</samp> and hit Return to jump to her conversation. The launcher opens on the display under your pointer.</p>
         </article>
         <article>
           <svg viewBox="0 0 48 48" width="46" height="46" aria-hidden="true">
             <rect x="3" y="6" width="42" height="31" rx="5"/><path d="M17 43h14M24 37v6M4 30h40M38 30v7"/>
           </svg>
-          <h3>Show the desktop</h3>
-          <p>Click the strip at the far right to hide your apps. A second click reverses the action, even during a restore. Apps you’d already hidden stay hidden.</p>
+          <h3>Work across displays</h3>
+          <p>Keep Blender on your monitor and Messages on your laptop. Each display can show its own windows, or you can mirror the full taskbar on both.</p>
         </article>
         <article>
           <svg viewBox="0 0 48 48" width="46" height="46" aria-hidden="true">
             <rect x="3" y="6" width="42" height="36" rx="5"/><path d="M4 30h40M24 11v14m-4-10 4-4 4 4m-8 6 4 4 4-4"/>
           </svg>
-          <h3>Choose a size</h3>
-          <p>Give icons more room with Large, or save space with Compact or Mini. Regular is the default. Choose a size in Settings → Taskbar → Size.</p>
+          <h3>Fit more on a laptop</h3>
+          <p>Switch from Regular to Mini for more room. When windows group together, press the same numbered shortcut again to cycle through them.</p>
         </article>
       </div>
     </section>
@@ -241,7 +251,7 @@
     <section class="launcher-feature content" id="launcher" aria-labelledby="launcher-heading">
       <div class="launcher-intro">
         <span class="section-name">Launcher</span>
-        <h2 id="launcher-heading">Search or calculate.</h2>
+        <h2 id="launcher-heading">Jump to a file or a running window.</h2>
         <p>Press <kbd>⌥ Option</kbd><kbd>Space</kbd> from any app to open the launcher on the display under your pointer. Press the shortcut again or hit Escape to close.</p>
       </div>
       <div class="launcher-stage">
@@ -257,9 +267,9 @@
           </div>
           <div class="queries" role="group" aria-label="Try a sample search or calculation">
             <span>Samples</span>
-            <button>Photos</button>
-            <button>2026</button>
-            <button>15% × 80</button>
+            <button>Orbit</button>
+            <button>Finder</button>
+            <button>84 ÷ 3</button>
           </div>
           <div class="results" id="matches" role="listbox" aria-label="Launcher results"></div>
           <p class="no-matches" role="status" hidden></p>
@@ -281,20 +291,20 @@
         </div>
       </div>
       <div class="launcher-guide">
-        <h3>Find the right match</h3>
-        <p>Start typing to see apps, windows, folders and files in that order. Use ↑ and ↓ to select a result and Return to open it. Folders open in Finder and files open in their default apps.</p>
-        <h3>Search by name</h3>
-        <p>OwlGlass uses Spotlight to find files and folders by name. Try several words in any order, with or without accents. In the demo, the paths under <strong>Lake photos.zip</strong> tell you which copy is on the Desktop.</p>
-        <h3>Copy an answer</h3>
-        <p>Type <samp>(18 + 7) * 4</samp> to see <strong>100</strong> above any matching names. Click the answer or press Return to copy it. A number on its own, like <samp>2026</samp>, stays a search.</p>
+        <h3>Find the right copy</h3>
+        <p>Search <samp>Orbit</samp> to see two copies of <samp>Orbit.pdf</samp>. Check the folder under each result to tell the poster in Documents from the copy in Downloads.</p>
+        <h3>Switch folders</h3>
+        <p>Search <samp>Finder</samp> to see both open windows. Use ↑ and ↓ to pick Posters or Downloads, then press Return.</p>
+        <h3>Copy a calculation</h3>
+        <p>Splitting an $84 dinner bill three ways? Type <samp>84 ÷ 3</samp> and press Return to copy <strong>28</strong>. A number on its own, like <samp>2026</samp>, searches filenames.</p>
       </div>
     </section>
 
     <section class="dashboard content" id="dashboard" aria-labelledby="dashboard-heading">
       <div class="dashboard-intro">
         <span class="section-name">Clock dashboard</span>
-        <h2 id="dashboard-heading">Your day in the taskbar.</h2>
-        <p>Click the clock to open the dashboard. Click again or press Escape to close it. The greeting uses your Mac account’s first name. Use the gear to change it or hide sections you don’t use.</p>
+        <h2 id="dashboard-heading">Your day at a glance.</h2>
+        <p>Click the clock to check your next meeting, change the music or set a timer. Press Escape to get back to work. Use the gear to hide sections you don’t use.</p>
       </div>
       <figure class="dashboard-example">
         <div class="dashboard-stage">
@@ -399,20 +409,19 @@
               </div>
             </div>
             <span class="sr-only" role="status"></span>
-            <p class="sample-note">Try the controls with sample data. The demo is silent.</p>
+            <p class="sample-note">Sample data · Silent playback</p>
           </div>
         </div>
       </figure>
       <div class="dashboard-guide">
         <h3>Now Playing</h3>
-        <p>See the artwork, title and artist. Play, pause or skip tracks. Drag the slider to seek when a duration is available. Automatic follows macOS Now Playing, or you can choose Music or Spotify directly.</p>
+        <p>Pause, skip or scrub through a track. Follow macOS Now Playing or choose Music or Spotify directly.</p>
         <h3>Timers and Pomodoro</h3>
-        <p>Choose 5 or 15 minutes, or type a duration like <samp>90</samp> or <samp>1h 30m</samp>, up to 24 hours. Pause, resume, cancel or repeat a timer.</p>
-        <p>Focus 25 offers a five-minute break after each 25-minute session and a 15-minute break after the fourth. Start each session or break when you’re ready.</p>
+        <p>Start <strong>Focus 25</strong> for a writing sprint or type <samp>1h 30m</samp> for a longer session. Timers keep running with the dashboard closed. After four focus sessions, OwlGlass offers a 15-minute break.</p>
         <h3>Reminders</h3>
-        <p>Browse incomplete reminders across lists. Today includes overdue items. Click a circle to mark one done. Add a reminder in Today to make it due today, or in Upcoming for tomorrow. In All, new reminders are undated unless you include a time, which sets them for today.</p>
+        <p>Check off the print order or type <samp>Call Sam 16:00</samp>. Add it under Today for this afternoon or Upcoming for tomorrow.</p>
         <h3>Calendar</h3>
-        <p>Start with this week. Click the month to expand it, then pick a day to see events and locations. Use the arrows to browse or Today to jump back. Type <samp>Lunch 13:00</samp> and press Return to add a one-hour event. A title alone creates an all-day event.</p>
+        <p>Expand the month and pick a day. Type <samp>Lunch 13:00</samp> and press Return to block out an hour. A title alone creates an all-day event.</p>
       </div>
     </section>
 
@@ -420,7 +429,7 @@
       <div class="faq-intro">
         <span class="section-name">FAQ</span>
         <h2 id="faq-heading">Good to know.</h2>
-        <a class="install" href="https://github.com/nadimkobeissi/owlglass" aria-haspopup="dialog">
+        <a class="install" href="https://github.com/nadimkobeissi/owlglass#install" aria-haspopup="dialog">
           Get OwlGlass
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
         </a>
@@ -428,74 +437,26 @@
       <div>
         <details>
           <summary>How do I install OwlGlass?</summary>
-          <p>OwlGlass runs on macOS 26 or later. Clone the <a href="https://github.com/nadimkobeissi/owlglass">GitHub repository</a> and open OwlGlass.xcodeproj in Xcode 27 or later. Select the OwlGlass scheme, then choose Product → Run. Xcode builds the included Now Playing helper along with the app.</p>
+          <p>On macOS 26 or later, run this <a href="https://brew.sh/">Homebrew</a> command in Terminal, then open OwlGlass from Applications.</p>
+          <p><samp class="brew-command">brew install --cask nadimkobeissi/owlglass/owlglass</samp></p>
+          <p>You can also download the app ZIP from <a href="https://github.com/nadimkobeissi/owlglass/releases">GitHub Releases</a> or <a href="https://github.com/nadimkobeissi/owlglass#for-developers">build from source</a>.</p>
         </details>
         <details>
           <summary>What happens to my Dock?</summary>
-          <p>OwlGlass hides the Dock while it runs. It saves three Dock preferences, changes them temporarily, and restarts the Dock. Spaces and Mission Control remain available. Choose Quit OwlGlass from the menu bar owl to restore your settings.</p>
+          <p>OwlGlass saves three Dock preferences, then restarts the Dock to hide it. Spaces and Mission Control stay available. Choose <strong>Quit OwlGlass</strong> from the menu bar owl to <a href="https://github.com/nadimkobeissi/owlglass/blob/main/Documentation/Guide.md#dock-and-recovery">restore your Dock settings</a>.</p>
         </details>
         <details>
-          <summary>Which permissions does it need?</summary>
-          <p>Enable <strong>Accessibility</strong> so OwlGlass can list, move and resize individual windows. Without it, you’ll see one button per app. Optional <strong>Screen Recording</strong> access enables hover thumbnails, which are off by default.</p>
-          <p>The launcher shortcut works without Accessibility. OwlGlass requests <strong>Files and Folders</strong> access separately for Documents, Desktop and Downloads when you choose each folder in Settings → Search.</p>
-          <p><strong>Connect Calendar</strong> and <strong>Connect Reminders</strong> each request full access separately. You can browse dates and use timers without connecting either one. Review access in System Settings → Privacy &amp; Security.</p>
-          <p>Choosing Music or Spotify directly can prompt for <strong>Automation</strong> access to the running player. Automatic mode won’t ask for it.</p>
+          <summary>Which permissions do I need?</summary>
+          <p>Enable <strong>Accessibility</strong> to list, move and resize individual windows. Without it, you get one button per app. Optional hover thumbnails need <strong>Screen Recording</strong> and are off by default.</p>
+          <p>You can grant folder, calendar, reminder and player access separately. <a href="https://github.com/nadimkobeissi/owlglass/blob/main/Documentation/Guide.md#permissions-and-privacy">See the full permission list</a>.</p>
         </details>
         <details>
-          <summary>Why is a file missing from the launcher?</summary>
-          <p>Choose <strong>Folder Access…</strong> in the launcher or open <strong>Settings → Search</strong>. Click <strong>Allow Access…</strong> beside Documents, Desktop or Downloads, approve the macOS prompt, then search again.</p>
-          <p>If you declined earlier, choose <strong>Open Files &amp; Folders Settings…</strong> and enable the folder under OwlGlass. Use <strong>Check Again</strong> to verify access. You can also launch OwlGlass with <samp>--search-settings</samp> to open the Search tab directly.</p>
-          <p>Spotlight must index the location. Indexed iCloud Drive and other cloud files can appear. OwlGlass skips hidden paths, app contents and most system and Library files.</p>
-          <p>Broad searches show up to 100 folders and 100 files. Try a more specific name, without the parent path. Within each group, exact names come first, followed by names that start with your query.</p>
-        </details>
-        <details>
-          <summary>Can I change Option–Space?</summary>
-          <p>Yes. In <strong>Settings → Shortcuts → Open Launcher</strong>, click the binding and press a combination with Control, Option or Command. Escape cancels and Delete clears it. <strong>Restore Default Shortcuts</strong> resets the launcher and window shortcuts together.</p>
-          <p>You can assign common Mac shortcuts such as ⌘Space if macOS makes them available. Each shortcut can have one OwlGlass action. To assign ⌥1 through ⌥9, first turn off <strong>Use ⌥1–9 for taskbar items</strong>.</p>
-          <p>If another app uses ⌥Space, click the taskbar owl or choose <strong>Open Launcher…</strong> from the menu bar owl. Upgrades keep your custom and cleared window shortcuts. If a window shortcut already uses ⌥Space, the launcher starts unassigned.</p>
-        </details>
-        <details>
-          <summary>What can I calculate in the launcher?</summary>
-          <p>Use parentheses, addition, subtraction, multiplication (<samp>*</samp> or <samp>×</samp>), division (<samp>/</samp> or <samp>÷</samp>), percentages and integer powers like <samp>2^8</samp>. For example, <samp>15% * 80</samp> gives <strong>12</strong>.</p>
-          <p>Use decimal points or your region’s decimal comma. Scientific notation like <samp>1.25E3</samp> works in expressions, and exponents for <samp>^</samp> can range from −128 to 128.</p>
-          <p>Try <samp>1+1</samp> in the demo to see the answer above <strong>1+1.pdf</strong>. Incomplete expressions and division by zero still search for matching names.</p>
-        </details>
-        <details>
-          <summary>Where are new events and reminders saved?</summary>
-          <p>OwlGlass adds events to your default calendar and reminders to your default list. Make sure both are writable. A lock marks a reminder you can’t complete. To set a time, end the title with a local 24-hour time like <samp>13:00</samp>.</p>
-          <p>The website demo uses sample data. Your changes disappear when you reload this page.</p>
-        </details>
-        <details>
-          <summary>Will my timer run with the dashboard closed?</summary>
-          <p>Yes. A timer icon appears on the clock. When time runs out, OwlGlass sounds a chime and shows a bell. Open the dashboard to repeat or dismiss the timer, or start the next Focus 25 session or break. Quitting OwlGlass clears the timer.</p>
-        </details>
-        <details>
-          <summary>How does Automatic playback work?</summary>
-          <p>While the dashboard player is visible, a separate helper reads macOS Now Playing. It uses system Perl and the private MediaRemote framework, which can change with macOS updates.</p>
-          <p>If track details are unavailable, OwlGlass tries already authorized players, then uses media keys with Accessibility for basic controls. To disable playback integration, click the gear and set Media player to Off.</p>
-        </details>
-        <details>
-          <summary>How do I make room on a smaller screen?</summary>
-          <p>Open the menu bar owl → Settings → Taskbar. Large is 66 points tall, Regular 58, Compact 46 and Mini 38. Icons, titles and the clock scale with the bar. You can hide titles or turn off <strong>Show clock and dashboard</strong>.</p>
-          <p>As space runs out, OwlGlass groups windows from the same app and puts extra items in overflow menus. On very narrow displays the clock gives way to pins, windows and their menus.</p>
-        </details>
-        <details>
-          <summary>How does OwlGlass keep windows above the bar?</summary>
-          <p>OwlGlass checks placement after you drag or resize a window, even with edge snapping off. It rechecks windows that still overlap once they settle. Full-screen windows and apps that refuse adjustments can still cover the bar.</p>
-          <p>OwlGlass tracks standard yellow minimize buttons as windows move. If two buttons in one app overlap at the click, macOS handles it. You can turn off <strong>Use OwlGlass for minimize buttons and ⌘M</strong> in Settings.</p>
-        </details>
-        <details>
-          <summary>How often does the taskbar update?</summary>
-          <p>With Accessibility enabled, OwlGlass listens for window changes and batches rapid title updates. It checks every five seconds for changes apps haven’t reported. In the launcher, moving through results with the arrow keys reuses the current search.</p>
-        </details>
-        <details>
-          <summary>Can I use more than one display?</summary>
-          <p>Yes. Show each display’s windows on its own taskbar, see all windows on every display, or keep the bar on your main display only.</p>
+          <summary>Can I remap the shortcuts?</summary>
+          <p>Yes. In <strong>Settings → Shortcuts</strong>, select a launcher or window shortcut and press a new combination. Delete clears it. You can turn off ⌥1–9 separately if another app uses those keys.</p>
         </details>
         <details>
           <summary>Does OwlGlass collect any data?</summary>
-          <p>OwlGlass has no analytics or network service. The launcher matches names locally without reading document contents or saving search history. The website demo uses sample files and never searches your Mac.</p>
-          <p>Window titles and previews stay in memory. Dashboard preferences, shortcuts, pinned app paths and Dock recovery information stay on your Mac. Calendar and Reminders use the accounts you’ve configured in macOS.</p>
+          <p>OwlGlass has no analytics or network service. Spotlight searches run locally by name. OwlGlass keeps window titles and previews in memory and saves no search history. The website demos use sample data only.</p>
         </details>
       </div>
     </section>
@@ -532,22 +493,60 @@
   </svg>
 
   <template id="thumbnails">
-    <div data-app="Finder" class="list">
-      <b>Downloads</b>
-      <p>Trail map.pdf</p><p>Cabin reservation.pdf</p><p>Sunset.jpg</p>
+    <div data-window="posters" class="prints">
+      <div class="print-files">
+        <div><img src="assets/echo.svg" alt="">Echo.pdf</div>
+        <div><img src="assets/orbit.svg" alt="">Orbit.pdf</div>
+        <div><img src="assets/fold.svg" alt="">Fold.pdf</div>
+      </div>
+      <div class="folder-path">
+        <svg viewBox="0 0 24 24"><use href="#folder-icon"/></svg>Documents
+        <svg viewBox="0 0 12 12"><path d="m4 2 4 4-4 4"/></svg>
+        <svg viewBox="0 0 24 24"><use href="#folder-icon"/></svg>Posters
+      </div>
     </div>
-    <div data-app="Safari" class="webpage">Lake Tahoe</div>
-    <div data-app="Notes" class="note">
-      <b>Trip plans</b>
-      <p>Book the cabin</p><p>Pack a picnic</p><p>Charge the camera</p>
+    <div data-window="browser" class="viewport">
+      <span>Orbit</span>
+      <div class="trefoil"></div>
     </div>
-    <div data-app="Photos" class="photo"></div>
-    <div data-app="Mail" class="list">
-      <b>Inbox</b>
-      <p>Your reservation is confirmed</p><p>Re: Sunset hike</p><p>Our weekend itinerary</p>
+    <div data-window="chat" class="messages">
+      <small>iMessage · Today 9:41</small>
+      <span>Got us two tickets!</span>
+      <span class="outgoing">Balcony or floor?</span>
+      <span>Front row of the balcony 🎉</span>
     </div>
-    <div data-app="Messages" class="chat">
-      <p>Ready to hit the trail?</p><p>Just packing the last few things</p><p>See you at the lake!</p>
+    <div data-window="downloads" class="file-list">
+      <div><b>Name</b><b>Date Added</b><b>Size</b></div>
+      <div><span><svg viewBox="0 0 24 24"><use href="#file-icon"/></svg>Tickets.pdf</span><span>Today</span><span>215 KB</span></div>
+      <div><span><img src="assets/orbit.svg" alt="">Orbit.pdf</span><span>Yesterday</span><span>4.6 MB</span></div>
+      <div><span><svg viewBox="0 0 24 24"><use href="#folder-icon"/></svg>Fonts</span><span>Yesterday</span><span>—</span></div>
+      <div><span><svg viewBox="0 0 24 24"><use href="#file-icon"/></svg>Receipt 2026.pdf</span><span>Monday</span><span>68 KB</span></div>
+    </div>
+    <div data-window="model" class="viewport">
+      <span>Edit Mode</span>
+      <div class="trefoil"></div>
+      <svg viewBox="0 0 56 56">
+        <path stroke="#ec5270" d="M28 28 48 36"/><circle fill="#ec5270" cx="48" cy="36" r="7"/>
+        <path stroke="#94d842" d="M28 28 9 39"/><circle fill="#94d842" cx="9" cy="39" r="7"/>
+        <path stroke="#4aa5ff" d="M28 28V9"/><circle fill="#4aa5ff" cx="28" cy="9" r="7"/>
+        <text x="48" y="39">X</text><text x="9" y="42">Y</text><text x="28" y="12">Z</text>
+      </svg>
+    </div>
+    <div data-window="editor" class="source">
+      <code>
+        <span><b>const</b> { sin, cos } = <em>Math</em></span>
+        <span><b>function</b> <i>knot</i>(t: <em>number</em>) {</span>
+        <span>  <b>return</b> [</span>
+        <span>    <i>sin</i>(t) + <u>2</u> * <i>sin</i>(<u>2</u>*t),</span>
+        <span>    <u>2</u> * <i>cos</i>(<u>2</u>*t) - <i>cos</i>(t),</span>
+        <span>    -<i>sin</i>(<u>3</u>*t)</span>
+        <span>  ]</span>
+        <span>}</span>
+      </code>
+      <div class="statusline">
+        <svg viewBox="0 0 16 16"><circle cx="4" cy="3" r="2"/><circle cx="12" cy="4" r="2"/><circle cx="4" cy="13" r="2"/><path d="M4 5v6m8-5c0 4-8 1-8 5"/></svg>
+        main <span>TypeScript</span>
+      </div>
     </div>
   </template>
 
@@ -559,13 +558,14 @@
     </form>
     <img src="assets/owlglass.webp" alt="" width="90" height="90">
     <h2 id="setup-title">Get OwlGlass</h2>
-    <p>Build from source on macOS 26 or later with Xcode 27 or later.</p>
-    <a class="primary" href="https://github.com/nadimkobeissi/owlglass">View on GitHub ↗</a>
-    <ol>
-      <li>Clone the repository and open <strong>OwlGlass.xcodeproj</strong> in Xcode.</li>
-      <li>Select the <strong>OwlGlass</strong> scheme and choose <strong>Product → Run</strong>.</li>
-      <li>In System Settings, go to <strong>Privacy &amp; Security → Accessibility</strong> and enable OwlGlass.</li>
-    </ol>
+    <p>On macOS 26 or later, run this <a href="https://brew.sh/">Homebrew</a> command in Terminal.</p>
+    <div class="commands">
+      <div>Terminal <button type="button" class="copy-commands"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#copy-icon"/></svg><span role="status">Copy command</span></button></div>
+      <pre><code>brew install --cask nadimkobeissi/owlglass/owlglass</code></pre>
+    </div>
+    <p>Open <strong>OwlGlass</strong> from Applications. To control individual windows, enable it in <strong>System Settings → Privacy &amp; Security → Accessibility</strong>.</p>
+    <p>Prefer to <a href="https://github.com/nadimkobeissi/owlglass#for-developers">build from source</a>? You’ll need Xcode 27 or later.</p>
+    <a class="primary" href="https://github.com/nadimkobeissi/owlglass/releases">GitHub Releases ↗</a>
     <p class="dock-note">OwlGlass temporarily hides your Dock. Quit from the menu bar owl to restore your Dock settings.</p>
   </dialog>
 </body>

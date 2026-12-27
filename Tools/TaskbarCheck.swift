@@ -3,6 +3,7 @@
 
 import AppKit
 import Carbon.HIToolbox
+import Observation
 
 /// Exercise the production panel with AppKit events delivered only to the
 /// test window. No global input, other apps, or real user pins are needed.
@@ -61,17 +62,19 @@ final class TaskbarCheck: NSObject, NSApplicationDelegate {
         try? await Task.sleep(for: .milliseconds(260))
         guard let window = NSApp.windows.first(where: { $0.title == "OwlGlass Taskbar" }) else { exit(2) }
 
+        @MainActor func mouse(_ type: NSEvent.EventType, at x: CGFloat, y: CGFloat = 23, option: Bool = false) {
+            guard
+                let event = NSEvent.mouseEvent(
+                    with: type, location: CGPoint(x: x, y: y), modifierFlags: option ? [.option] : [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                    context: nil, eventNumber: 1, clickCount: 1, pressure: 1)
+            else { exit(2) }
+            window.sendEvent(event)
+        }
         @MainActor func drag(_ start: CGFloat, _ end: CGFloat, option: Bool = false, cancel: Bool = false) async {
             for type in [NSEvent.EventType.leftMouseDown, .leftMouseDragged, .leftMouseUp] {
-                let point = CGPoint(
-                    x: type == .leftMouseDown ? start : end, y: type == .leftMouseDown || !cancel ? 23 : -80)
-                guard
-                    let event = NSEvent.mouseEvent(
-                        with: type, location: point, modifierFlags: option ? [.option] : [],
-                        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-                        context: nil, eventNumber: 1, clickCount: 1, pressure: 1)
-                else { exit(2) }
-                window.sendEvent(event)
+                let down = type == .leftMouseDown
+                mouse(type, at: down ? start : end, y: down || !cancel ? 23 : -80, option: option)
                 try? await Task.sleep(for: .milliseconds(50))
             }
             bar.update(screen: screen, contents: model())
@@ -97,6 +100,28 @@ final class TaskbarCheck: NSObject, NSApplicationDelegate {
         await drag(task(1), 15, option: true)
         check(
             "Option-drag to pin an app", bar.contents.pins.first?.url == apps[1].url && bar.contents.visible.count == 3)
+
+        var pressChanged = false
+        withObservationTracking {
+            _ = bar.pressedPin
+        } onChange: {
+            MainActor.assumeIsolated { pressChanged = true }
+        }
+        mouse(.leftMouseDown, at: pin(0))
+        check("Pressing an app pin notifies the view", pressChanged && bar.pressedPin == bar.contents.pins.first?.id)
+        mouse(.leftMouseDragged, at: pin(0) + 2)
+        check("Small movements keep the app pin pressed", bar.pressedPin != nil && bar.drag == nil)
+        mouse(.leftMouseUp, at: pin(1))
+        check("Releasing outside the pin clears the press", bar.pressedPin == nil)
+        mouse(.leftMouseDown, at: pin(1))
+        check("Window pins also show a press", bar.pressedPin == .window(windows[0].id))
+        mouse(.leftMouseUp, at: pin(1))
+        check("Clicking a pin clears its pressed state", bar.pressedPin == nil)
+        mouse(.leftMouseDown, at: pin(1))
+        mouse(.leftMouseDragged, at: pin(0))
+        check("Starting a drag clears the press", bar.drag != nil && bar.pressedPin == nil)
+        mouse(.leftMouseUp, at: pin(0), y: -80)
+
         await drag(pin(1), pin(0) - 7)
         check("Reorder mixed pins", bar.contents.pins.first?.id == .window(windows[0].id))
         check("Pin-specific menus", menu(pin(0)).contains("Unpin Window") && menu(pin(1)).contains("Unpin App"))
@@ -112,6 +137,7 @@ final class TaskbarCheck: NSObject, NSApplicationDelegate {
         await checkLauncherLifecycle(at: bar)
         bar.close()
         await checkPopup()
+        await checkDashboardTransition()
         await checkLauncher()
         exit(failures == 0 ? 0 : 1)
     }
@@ -191,6 +217,40 @@ final class TaskbarCheck: NSObject, NSApplicationDelegate {
         press(kVK_Return, "\r", in: panel)
         try? await Task.sleep(for: .milliseconds(60))
         check("Return submits the latest calculation", submitted == .calculation("12"))
+    }
+
+    private func checkDashboardTransition() async {
+        let panel = TaskbarPopup(.dashboard)
+        let available = CGRect(x: 120, y: 180, width: 456, height: 420)
+        let measured = CGRect(x: 120, y: 180, width: 456, height: 300)
+        panel.place(at: available)
+        panel.glass.contentView = NSView(frame: panel.glass.bounds)
+        panel.present()
+        panel.contentHeight = 250
+        panel.place(at: CGRect(x: 120, y: 180, width: 456, height: 250))
+        panel.contentHeight = measured.height
+        panel.place(at: measured)
+        check("Dashboard measures while transparent", panel.alphaValue == 0 && !panel.dashboard.active)
+
+        try? await Task.sleep(for: .milliseconds(150))
+        check(
+            "Dashboard reveals at its measured size without a temporary scrollbar",
+            panel.dashboard.active && panel.frame == measured && !panel.dashboard.scrollable)
+        panel.contentHeight = 500
+        panel.place(at: available)
+        check("Late content does not resize the reveal", panel.frame == measured && !panel.dashboard.scrollable)
+        try? await Task.sleep(for: .milliseconds(420))
+        check("Overflow can scroll after the reveal", panel.frame == available && panel.dashboard.scrollable)
+        panel.dismissPanel()
+        check("Dismissal stops monitoring and input immediately", !panel.dashboard.active && panel.ignoresMouseEvents)
+
+        let next = TaskbarPopup(.dashboard)
+        next.place(at: available)
+        next.present()
+        next.dismissPanel()
+        try? await Task.sleep(for: .milliseconds(250))
+        check("Dashboard releases its views after fading out", !panel.isVisible && panel.glass.contentView == nil)
+        check("A cancelled opening stays closed", !next.isVisible && !next.dashboard.active)
     }
 
     private func checkPopup() async {

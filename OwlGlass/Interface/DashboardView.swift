@@ -11,9 +11,11 @@ extension Color {
 
 struct DashboardView: View {
     let timer: DashboardTimer
+    let presentation: DashboardPresentation
     let resize: (CGFloat) -> Void
     private let store = AgendaStore()
     @AppStorage("dashboardName") private var name = ""
+    @AppStorage("dashboardSystemActivity") private var systemActivity = true
     @AppStorage("dashboardPlayer") private var player = PlayerChoice.automatic
     @AppStorage("dashboardTimers") private var timers = true
     @AppStorage("dashboardReminders") private var reminders = true
@@ -32,6 +34,7 @@ struct DashboardView: View {
                 if editing {
                     options
                 } else {
+                    if systemActivity { SystemActivityCard(active: presentation.active) }
                     if player != .off { PlayerCard(choice: $player) }
                     if timers { TimerCard(timer: timer) }
                     if reminders { ReminderCard(store: store, revision: revision) }
@@ -46,6 +49,9 @@ struct DashboardView: View {
                 resize($0)
             }
         }
+        // A temporary difference between the window and content heights
+        // during a transition must not introduce a scroller and reflow the cards.
+        .scrollIndicators(presentation.scrollable ? .automatic : .never)
         .scrollBounceBehavior(.basedOnSize)
         .background {
             let dark = scheme == .dark
@@ -125,13 +131,20 @@ struct DashboardView: View {
             )
             .font(.callout).foregroundStyle(Color.dashboardSecondary).fixedSize(horizontal: false, vertical: true)
             Divider()
-            Toggle("Timers and Pomodoro", isOn: $timers).disabled(timer.countdown != nil)
-            Toggle("Reminders", isOn: $reminders)
-            Toggle("Calendar", isOn: $events)
+            sectionToggle("CPU usage and memory pressure", isOn: $systemActivity)
+            sectionToggle("Timers and Pomodoro", isOn: $timers).disabled(timer.countdown != nil)
+            sectionToggle("Reminders", isOn: $reminders)
+            sectionToggle("Calendar", isOn: $events)
             Button("Done") { editing = false }.buttonStyle(.glassProminent).frame(
                 maxWidth: .infinity, alignment: .trailing)
         }
         .toggleStyle(.switch).padding(16).background(.primary.opacity(0.07), in: .rect(cornerRadius: 16))
+    }
+
+    private func sectionToggle(_ title: String, isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: isOn) {
+            Text(title).frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 }
 
