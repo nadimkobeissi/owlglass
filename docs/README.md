@@ -4,6 +4,12 @@ Open `index.html` in a browser or serve this directory as a static site. All scr
 
 **Get OwlGlass** shows the [Homebrew installation instructions](../README.md#install). The copy button copies `brew install --cask nadimkobeissi/owlglass/owlglass` as one line. If the browser blocks clipboard access, the demo selects the command instead.
 
+## Search and link previews
+
+GitHub Pages serves [OwlGlass](https://nadimkobeissi.github.io/owlglass/) under `/owlglass/`. If the site moves, update the absolute URLs in `index.html` and `sitemap.xml` together. Crawlers read `robots.txt` at the host root, so the page sets its preview policy in the HTML.
+
+Open Graph, X and the app’s JSON-LD share [a 1200 × 630 PNG](assets/owlglass-taskbar.png) rendered from the light desktop demo. If you replace it, check the image dimensions and alt text in `index.html`. The demo panels use `data-nosnippet` to keep sample content out of search snippets.
+
 ## Desktop demo
 
 Choose **Try it live** or click a floating window to open the desktop. Use the taskbar or a numbered shortcut to switch windows. For example, ⌥1 and ⌥4 take you to different Finder windows.
@@ -34,4 +40,4 @@ The clock and the in-page dashboard share the same sample calendar, reminders an
 - `assets/trefoil.webp` and `assets/mesh.webp` are static renders of the same model for previews and browsers without WebGL 2. The page respects reduced motion.
 - `assets/waves-light.webp` and `assets/waves-dark.webp` are matching 2400 × 1500 wallpapers drawn with layered cubic Bézier curves. The player artwork uses CSS gradients.
 - `assets/echo.svg`, `assets/orbit.svg` and `assets/fold.svg` are original vector illustrations for the posters in Finder.
-- `assets/owlglass.webp` and `assets/favicon.png` come from the project’s app icon set. `assets/apps/` contains small WebP versions of the Mac app icons for Finder, Safari, Messages, Blender and Zed.
+- `assets/owlglass.webp`, `assets/favicon.png` and `assets/apple-touch-icon.png` come from the project’s app icon set. `assets/apps/` contains small WebP versions of the Mac app icons for Finder, Safari, Messages, Blender and Zed.

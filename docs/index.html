@@ -4,9 +4,63 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>OwlGlass — A per-window taskbar for macOS</title>
-  <meta name="description" content="Switch between windows by name, snap them side by side and find files with Spotlight. A free, open-source taskbar for macOS 26+.">
-  <link rel="icon" href="assets/favicon.png">
+  <title>OwlGlass — A free, open-source taskbar for macOS</title>
+  <meta name="description" content="OwlGlass gives each window its own taskbar button on macOS 26+. Switch windows by name, snap them side by side and find files with Spotlight.">
+  <meta name="author" content="Nadim Kobeissi">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <link rel="canonical" href="https://nadimkobeissi.github.io/owlglass/">
+  <link rel="sitemap" type="application/xml" href="https://nadimkobeissi.github.io/owlglass/sitemap.xml">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="OwlGlass">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:url" content="https://nadimkobeissi.github.io/owlglass/">
+  <meta property="og:title" content="OwlGlass — A free, open-source taskbar for macOS">
+  <meta property="og:description" content="OwlGlass gives each window its own button on macOS 26+. Try the live demo to switch between two Finder windows and snap them side by side.">
+  <meta property="og:image" content="https://nadimkobeissi.github.io/owlglass/assets/owlglass-taskbar.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="OwlGlass taskbar below Finder and Safari, with separate buttons for the Posters and Downloads windows in Finder.">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:site" content="@kaepora">
+  <meta name="twitter:creator" content="@kaepora">
+  <meta name="twitter:title" content="OwlGlass — A free, open-source taskbar for macOS">
+  <meta name="twitter:description" content="OwlGlass gives each window its own button on macOS 26+. Try the live demo to switch between two Finder windows and snap them side by side.">
+  <meta name="twitter:image" content="https://nadimkobeissi.github.io/owlglass/assets/owlglass-taskbar.png">
+  <meta name="twitter:image:alt" content="OwlGlass taskbar below Finder and Safari, with separate buttons for the Posters and Downloads windows in Finder.">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "OwlGlass",
+    "url": "https://nadimkobeissi.github.io/owlglass/",
+    "mainEntityOfPage": "https://nadimkobeissi.github.io/owlglass/",
+    "image": "https://nadimkobeissi.github.io/owlglass/assets/owlglass-taskbar.png",
+    "description": "OwlGlass gives each window its own taskbar button on macOS 26+. Switch windows by name, snap them side by side and find files with Spotlight.",
+    "applicationCategory": "DesktopEnhancementApplication",
+    "operatingSystem": "macOS 26 or later",
+    "author": {
+      "@type": "Person",
+      "name": "Nadim Kobeissi",
+      "url": "https://github.com/nadimkobeissi"
+    },
+    "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+    "sameAs": "https://github.com/nadimkobeissi/owlglass",
+    "downloadUrl": "https://github.com/nadimkobeissi/owlglass/releases",
+    "installUrl": "https://github.com/nadimkobeissi/owlglass#install",
+    "isAccessibleForFree": true,
+    "offers": {
+      "@type": "Offer",
+      "price": 0
+    }
+  }
+  </script>
+
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon.png">
+  <link rel="apple-touch-icon" sizes="256x256" href="assets/apple-touch-icon.png">
   <link rel="preload" href="assets/waves-light.webp" as="image" media="(prefers-color-scheme: light)">
   <link rel="preload" href="assets/waves-dark.webp" as="image" media="(prefers-color-scheme: dark)">
   <script>
@@ -60,7 +114,7 @@
 
       <div class="intro">
         <h1 id="headline">Every window. <span>One taskbar.</span></h1>
-        <p>See each window by name. Switch with a click or a keyboard shortcut.</p>
+        <p>OwlGlass shows each Mac window by name. Switch with a click or a keyboard shortcut.</p>
         <div class="hero-actions">
           <a href="https://github.com/nadimkobeissi/owlglass#install" class="primary get" aria-haspopup="dialog">
             <svg width="21" height="24" viewBox="0 0 24 28" aria-hidden="true">
@@ -101,7 +155,7 @@
           <span>Show desktop</span>
         </button>
       </div>
-      <div id="desktop" aria-label="Sample Mac desktop" role="group"></div>
+      <div id="desktop" aria-label="Sample Mac desktop" role="group" data-nosnippet></div>
 
       <div class="launcher-hint">
         <h2>Launcher</h2>
@@ -111,7 +165,7 @@
         <h2>Clock dashboard</h2>
         <p>Start a focus timer, check off an errand or add lunch to your calendar. This silent demo uses sample data.</p>
       </div>
-      <div class="demo" role="region" aria-label="Interactive OwlGlass taskbar demo">
+      <div class="demo" role="region" aria-label="Interactive OwlGlass taskbar demo" data-nosnippet>
         <div class="taskbar glass">
           <button class="launcher" aria-label="Open launcher" aria-keyshortcuts="Alt+Space" title="Open Launcher (⌥Space)" aria-expanded="false" aria-controls="search">
             <img src="assets/owlglass.webp" width="52" height="52" alt="">
@@ -211,7 +265,7 @@
             </svg>
             <img src="assets/apps/messages.webp" alt="">
           </div>
-          <h3>Keep a chat handy</h3>
+          <h3>Pin a window or app</h3>
           <p>Drag a conversation onto the owl to pin that window for the session. Hold Option as you drag to keep Messages pinned across launches.</p>
           <p class="keys"><kbd>⌥</kbd><b>+</b><kbd>Drag</kbd> Pin an app</p>
         </article>
@@ -220,8 +274,8 @@
             <div class="mini-editor"></div>
             <div class="mini-browser"></div>
           </div>
-          <h3>Work side by side</h3>
-          <p>Snap Zed to the left and your Safari preview to the right. Drag a window to a corner for a quarter of the screen.</p>
+          <h3>Snap windows</h3>
+          <p>Put Zed on the left and your Safari preview on the right. Drag a window to a corner for a quarter of the screen.</p>
           <p class="keys"><kbd>⌃</kbd><kbd>⌥</kbd><kbd>←</kbd> Move to the left half</p>
         </article>
         <article>
@@ -252,9 +306,9 @@
       <div class="launcher-intro">
         <span class="section-name">Launcher</span>
         <h2 id="launcher-heading">Jump to a file or a running window.</h2>
-        <p>Press <kbd>⌥ Option</kbd><kbd>Space</kbd> from any app to open the launcher on the display under your pointer. Press the shortcut again or hit Escape to close.</p>
+        <p>Press <kbd>⌥ Option</kbd><kbd>Space</kbd> from any app to search open windows by name or find files with Spotlight. Press the shortcut again or hit Escape to close.</p>
       </div>
-      <div class="launcher-stage">
+      <div class="launcher-stage" data-nosnippet>
         <div class="launcher-panel glass" role="group" aria-label="Interactive launcher with sample files" hidden>
           <div class="search-field">
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
@@ -307,7 +361,7 @@
         <p>Click the clock to check your next meeting, change the music or set a timer. Press Escape to get back to work. Use the gear to hide sections you don’t use.</p>
       </div>
       <figure class="dashboard-example">
-        <div class="dashboard-stage">
+        <div class="dashboard-stage" data-nosnippet>
           <!-- The clock also opens this interactive example above the taskbar. -->
           <div class="dashboard-panel" role="group" aria-label="Interactive clock dashboard with sample data" hidden>
             <header>
@@ -442,8 +496,8 @@
           <p>You can also download the app ZIP from <a href="https://github.com/nadimkobeissi/owlglass/releases">GitHub Releases</a> or <a href="https://github.com/nadimkobeissi/owlglass#for-developers">build from source</a>.</p>
         </details>
         <details>
-          <summary>What happens to my Dock?</summary>
-          <p>OwlGlass saves three Dock preferences, then restarts the Dock to hide it. Spaces and Mission Control stay available. Choose <strong>Quit OwlGlass</strong> from the menu bar owl to <a href="https://github.com/nadimkobeissi/owlglass/blob/main/Documentation/Guide.md#dock-and-recovery">restore your Dock settings</a>.</p>
+          <summary>Does OwlGlass replace the macOS Dock?</summary>
+          <p>Yes, while OwlGlass is running. It saves three Dock preferences, then restarts the Dock to hide it. Spaces and Mission Control stay available. Choose <strong>Quit OwlGlass</strong> from the menu bar owl to <a href="https://github.com/nadimkobeissi/owlglass/blob/main/Documentation/Guide.md#dock-and-recovery">restore your Dock settings</a>.</p>
         </details>
         <details>
           <summary>Which permissions do I need?</summary>
