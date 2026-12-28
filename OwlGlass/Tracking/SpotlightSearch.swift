@@ -30,12 +30,10 @@ enum SearchFolder: String, CaseIterable, Sendable {
 
 @MainActor
 enum SpotlightSearch {
-    static func matches(for text: String, calculate: Bool = true) async -> FileMatches {
-        guard !Task.isCancelled, text.utf8.count <= LauncherQuery.byteLimit else { return FileMatches() }
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if LauncherQuery.isPath(trimmed) { return await directPath(trimmed) }
-        let words = LauncherQuery(trimmed, calculate: calculate).words
-        guard !words.isEmpty, words.count <= 32 else { return FileMatches() }
+    static func matches(for input: LauncherQuery) async -> FileMatches {
+        guard !Task.isCancelled, input.searchesFiles else { return FileMatches() }
+        if let path = input.path { return await directPath(path) }
+        let words = input.words
 
         // Give each kind its own budget. A common filename can otherwise
         // exhaust the entire first batch before Spotlight finds any folders.
@@ -84,12 +82,14 @@ enum SpotlightSearch {
         _ query: NSMetadataQuery, words: [String], folders: Bool, timeout: Duration = .seconds(4)
     ) async -> [URL] {
         let center = NotificationCenter.default
-        let (batches, continuation) = AsyncStream<Bool>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        // Only progress can be coalesced. Completion closes the stream so
+        // a late progress notification cannot overwrite it.
+        let (batches, continuation) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
         let progress = center.addObserver(forName: .NSMetadataQueryGatheringProgress, object: query, queue: nil) { _ in
-            continuation.yield(false)
+            continuation.yield()
         }
         let finish = center.addObserver(forName: .NSMetadataQueryDidFinishGathering, object: query, queue: nil) { _ in
-            continuation.yield(true)
+            continuation.finish()
         }
         // A stalled index must not hide the other kind's completed results.
         // Publish any rows gathered so far and release the query.
@@ -97,7 +97,6 @@ enum SpotlightSearch {
             do {
                 try await Task.sleep(for: timeout)
             } catch { return }
-            continuation.yield(true)
             continuation.finish()
         }
         defer {
@@ -112,8 +111,11 @@ enum SpotlightSearch {
         let limit = 100
         let scanLimit = 1024
         var nextBatch = limit
-        for await finished in batches where finished || query.resultCount >= nextBatch {
+        var updates = batches.makeAsyncIterator()
+        while true {
+            let finished = await updates.next() == nil
             guard !Task.isCancelled else { return [] }
+            guard finished || query.resultCount >= nextBatch else { continue }
             query.disableUpdates()
             defer { query.enableUpdates() }
             let count = min(query.resultCount, scanLimit)
@@ -147,7 +149,6 @@ enum SpotlightSearch {
             // when it has grown substantially or the query finishes.
             nextBatch = min(scanLimit, count * 2)
         }
-        return []
     }
 
     private static let home = FileManager.default.homeDirectoryForCurrentUser.path

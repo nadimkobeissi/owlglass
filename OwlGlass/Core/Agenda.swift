@@ -5,17 +5,39 @@ import CoreGraphics
 import Foundation
 
 struct CalendarPage {
+    let selected: DateInterval
     let range: DateInterval
-    let days: [Date]
+    let days: [DateInterval?]
 
     init(day: Date, expanded: Bool, calendar: Calendar) {
-        // Use calendar boundaries throughout. A local day can be 23 or 25 hours.
-        let period = calendar.dateInterval(of: expanded ? .month : .weekOfYear, for: day)!
-        let start = calendar.dateInterval(of: .weekOfYear, for: period.start)!.start
-        let end = calendar.dateInterval(of: .weekOfYear, for: period.end.addingTimeInterval(-1))!.end
+        selected = calendar.dateInterval(of: .day, for: day) ?? DateInterval(start: day, duration: 0)
+        let period = expanded ? calendar.dateInterval(of: .month, for: day) ?? selected : selected
+        func column(_ date: Date) -> Int {
+            (calendar.component(.weekday, from: date) - calendar.firstWeekday + 7) % 7
+        }
+        // Walk actual local day boundaries. A day can start at 01:00 even
+        // when the next one starts at midnight.
+        var start = min(period.start, selected.start)
+        let limit = max(period.end, selected.end)
+        while column(start) > 0 {
+            let previous = calendar.startOfDay(for: start.addingTimeInterval(-1))
+            guard column(previous) < column(start) else { break }
+            start = previous
+        }
+        var intervals: [DateInterval?] = []
+        var end = start
+        while end < limit || !intervals.count.isMultiple(of: 7) {
+            // A date-line change can skip a whole date. Keep its cell empty.
+            if intervals.count % 7 != column(end) {
+                intervals.append(nil)
+                continue
+            }
+            guard let interval = calendar.dateInterval(of: .day, for: end), interval.end > end else { break }
+            intervals.append(interval)
+            end = interval.end
+        }
         range = DateInterval(start: start, end: end)
-        let count = calendar.dateComponents([.day], from: start, to: end).day ?? 7
-        days = (0..<count).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
+        days = intervals
     }
 }
 
@@ -65,7 +87,7 @@ struct CalendarSchedule: Sendable {
     private let range: DateInterval
     private var days: [Date: [Appointment]] = [:]
 
-    init(page: CalendarPage, events: [Appointment], calendar: Calendar) {
+    init(page: CalendarPage, events: [Appointment]) {
         range = page.range
         let sorted = events.sorted { lhs, rhs in
             if lhs.allDay != rhs.allDay { return lhs.allDay }
@@ -73,9 +95,8 @@ struct CalendarSchedule: Sendable {
             if lhs.end != rhs.end { return lhs.end < rhs.end }
             return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
         }
-        for day in page.days {
-            let interval = calendar.dateInterval(of: .day, for: day)!
-            days[day] = sorted.filter { $0.overlaps(interval) }
+        for case let day? in page.days {
+            days[day.start] = sorted.filter { $0.overlaps(day) }
         }
     }
 
@@ -122,6 +143,11 @@ struct AgendaEntry: Sendable {
     let title: String
     let date: Date?
     let timed: Bool
+
+    func eventEnd(in calendar: Calendar) -> Date? {
+        guard let date else { return nil }
+        return timed ? date.addingTimeInterval(3600) : calendar.dateInterval(of: .day, for: date)?.end
+    }
 
     enum Issue: LocalizedError {
         case title, time

@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Nadim Kobeissi
 // SPDX-License-Identifier: GPL-3.0-only
 
-import Darwin
 import Foundation
 
 /// The previous release used a different defaults domain and Dock recovery directory.
@@ -32,19 +31,11 @@ enum LegacyInstallation {
         let folder = support.appending(path: folderName, directoryHint: .isDirectory)
         let files = FileManager.default
         guard files.fileExists(atPath: folder.path) else { return nil }
-        let fd = open(folder.appending(path: "Dock.lock").path, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0o600)
-        guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-        let lock = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
-        do {
-            guard flock(fd, LOCK_EX | LOCK_NB) == 0 else { throw POSIXError(.EBUSY) }
-            let previous = folder.appending(path: "Dock.plist")
-            if files.fileExists(atPath: previous.path), !files.fileExists(atPath: backup.path) {
-                try files.moveItem(at: previous, to: backup)
-            }
-            return lock
-        } catch {
-            try? lock.close()
-            throw error
+        let lock = try DockSettings.acquireLock(in: folder)
+        let previous = folder.appending(path: "Dock.plist")
+        if files.fileExists(atPath: previous.path), !files.fileExists(atPath: backup.path) {
+            try files.moveItem(at: previous, to: backup)
         }
+        return lock
     }
 }

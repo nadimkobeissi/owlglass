@@ -31,6 +31,16 @@ final class TaskbarCheck: NSObject, NSApplicationDelegate {
         if !ok { failures += 1 }
     }
 
+    // Field-editor and SwiftUI updates can land on different run-loop turns.
+    private func wait(until ready: () -> Bool) async -> Bool {
+        let deadline = ContinuousClock.now + .seconds(2)
+        while !ready() {
+            guard ContinuousClock.now < deadline else { return false }
+            try? await Task.sleep(for: .milliseconds(16))
+        }
+        return true
+    }
+
     private func run() async {
         let screen = Display(
             id: 1, frame: CGRect(x: 80, y: 180, width: 900, height: 480),
@@ -158,7 +168,7 @@ final class TaskbarCheck: NSObject, NSApplicationDelegate {
         await drag(pin(1), pin(0))
         check(
             "Dragging a running app persists its pin order",
-            preferences.pins.map(\.name) == ["Maps", "Preview"]
+            Preferences().pinList.applications.map(\.url.path) == [apps[2], apps[1]].compactMap { $0.url?.path }
                 && bar.contents.visible.flatMap(\.entries).map(\.title) == ["Maps", "Preview", "TextEdit", "Books"])
         preferences.pinList = PinList()
         bar.update(screen: screen, contents: model())
@@ -171,28 +181,34 @@ final class TaskbarCheck: NSObject, NSApplicationDelegate {
     }
 
     private func checkLauncherLifecycle(at bar: BarController) async {
+        func launcher() -> TaskbarPopup? {
+            NSApp.windows.compactMap { $0 as? TaskbarPopup }.first(where: \.isVisible)
+        }
         controller.togglePopup(.launcher, at: bar)
         defer { controller.dismissPopup() }
-        try? await Task.sleep(for: .milliseconds(260))
-        guard let panel = NSApp.windows.compactMap({ $0 as? TaskbarPopup }).first(where: \.isVisible),
+        guard await wait(until: { launcher()?.firstResponder is NSTextView }), let panel = launcher(),
             let editor = panel.firstResponder as? NSTextView
         else {
             check("Controller presents a focused launcher", false)
             return
         }
         editor.insertText("1+1", replacementRange: editor.selectedRange())
-        try? await Task.sleep(for: .milliseconds(40))
+        check("Launcher receives typed text", await wait { panel.launcher?.query == "1+1" })
         press(kVK_Escape, "\u{1B}", in: panel)
-        try? await Task.sleep(for: .milliseconds(80))
-        check("Escape clears a pending search", panel.isVisible && editor.string.isEmpty && bar.presenting)
+        check(
+            "Escape clears a pending search",
+            await wait {
+                panel.isVisible && bar.presenting && panel.launcher?.canClear == false && editor.string.isEmpty
+            })
         press(kVK_Escape, "\u{1B}", in: panel)
-        try? await Task.sleep(for: .milliseconds(80))
-        check("Escape dismisses an empty launcher", !panel.isVisible && !bar.presenting)
-        controller.dismissPopup()
+        check("Escape dismisses an empty launcher", await wait { !panel.isVisible && !bar.presenting })
         controller.togglePopup(.launcher, at: bar)
-        try? await Task.sleep(for: .milliseconds(160))
-        let current = NSApp.windows.compactMap { $0 as? TaskbarPopup }.first(where: \.isVisible)
-        check("Reopening starts with an empty search", (current?.firstResponder as? NSTextView)?.string == "")
+        check(
+            "Reopening starts with an empty search",
+            await wait {
+                (launcher()?.firstResponder as? NSTextView)?.string == ""
+            })
+        let current = launcher()
         controller.togglePopup(.launcher, at: bar)
         check("A second invocation closes the launcher", current?.isVisible == false && !bar.presenting)
     }
@@ -217,37 +233,42 @@ final class TaskbarCheck: NSObject, NSApplicationDelegate {
         panel.host(LauncherView(state: state) { submitted = $0 })
         panel.present()
         defer { panel.close() }
-        try? await Task.sleep(for: .milliseconds(260))
-        guard let editor = panel.firstResponder as? NSTextView else {
+        guard await wait(until: { panel.firstResponder is NSTextView }),
+            let editor = panel.firstResponder as? NSTextView
+        else {
             check("Launcher focuses search on open", false)
             return
         }
 
         editor.insertText("1+1", replacementRange: editor.selectedRange())
-        try? await Task.sleep(for: .milliseconds(60))
-        check("Launcher calculates as you type", state.current == .calculation("2"))
+        check("Launcher calculates as you type", await wait { state.current == .calculation("2") })
 
         // Simulate a result arriving after the field has installed its submit handler.
         let item = ApplicationItem(url: URL(filePath: "/System/Applications/Preview.app"), name: "1+1")
         controller.preferences.pinList = PinList(applications: [item])
         defer { controller.preferences.pinList = PinList() }
-        try? await Task.sleep(for: .milliseconds(100))
+        check(
+            "New results arrive without a query edit",
+            await wait {
+                state.results.contains { $0.hit == .application(item) }
+            })
         press(kVK_DownArrow, "\u{F701}", in: panel)
         check("Down arrow selects the new result", state.current == .application(item))
         press(kVK_Return, "\r", in: panel)
-        try? await Task.sleep(for: .milliseconds(60))
-        check("Return submits the highlighted result", submitted == .application(item))
+        check("Return submits the highlighted result", await wait { submitted == .application(item) })
         press(kVK_DownArrow, "\u{F701}", in: panel)
         check("Down wraps to the first result", state.current == .calculation("2"))
         press(kVK_UpArrow, "\u{F700}", in: panel)
         check("Up wraps to the last result", state.current == .application(item))
         editor.selectAll(nil)
         editor.insertText("15% * 80", replacementRange: editor.selectedRange())
-        try? await Task.sleep(for: .milliseconds(40))
-        check("An edit clears the prior selection", state.current == .calculation("12") && state.selection == nil)
+        check(
+            "An edit clears the prior selection",
+            await wait {
+                state.current == .calculation("12") && state.selection == nil
+            })
         press(kVK_Return, "\r", in: panel)
-        try? await Task.sleep(for: .milliseconds(60))
-        check("Return submits the latest calculation", submitted == .calculation("12"))
+        check("Return submits the latest calculation", await wait { submitted == .calculation("12") })
         checkLauncherActions(state, item: item)
         state.scope = .apps
         state.query = "1+1"

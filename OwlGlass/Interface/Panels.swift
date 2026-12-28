@@ -240,7 +240,7 @@ final class TaskbarPopup: GlassPanel {
             (firstResponder as? NSTextView)?.hasMarkedText() != true
         {
             if event.charactersIgnoringModifiers == "\u{1B}" {
-                launcher.escape()
+                cancelOperation(nil)
                 return
             }
             switch event.specialKey {
@@ -262,7 +262,12 @@ final class TaskbarPopup: GlassPanel {
     }
 
     override func cancelOperation(_ sender: Any?) {
-        if let launcher { launcher.escape() } else { dismiss?() }
+        guard let launcher else {
+            dismiss?()
+            return
+        }
+        let editor = firstResponder as? NSTextView
+        if editor?.hasMarkedText() != true { launcher.escape(editor: editor) }
     }
 
     private func launcherShortcut(_ event: NSEvent) -> Bool {
@@ -518,8 +523,8 @@ extension BarController {
                 target = pin
             } else if let group = source.group, !asApp, !group.grouped, let window = group.first.window {
                 target = .window(window.id)
-            } else if let app = source.group?.first.app, let url = app.url {
-                target = .app(ApplicationItem(url: url, name: app.name))
+            } else if let item = source.group?.first.app.item {
+                target = .app(item)
             } else {
                 return
             }

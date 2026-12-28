@@ -4,7 +4,6 @@
   color: var(--ink);
   text-align: left;
 }
-.dark .thumbnail { --surface: #171d2d; }
 
 /* Two views in Finder, one for artwork and one for recent downloads. */
 .print-files {
@@ -12,25 +11,24 @@
   align-items: center;
   justify-content: space-evenly;
   height: 85%;
-  font-size: min(4.1cqw, 6.4cqh, 17px);
+  font-size: clamp(11px, 3.2cqw, 15px);
   text-align: center;
-  letter-spacing: -.015em;
 }
 .print-files img {
-  width: min(25cqw, 44cqh);
+  width: min(26cqw, 56cqh - 20px);
   height: auto;
-  margin: 0 auto .65em;
-  border-radius: .16em;
+  margin: 0 auto 8px;
+  border-radius: 3px;
   box-shadow: 0 0 0 1px #0001, 0 .15em .35em #0e13202b;
 }
 .folder-path {
   display: flex;
   align-items: center;
-  gap: .35em;
+  gap: 4px;
   height: 15%;
   padding-left: 5%;
   border-top: 1px solid var(--soft);
-  font-size: min(3.35cqw, 6.3cqh, 14px);
+  font-size: clamp(11px, 2.8cqw, 13px);
   color: var(--muted);
 }
 .folder-path svg, .file-list svg, .file-list img {
@@ -45,18 +43,18 @@
 .file-list > div {
   display: grid;
   grid-template-columns: 52% 28% 20%;
-  height: 20%;
+  height: min(20%, 44px);
   padding-inline: 3%;
   align-items: center;
   color: var(--muted);
-  font-size: min(4cqw, 8cqh, 17px);
+  font-size: clamp(11px, 3cqw, 14px);
   font-variant-numeric: tabular-nums;
   border-radius: .45em;
 }
 .file-list > div:nth-child(even) { background: var(--shelf); }
-.file-list b { font-size: .9em; font-weight: 550; }
+.file-list b { font-size: max(11px, .9em); font-weight: 500; }
 .file-list span:first-child { display: flex; align-items: center; gap: .55em; color: var(--ink); }
-.file-list :last-child { text-align: right; }
+.file-list > div > :last-child { text-align: right; }
 .file-list svg:has([href="#file-icon"]) { color: #ed6352; fill: none; }
 
 .messages {
@@ -66,12 +64,11 @@
   gap: 5%;
   padding-inline: 5%;
 }
-.messages small { align-self: center; color: var(--muted); font-size: min(3.7cqw, 7cqh, 14px); }
+.messages small { align-self: center; color: var(--muted); font-size: clamp(11px, 3cqw, 14px); }
 .messages span {
   align-self: flex-start;
-  font-size: min(4.6cqw, 9.5cqh, 19px);
+  font-size: clamp(11px, min(4.6cqw, 9cqh), 17px);
   line-height: 1.2;
-  letter-spacing: -.01em;
   padding: .38em .8em;
   border-radius: 1.2em 1.2em 1.2em .3em;
   background: var(--shelf);
@@ -79,7 +76,7 @@
 .messages .outgoing {
   align-self: flex-end;
   border-radius: 1.2em 1.2em .3em 1.2em;
-  background: #0875e1;
+  background: #0868c7;
   color: white;
 }
 
@@ -95,8 +92,7 @@
   counter-reset: line;
   display: block;
   margin-block: auto;
-  font: 500 min(4.65cqw, 7cqh, 23px)/1.39 var(--mono);
-  letter-spacing: -.025em;
+  font: 500 clamp(11px, min(4.35cqw, 7cqh), 23px)/1.39 var(--mono);
 }
 .source code > span {
   display: block;
@@ -126,7 +122,7 @@
   background: #ffffff09;
   border-top: 1px solid #ffffff0e;
   color: #acb7da;
-  font: 500 min(3.4cqw, 5cqh, 14px)/2.1 var(--mono);
+  font: 500 clamp(11px, min(3.4cqw, 5cqh), 14px)/2.1 var(--mono);
   display: flex;
   align-items: center;
   gap: .55em;
@@ -137,7 +133,7 @@
 
 .viewport {
   position: relative;
-  background: radial-gradient(ellipse at 52% 85%, #24275a, #10132b 70%, #0c0f1d);
+  background: #101320;
   color: #e6edff;
   display: grid;
   place-items: center;
@@ -152,7 +148,7 @@
   position: absolute;
   top: 7%;
   left: 5%;
-  font: 500 min(3.1cqw, 5cqh, 14px) ui-monospace, monospace;
+  font: 500 clamp(11px, 3cqw, 14px) ui-monospace, monospace;
   color: #bcc7f1;
 }
 .viewport > span::before {
@@ -169,8 +165,7 @@
   background: center / contain no-repeat url("assets/trefoil.webp");
 }
 .viewport[data-window="browser"] > span {
-  font: 650 min(4.5cqw, 6cqh, 20px) -apple-system, BlinkMacSystemFont, sans-serif;
-  letter-spacing: -.05em;
+  font: 500 clamp(11px, 4cqw, 18px) -apple-system, BlinkMacSystemFont, sans-serif;
   color: #fff;
 }
 .viewport[data-window="browser"] > span::before {
@@ -213,7 +208,7 @@
   pointer-events: none;
   color: #eef0ff;
   background: #101320a6;
-  font-size: min(3.2cqw, 5cqh, 13px);
+  font-size: clamp(11px, 3cqw, 13px);
   padding: .36em .65em;
   border-radius: 1em;
 }
@@ -227,5 +222,23 @@
   fill: #000a;
   text-anchor: middle;
   font-size: 9px;
-  font-weight: 700;
+  font-weight: 600;
+}
+
+
+/* Drop secondary Finder columns and the path bar before labels get too small. */
+@container (max-width: 360px) {
+  .file-list > div { grid-template-columns: minmax(0, 1fr) auto; }
+  .file-list > div > :nth-child(2) { display: none; }
+}
+@container (max-height: 184px) {
+  .folder-path { display: none; }
+  .print-files { height: 100%; }
+  .print-files img { width: min(26cqw, 70cqh - 24px); }
+  .source .statusline { display: none; }
+}
+@container (max-height: 120px) {
+  .file-list > div { height: max(20px, 24%); }
+  .file-list > div:first-child, .messages small { display: none; }
+  .messages { gap: 4px; }
 }

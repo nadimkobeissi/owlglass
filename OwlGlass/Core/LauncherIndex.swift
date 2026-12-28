@@ -39,6 +39,7 @@ struct WindowHistory: Equatable {
     }
 
     func ordered(_ entries: [Entry]) -> [Entry] {
+        guard !recent.isEmpty else { return entries }
         var remaining = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
         let visited = recent.compactMap { remaining.removeValue(forKey: $0) }
         return visited + entries.filter { remaining[$0.id] != nil }
@@ -81,14 +82,6 @@ enum SearchHit: Equatable, Identifiable {
         }
     }
 
-    var appURL: URL? {
-        switch self {
-        case .window(let entry): entry.app.url
-        case .application(let item): item.url
-        case .folder, .file, .calculation, .command: nil
-        }
-    }
-
     var location: URL? {
         switch self {
         case .folder(let url), .file(let url): url
@@ -108,10 +101,9 @@ enum SearchHit: Equatable, Identifiable {
 
     var subtitle: String? {
         switch self {
-        case .window(let entry): entry.window == nil ? entry.status : entry.app.name
         case .folder(let url), .file(let url):
             (url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath
-        case .application, .calculation, .command: nil
+        case .window, .application, .calculation, .command: nil
         }
     }
 }
@@ -121,8 +113,13 @@ struct FileMatches: Equatable, Sendable {
     var files: [URL] = []
 }
 
-struct LauncherQuery {
-    static let byteLimit = 1024
+/// Parse once per edit. Ranking, highlighting and Spotlight must agree on
+/// whether the text is a calculation, a literal path, or a set of search words.
+struct LauncherQuery: Equatable {
+    let text: String
+    let scope: LauncherScope
+    let tooLong: Bool
+    let path: String?
     let words: [String]
     let calculation: String?
     private let letters: [String]
@@ -130,13 +127,16 @@ struct LauncherQuery {
         case exact, prefix, contains, initials, subsequence
     }
 
-    static func isPath(_ text: String) -> Bool {
-        text.hasPrefix("/") || text.hasPrefix("~/") || text == "~"
-    }
+    var searchesFiles: Bool { scope.searchesFiles && (path != nil || (1...32).contains(words.count)) }
 
-    init(_ text: String, calculate: Bool = true) {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        calculation = calculate ? Calculator.result(for: trimmed) : nil
+    init(_ text: String, scope: LauncherScope = .all) {
+        self.text = text
+        self.scope = scope
+        tooLong = text.utf8.count > 1024
+        let trimmed = tooLong ? "" : text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let isPath = trimmed.hasPrefix("/") || trimmed.hasPrefix("~/") || trimmed == "~"
+        path = scope.searchesFiles && isPath ? trimmed : nil
+        calculation = scope == .all && path == nil && !trimmed.isEmpty ? Calculator.result(for: trimmed) : nil
         // Keep literal name matches for expressions such as dates, without
         // matching every file that happens to contain the individual operands.
         words = calculation == nil ? trimmed.split(whereSeparator: \.isWhitespace).map(String.init) : [trimmed]
@@ -204,7 +204,7 @@ struct LauncherQuery {
 
     /// Keep the original order within each rank (pins, recent windows, etc.).
     func ranked(_ hits: [SearchHit]) -> [SearchHit] {
-        guard !words.isEmpty else { return hits }
+        guard !hits.isEmpty, !words.isEmpty else { return hits }
         let phrase = words.joined(separator: " ")
         var buckets = Array(repeating: [SearchHit](), count: Rank.allCases.count)
         for hit in hits {
@@ -220,12 +220,11 @@ struct LauncherGroup {
 }
 
 struct LauncherIndex: Equatable {
-    let query: String
+    var query: LauncherQuery
     let entries: [Entry]
     let apps: [ApplicationItem]
     let pins: [TaskbarPin]
     var matches = FileMatches()
-    var scope: LauncherScope = .all
     var history = WindowHistory()
     var favorites: [URL] = []
     var showingDesktop = false
@@ -234,6 +233,7 @@ struct LauncherIndex: Equatable {
     /// Scan standard application locations and their subfolders, skipping bundle contents.
     @concurrent static func discover() async -> [ApplicationItem] { scan() }
 
+    // DirectoryEnumerator is synchronous, so iterate it off the main actor.
     private static func scan() -> [ApplicationItem] {
         let manager = FileManager.default
         let paths = [
@@ -271,31 +271,36 @@ struct LauncherIndex: Equatable {
         return found.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
-    func results() -> [SearchHit] { groups().flatMap(\.hits) }
-
     func groups() -> [LauncherGroup] {
-        guard query.utf8.count <= LauncherQuery.byteLimit else { return [] }
-        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let input = LauncherQuery(text, calculate: scope == .all)
+        guard !query.tooLong else { return [] }
+        let scope = query.scope
         var groups: [LauncherGroup] = []
         func add(_ title: String, _ hits: [SearchHit]) {
             if !hits.isEmpty { groups.append(LauncherGroup(title: title, hits: hits)) }
         }
 
-        if LauncherQuery.isPath(text), scope.searchesFiles {
+        if query.path != nil {
             add("Folders", matches.folders.map(SearchHit.folder))
             add("Files", matches.files.map(SearchHit.file))
             return groups
         }
 
-        let ordered = history.ordered(entries)
-        let windows = ordered.map(SearchHit.window)
+        func addFiles() {
+            let found = query.searchesFiles ? matches : FileMatches()
+            var paths = Set<String>()
+            let folders = (favorites + found.folders).filter { paths.insert($0.path).inserted }
+            add(query.words.isEmpty ? "Favorite Folders" : "Folders", query.ranked(folders.map(SearchHit.folder)))
+            add("Files", query.ranked(found.files.map(SearchHit.file)))
+        }
+
         let windowTitle = trusted ? "Windows" : "Running"
-        if scope == .all && text.isEmpty {
-            let previous = ordered.first { !$0.active && history.recent.contains($0.id) }
-            if let previous { add("Switch back", [.window(previous)]) }
+        if scope == .all && query.words.isEmpty {
+            let ordered = history.ordered(entries)
             var shown = Set<Entry.ID>()
-            if let previous { shown.insert(previous.id) }
+            if let previous = ordered.first(where: { !$0.active && history.recent.contains($0.id) }) {
+                add("Switch back", [.window(previous)])
+                shown.insert(previous.id)
+            }
             let pinned = pins.compactMap { pin -> SearchHit? in
                 switch pin {
                 case .app(let item): return .application(item)
@@ -308,34 +313,32 @@ struct LauncherIndex: Equatable {
             }
             add("Pinned", pinned)
             add(windowTitle, ordered.filter { !shown.contains($0.id) }.map(SearchHit.window))
-            add("Favorite Folders", favorites.map(SearchHit.folder))
+            addFiles()
             return groups
         }
 
-        if let result = input.calculation { add("Result", [.calculation(result)]) }
-        var seen = Set<String>()
-        let applications = (pins.compactMap(\.application) + apps)
-            .filter { seen.insert($0.bundlePath).inserted }.map(SearchHit.application)
+        if let result = query.calculation { add("Result", [.calculation(result)]) }
+        var applications: [SearchHit] {
+            var seen = Set<String>()
+            return (pins.compactMap(\.application) + apps)
+                .filter { seen.insert($0.bundlePath).inserted }.map(SearchHit.application)
+        }
+        var windows: [SearchHit] { history.ordered(entries).map(SearchHit.window) }
         switch scope {
         case .all:
             // Exact app names win ties. A full window title beats a partial app name.
-            add(trusted ? "Apps & Windows" : "Applications", input.ranked(applications + windows))
-        case .windows: add(windowTitle, input.ranked(windows))
-        case .apps: add("Applications", input.ranked(applications))
+            add(trusted ? "Apps & Windows" : "Applications", query.ranked(applications + windows))
+        case .windows: add(windowTitle, query.ranked(windows))
+        case .apps: add("Applications", query.ranked(applications))
         case .files, .commands: break
         }
         if scope == .commands || scope == .all {
             let commands: [LauncherCommand] = [
                 showingDesktop ? .restore : .desktop, .settings, .shortcuts, .folders,
             ]
-            add("Commands", input.ranked(commands.map(SearchHit.command)))
+            add("Commands", query.ranked(commands.map(SearchHit.command)))
         }
-        if scope.searchesFiles {
-            var paths: Set<String> = []
-            let folders = (favorites + matches.folders).filter { paths.insert($0.path).inserted }
-            add(text.isEmpty ? "Favorite Folders" : "Folders", input.ranked(folders.map(SearchHit.folder)))
-            add("Files", input.ranked(matches.files.map(SearchHit.file)))
-        }
+        if scope.searchesFiles { addFiles() }
         return groups
     }
 }

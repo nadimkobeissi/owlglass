@@ -226,7 +226,8 @@ function setupTimer(timers, clock, toggle, status) {
 function setupAgenda(panel, status) {
   function offset(day, days) {
     const date = new Date(day);
-    return date.setDate(date.getDate() + days);
+    date.setDate(date.getDate() + days);
+    return date.setHours(0, 0, 0, 0);
   }
   function shortDate(day) {
     return new Date(day).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -315,6 +316,7 @@ function setupAgenda(panel, status) {
 
   const locale = new Intl.Locale(navigator.language);
   const firstDay = (locale.getWeekInfo?.() || locale.weekInfo)?.firstDay ?? 7;
+  const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   function showCalendar() {
     const date = new Date(selected);
     const year = date.getFullYear();
@@ -331,13 +333,15 @@ function setupAgenda(panel, status) {
     next.setAttribute('aria-label', expanded ? 'Next month' : 'Next week');
 
     days.replaceChildren();
-    for (let i = 0; i < 7; i++) {
-      const value = new Date(offset(start, i - leading));
-      days.append(element('span', value.toLocaleDateString('en', { weekday: 'short' })));
-    }
+    for (let i = 0; i < 7; i++) days.append(element('span', weekdays[(firstDay + i) % 7]));
     for (let i = 0; i < count; i++) {
       const day = offset(start, i - leading);
       const value = new Date(day);
+      // A time zone can skip a whole date. Leave its weekday column empty.
+      if (value.getDay() !== (firstDay + i) % 7) {
+        days.append(element('span', ''));
+        continue;
+      }
       const button = element('button', value.getDate());
       button.setAttribute('aria-label', value.toLocaleDateString('en-US', { dateStyle: 'full' }));
       button.setAttribute('aria-pressed', day === selected);
@@ -374,7 +378,8 @@ function setupAgenda(panel, status) {
       const date = new Date(selected);
       const m = date.getMonth() + direction;
       const last = new Date(date.getFullYear(), m + 1, 0).getDate();
-      selected = date.setMonth(m, Math.min(date.getDate(), last));
+      date.setMonth(m, Math.min(date.getDate(), last));
+      selected = date.setHours(0, 0, 0, 0);
     } else {
       selected = offset(selected, 7 * direction);
     }

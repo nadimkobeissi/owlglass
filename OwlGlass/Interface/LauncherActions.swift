@@ -17,9 +17,9 @@ struct LauncherActions: View {
             EntryMenu(entry: entry, app: app, destination: state.display)
         case .application(let item):
             open
-            PinButton(preferences: app.preferences, url: item.url)
+            PinButton(preferences: app.preferences, pin: .app(item))
             reveal
-            if let running = app.desktop.apps.first(where: { $0.url?.applicationPath == item.bundlePath }),
+            if let running = app.desktop.apps.first(where: { $0.item?.bundlePath == item.bundlePath }),
                 running.url?.lastPathComponent != "Finder.app"
             {
                 Divider()
@@ -98,11 +98,15 @@ private struct OpenWithMenu: View {
 }
 
 extension OwlGlassController {
-    func open(_ url: URL, with handler: URL) {
+    func open(_ url: URL, with handler: URL? = nil) {
         dismissPopup()
         Task {
             do {
-                _ = try await NSWorkspace.shared.open([url], withApplicationAt: handler, configuration: .init())
+                if let handler {
+                    _ = try await NSWorkspace.shared.open([url], withApplicationAt: handler, configuration: .init())
+                } else {
+                    _ = try await NSWorkspace.shared.open(url, configuration: .init())
+                }
             } catch {
                 NSApp.presentError(error)
             }

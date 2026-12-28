@@ -67,6 +67,46 @@ struct AgendaTests {
         #expect(month.range.end == day(7, month: 6))
     }
 
+    @Test func weekStartingAtOneAMKeepsAllSevenDays() throws {
+        var local = calendar
+        local.firstWeekday = 1
+        local.timeZone = try #require(TimeZone(identifier: "America/Santiago"))
+        let monday = try #require(local.date(from: DateComponents(year: 2024, month: 9, day: 9)))
+        let page = CalendarPage(day: monday, expanded: false, calendar: local)
+        #expect(page.days.compactMap { $0?.start }.map { local.component(.day, from: $0) } == Array(8...14))
+        #expect(page.days[0]?.duration == 23.0 * 3600)
+        let event = try AgendaEntry("Sunday", on: page.range.start, calendar: local)
+        #expect(event.eventEnd(in: local) == monday)
+        let schedule = CalendarSchedule(
+            page: page,
+            events: [
+                appointment("Early", from: monday, to: monday.addingTimeInterval(900))
+            ])
+        #expect(schedule[monday].map(\.title) == ["Early"])
+        #expect(schedule[page.range.start].isEmpty)
+    }
+
+    @Test func skippedDateKeepsItsWeekdayColumnEmpty() throws {
+        var local = calendar
+        local.timeZone = try #require(TimeZone(identifier: "Pacific/Apia"))
+        let saturday = try #require(local.date(from: DateComponents(year: 2011, month: 12, day: 31)))
+        let page = CalendarPage(day: saturday, expanded: false, calendar: local)
+        #expect(page.days.count == 7)
+        #expect(page.days[4] == nil)
+        #expect(page.days[5]?.start == saturday)
+        #expect(page.days[6]?.start == local.date(from: DateComponents(year: 2012, month: 1, day: 1)))
+    }
+
+    @Test func monthEndingAfterLateNightClockChange() throws {
+        var local = calendar
+        local.timeZone = try #require(TimeZone(identifier: "America/Nuuk"))
+        let march = try #require(local.date(from: DateComponents(year: 2024, month: 3, day: 31)))
+        let page = CalendarPage(day: march, expanded: true, calendar: local)
+        #expect(page.days.count == 35)
+        #expect(page.range.start == local.date(from: DateComponents(year: 2024, month: 2, day: 26)))
+        #expect(page.range.end == local.date(from: DateComponents(year: 2024, month: 4, day: 1)))
+    }
+
     @Test func scheduleIncludesOverlapsAndOrdersAllDayFirst() {
         let page = CalendarPage(day: day(29), expanded: false, calendar: calendar)
         let events = [
@@ -78,7 +118,7 @@ struct AgendaTests {
             appointment("At midnight", from: day(29), to: day(29)),
             appointment("Next week", from: day(30), to: day(31)),
         ]
-        let schedule = CalendarSchedule(page: page, events: events, calendar: calendar)
+        let schedule = CalendarSchedule(page: page, events: events)
         #expect(schedule.includes(day(23)))
         #expect(schedule.includes(day(30).addingTimeInterval(-1)))
         #expect(!schedule.includes(day(30)))
@@ -102,7 +142,7 @@ struct AgendaTests {
             appointment("D", from: day(29), to: day(30)),
             appointment("E", from: day(29), to: day(30), source: fourth),
         ]
-        let schedule = CalendarSchedule(page: page, events: events, calendar: calendar)
+        let schedule = CalendarSchedule(page: page, events: events)
         let markers = schedule.markers(on: day(29))
         #expect(markers.map(\.id) == ["1", "2", "home"])
         #expect(markers.map(\.color) == [coral, blue, nil])
@@ -305,6 +345,15 @@ struct PlaybackTests {
         #expect(state.track?.duration == 0 && state.track?.artwork == nil)
         let sought = state.apply(.seek(5))
         #expect(!sought)
+    }
+
+    @Test func lateDurationKeepsTheOriginalPlayhead() {
+        var state = PlaybackState()
+        state.receive(snapshot(42, duration: 0), at: start)
+        state.receive(snapshot(42, duration: 0), at: start.addingTimeInterval(1))
+        let now = start.addingTimeInterval(2)
+        state.receive(snapshot(42), at: now)
+        #expect(state.track?.position(at: now) == 44)
     }
 
     @Test func repeatedTimestampsAndMissingPositionsPreserveProgress() throws {

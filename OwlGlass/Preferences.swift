@@ -20,51 +20,31 @@ final class Preferences {
     var numberShortcuts: Bool { didSet { defaults.set(numberShortcuts, forKey: "numberShortcuts") } }
     var pinList: PinList {
         didSet {
-            let paths = pinList.applications.map { $0.url.path }
-            if oldValue.applications.map({ $0.url.path }) != paths { defaults.set(paths, forKey: "pins") }
+            let paths = pinList.applications.map(\.url.path)
+            if oldValue.applications.map(\.url.path) != paths { defaults.set(paths, forKey: "pins") }
         }
     }
-    var pins: [ApplicationItem] { pinList.applications }
     var favoriteFolders: [URL] {
         didSet { defaults.set(favoriteFolders.map(\.path), forKey: "favoriteFolders") }
     }
 
     init() {
-        let saved = UserDefaults.standard
-        favoriteFolders = (saved.stringArray(forKey: "favoriteFolders") ?? []).map {
+        favoriteFolders = (defaults.stringArray(forKey: "favoriteFolders") ?? []).map {
             URL(filePath: $0, directoryHint: .isDirectory)
         }
-        mode = DisplayMode(rawValue: saved.string(forKey: "mode") ?? "") ?? .separate
-        density = Density(rawValue: saved.string(forKey: "density") ?? "") ?? .standard
-        appearance = Appearance(rawValue: saved.string(forKey: "appearance") ?? "") ?? .system
-        titles = saved.object(forKey: "titles") as? Bool ?? true
-        clock = saved.object(forKey: "clock") as? Bool ?? true
-        thumbnails = saved.bool(forKey: "thumbnails")
-        snapEdges = saved.object(forKey: "snapEdges") as? Bool ?? true
-        smartGrouping = saved.object(forKey: "smartGrouping") as? Bool ?? true
-        minimizeButtons = saved.object(forKey: "minimizeButtons") as? Bool ?? true
-        numberShortcuts = saved.object(forKey: "numberShortcuts") as? Bool ?? true
+        mode = DisplayMode(rawValue: defaults.string(forKey: "mode") ?? "") ?? .separate
+        density = Density(rawValue: defaults.string(forKey: "density") ?? "") ?? .standard
+        appearance = Appearance(rawValue: defaults.string(forKey: "appearance") ?? "") ?? .system
+        titles = defaults.object(forKey: "titles") as? Bool ?? true
+        clock = defaults.object(forKey: "clock") as? Bool ?? true
+        thumbnails = defaults.bool(forKey: "thumbnails")
+        snapEdges = defaults.object(forKey: "snapEdges") as? Bool ?? true
+        smartGrouping = defaults.object(forKey: "smartGrouping") as? Bool ?? true
+        minimizeButtons = defaults.object(forKey: "minimizeButtons") as? Bool ?? true
+        numberShortcuts = defaults.object(forKey: "numberShortcuts") as? Bool ?? true
         pinList = PinList(
-            applications: (saved.stringArray(forKey: "pins") ?? []).map {
+            applications: (defaults.stringArray(forKey: "pins") ?? []).map {
                 ApplicationItem(url: URL(filePath: $0))
             })
-    }
-
-    func isPinned(_ url: URL) -> Bool { pinList.contains(.app(url)) }
-
-    func togglePin(_ url: URL) {
-        if isPinned(url) {
-            pinList.remove(.app(url))
-        } else {
-            pinList.place(.app(ApplicationItem(url: url)), before: pinList.order.first?.id)
-        }
-    }
-
-    func toggleWindow(_ id: UUID) {
-        if pinList.contains(.window(id)) {
-            pinList.remove(.window(id))
-        } else {
-            pinList.place(.window(id), before: pinList.order.first?.id)
-        }
     }
 }

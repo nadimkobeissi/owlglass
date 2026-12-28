@@ -168,6 +168,26 @@ struct TrackingTests {
 
 @Suite("Taskbar layout")
 struct LayoutTests {
+    @Test func displayModesPreserveOrderAndKeepEmptyTaskbars() {
+        let screens = (0..<3).map { index in
+            let rect = CGRect(x: index * 1200, y: 0, width: 1200, height: 900)
+            return Display(id: UInt32(index), frame: rect, visible: rect, primaryTop: 900)
+        }
+        var moved = window()
+        moved.frame = frame.offsetBy(dx: 1200, dy: 0)
+        let first = Entry(app: editor, window: window(), active: false)
+        let other = Entry(app: editor, window: moved, active: true)
+        let last = Entry(app: editor, window: window(), active: false)
+        let all = [first, other, last]
+        func rows(_ mode: DisplayMode, trusted: Bool = true) -> [[Entry]] {
+            mode.rows(on: screens, buttons: all, trusted: trusted).map(\.1)
+        }
+        #expect(rows(.separate) == [[first, last], [other], []])
+        #expect(rows(.separate, trusted: false) == [all, all, all])
+        #expect(rows(.mirror) == [all, all, all])
+        #expect(rows(.primary) == [all])
+    }
+
     @Test(arguments: [320, 400, 800, 1440])
     func spansTheDisplayEvenWhenCrowded(width: Int) {
         let screen = CGRect(x: -900, y: 85, width: width, height: 800)
@@ -190,7 +210,7 @@ struct SearchTests {
 
     @Test func multiWordSearchAcrossWindowTitleAndApp() {
         let item = Entry(app: editor, window: window("Café plan"), active: false)
-        let results = LauncherIndex(query: "  edit CAFE ", entries: [item], apps: [preview], pins: []).results()
+        let results = LauncherIndex(query: .init("  edit CAFE "), entries: [item], apps: [preview], pins: []).results()
         #expect(results == [.window(item)])
     }
 
@@ -200,11 +220,11 @@ struct SearchTests {
         let file = URL(filePath: "/Items/View")
         let second = URL(filePath: "/Downloads/View")
         let matches = FileMatches(folders: [folder, prefix], files: [file, second])
-        let index = LauncherIndex(query: "view", entries: [], apps: [preview], pins: [.app(preview)], matches: matches)
+        let index = LauncherIndex(
+            query: .init("view"), entries: [], apps: [preview], pins: [.app(preview)], matches: matches)
         let hits = index.results()
         #expect(hits == [.application(preview), .folder(prefix), .folder(folder), .file(file), .file(second)])
         #expect(Set(hits.map(\.id)).count == 5)
-        #expect(hits.dropFirst().allSatisfy { $0.appURL == nil })
         #expect(hits.last?.subtitle == "/Downloads")
     }
 
@@ -213,7 +233,7 @@ struct SearchTests {
         let matches = FileMatches(files: [file])
         let item = Entry(app: editor, window: window("Plan"), active: true)
         func search(_ text: String) -> [SearchHit] {
-            LauncherIndex(query: text, entries: [item], apps: [preview], pins: [], matches: matches).results()
+            LauncherIndex(query: .init(text), entries: [item], apps: [preview], pins: [], matches: matches).results()
         }
         #expect(search("  ") == [.window(item)])
         #expect(search("Preview") == [.application(preview)])
@@ -235,7 +255,8 @@ struct SearchTests {
 
     @Test func calculationLeadsMatchingNames() {
         let file = URL(filePath: "/Items/1+1.pdf")
-        let index = LauncherIndex(query: "1+1", entries: [], apps: [], pins: [], matches: FileMatches(files: [file]))
+        let index = LauncherIndex(
+            query: .init("1+1"), entries: [], apps: [], pins: [], matches: FileMatches(files: [file]))
         #expect(index.results() == [.calculation("2"), .file(file)])
         #expect(LauncherQuery(" 1 + 1 ").words == ["1 + 1"])
     }
@@ -252,6 +273,17 @@ struct SearchTests {
             #expect(Calculator.result(for: text, locale: english) == expected)
         }
         #expect(Calculator.result(for: "1,5 / 2", locale: Locale(identifier: "fr_FR")) == "0,75")
+    }
+
+    @Test func repeatingFractionsCancelWithoutLosingSmallResults() {
+        let english = Locale(identifier: "en_US")
+        for expression in ["1/3*3-1", "1/6+1/3-1/2", "(3/7)^2*49-9", "(1/3)%*300-1", "3^-1*3-1"] {
+            #expect(Calculator.result(for: expression, locale: english) == "0")
+        }
+        #expect(Calculator.result(for: "1/3*3-1+1e-40", locale: english) == "1E-40")
+        #expect(Calculator.result(for: "1/7^128", locale: english) == "6.721262825025122E-109")
+        #expect(Calculator.result(for: "1234567890/111111111111", locale: english) == "0.01111111101001111")
+        #expect(Calculator.result(for: "2.9E-59/-5E-125*-7.3E-68", locale: english) == "0.04234")
     }
 
     @Test func invalidOrUnrepresentableExpressionsStaySearchable() {
@@ -277,10 +309,10 @@ struct SearchTests {
         #expect(Calculator.result(for: nested) == "2")
         #expect(Calculator.result(for: String(repeating: "1+", count: 1000) + "1") == nil)
         let oversized = String(repeating: "a ", count: 100_000)
-        let index = LauncherIndex(query: oversized, entries: [], apps: [preview], pins: [])
+        let index = LauncherIndex(query: .init(oversized), entries: [], apps: [preview], pins: [])
         #expect(index.results().isEmpty)
         for text in [oversized, String(repeating: "one ", count: 33), "  \t\n"] {
-            let matches = await SpotlightSearch.matches(for: text)
+            let matches = await SpotlightSearch.matches(for: .init(text))
             #expect(matches == FileMatches())
         }
     }
@@ -388,6 +420,17 @@ struct WindowAreaTests {
         #expect(area.fit(fit) == nil)
     }
 
+    @Test func spanningWindowKeepsTheSideWithMoreRoomOnUnevenDisplays() throws {
+        let frame = CGRect(x: 1440, y: 300, width: 1440, height: 600)
+        let right = Display(id: 2, frame: frame, visible: frame, primaryTop: 900)
+        let area = WindowArea(displays: [main, right], barFrames: [mainBar, mainBar.offsetBy(dx: 1440, dy: 300)])
+        let above = try #require(area.fit(CGRect(x: 1200, y: 450, width: 400, height: 130)))
+        let below = try #require(area.fit(CGRect(x: 1200, y: 495, width: 400, height: 240)))
+        #expect(above.maxY == 542)
+        #expect(below.minY == 600)
+        #expect(area.fit(above) == nil && area.fit(below) == nil)
+    }
+
     @Test func stackedScreensUseQuartzCoordinates() throws {
         let upperRect = CGRect(x: 0, y: 900, width: 1440, height: 900)
         let upper = Display(id: 2, frame: upperRect, visible: upperRect, primaryTop: 900)
@@ -482,23 +525,6 @@ struct SnapTests {
 struct InteractionTests {
     let second = RunningApp(id: 43, name: "Reader", url: nil, hidden: false)
 
-    @Test func groupOnlyEnoughWindowsToFit() {
-        let a = Entry(app: editor, window: window("One"), active: false)
-        let b = Entry(app: second, window: window("Two"), active: false)
-        let c = Entry(app: editor, window: window("Three"), active: true)
-        let d = Entry(app: second, window: window("Four"), active: false)
-        let e = Entry(app: editor, window: window("Five"), active: false)
-        let all = [a, b, c, d, e]
-        #expect(TaskGroup.make(all, capacity: 5, enabled: true).count == 5)
-        #expect(TaskGroup.make(all, capacity: 2, enabled: false).count == 5)
-        let groups = TaskGroup.make(all, capacity: 3, enabled: true)
-        #expect(groups.map(\.entries) == [[a, c, e], [b], [d]])
-        #expect(groups.first?.preferred == c)
-        #expect(groups.first?.keyboardTarget == e)
-        let crowded = TaskGroup.make(all, capacity: 1, enabled: true)
-        #expect(crowded.map(\.entries) == [[a, c, e], [b, d]])
-    }
-
     @Test func desktopSkipsPreviouslyHiddenMinimizedAndFullScreen() {
         let a = Entry(app: editor, window: window(), active: false)
         let b = Entry(app: editor, window: window(), active: true)
@@ -548,6 +574,24 @@ struct PinTests {
             grouping: grouping, tasks: tasks, pinList: pins)
     }
 
+    @Test func groupOnlyEnoughWindowsToFit() {
+        let second = RunningApp(id: 43, name: "Reader", url: nil, hidden: false)
+        let a = Entry(app: editor, window: window("One"), active: false)
+        let b = Entry(app: second, window: window("Two"), active: false)
+        let c = Entry(app: editor, window: window("Three"), active: true)
+        let d = Entry(app: second, window: window("Four"), active: false)
+        let e = Entry(app: editor, window: window("Five"), active: false)
+        let all = [a, b, c, d, e]
+        #expect(contents(all, grouping: true).items.count == 5)
+        #expect(contents(all, width: 400).items.count == 5)
+        let groups = contents(all, width: 500, grouping: true).items.compactMap(\.group)
+        #expect(groups.map(\.entries) == [[a, c, e], [b], [d]])
+        #expect(groups.first?.preferred == c)
+        #expect(groups.first?.keyboardTarget == e)
+        let crowded = contents(all, width: 320, grouping: true).items.compactMap(\.group)
+        #expect(crowded.map(\.entries) == [[a, c, e], [b, d]])
+    }
+
     @Test func targetingAndReorderBothDirections() throws {
         let a = sample("A")
         let b = sample("B")
@@ -580,7 +624,7 @@ struct PinTests {
         let bar = contents([other, third, first, last, second], pins)
         #expect(
             bar.visible.map(\.id) == [
-                .task(first.id), .task(second.id), .pin(.app(b.url)), .task(third.id), .task(other.id), .task(last.id),
+                .task(first.id), .task(second.id), .pin(.app(b)), .task(third.id), .task(other.id), .task(last.id),
             ])
         #expect(bar.pins.compactMap { $0.pin?.application } == [a, a, b, c])
         #expect(bar.unpinned.flatMap(\.entries) == [other, last])
@@ -588,14 +632,14 @@ struct PinTests {
         #expect(bar.layout.count == 5)
         #expect(
             contents([third, second], pins).visible.map(\.id) == [
-                .task(second.id), .pin(.app(b.url)), .task(third.id),
+                .task(second.id), .pin(.app(b)), .task(third.id),
             ])
         let closed = contents([other, third], pins)
-        #expect(closed.visible.map(\.id) == [.pin(.app(a.url)), .pin(.app(b.url)), .task(third.id), .task(other.id)])
+        #expect(closed.visible.map(\.id) == [.pin(.app(a)), .pin(.app(b)), .task(third.id), .task(other.id)])
         let reopened = entry(a, pid: 4, title: "New")
         let restored = contents([other, third, reopened], PinList(applications: pins.applications))
         #expect(
-            restored.visible.map(\.id) == [.task(reopened.id), .pin(.app(b.url)), .task(third.id), .task(other.id)])
+            restored.visible.map(\.id) == [.task(reopened.id), .pin(.app(b)), .task(third.id), .task(other.id)])
     }
 
     @Test func matchesBundlePathIncludingAppFallbackButNeverJustName() {
@@ -611,7 +655,7 @@ struct PinTests {
         #expect(bar.visible.flatMap(\.entries) == [fallback, other])
         let minimized = Entry(app: running, window: window(minimized: true), active: false)
         #expect(contents([minimized], pins).pins.flatMap(\.entries) == [minimized])
-        #expect(contents([other], pins).pins.map(\.id) == [.pin(.app(a.url))])
+        #expect(contents([other], pins).pins.map(\.id) == [.pin(.app(a))])
     }
 
     @Test func symlinkedLauncherMatchesTheRunningBundleWithoutChangingTheSavedURL() throws {
@@ -625,11 +669,14 @@ struct PinTests {
         let shortcut = ApplicationItem(url: link, name: "Shortcut")
         let actual = ApplicationItem(url: target, name: "Actual")
         let running = entry(actual, pid: 1, title: "Document")
-        let pins = PinList(applications: [shortcut, actual])
+        var pins = PinList(applications: [shortcut, actual])
         #expect(pins.applications.map(\.url) == [link])
         #expect(contents([running], pins).visible.map(\.id) == [.task(running.id)])
-        let search = LauncherIndex(query: "", entries: [], apps: [actual], pins: pins.order)
+        let search = LauncherIndex(query: .init(""), entries: [], apps: [actual], pins: pins.order)
         #expect(search.results() == [.application(shortcut)])
+        #expect(pins.contains(.app(actual)))
+        pins.toggle(.app(actual))
+        #expect(pins.order.isEmpty)
     }
 
     @Test func exactPinAndAppPinNeverDuplicateAWindowOrItsLauncher() throws {
@@ -638,9 +685,9 @@ struct PinTests {
         let id = try #require(one.window?.id)
         var pins = PinList(applications: [a, b])
         pins.place(.window(id), before: nil)
-        #expect(contents([one, two], pins).visible.map(\.id) == [.task(two.id), .pin(.app(b.url)), .pin(.window(id))])
-        #expect(contents([one], pins).visible.map(\.id) == [.pin(.app(b.url)), .pin(.window(id))])
-        #expect(contents([], pins).visible.map(\.id) == [.pin(.app(a.url)), .pin(.app(b.url))])
+        #expect(contents([one, two], pins).visible.map(\.id) == [.task(two.id), .pin(.app(b)), .pin(.window(id))])
+        #expect(contents([one], pins).visible.map(\.id) == [.pin(.app(b)), .pin(.window(id))])
+        #expect(contents([], pins).visible.map(\.id) == [.pin(.app(a)), .pin(.app(b))])
     }
 
     @Test func mixedPinsHitTestAndMoveAsOneApp() {
@@ -675,7 +722,7 @@ struct PinTests {
         #expect(group.entries == siblings + [active])
         #expect(group.preferred == active)
         #expect(group.keyboardTarget == siblings.first)
-        #expect(grouped.visible.map(\.id) == [.task(group.id), .pin(.app(b.url)), .task(other.id), .task(plain.id)])
+        #expect(grouped.visible.map(\.id) == [.task(group.id), .pin(.app(b)), .task(other.id), .task(plain.id)])
         #expect(grouped.more.isEmpty)
         let crowded = contents(entries, pins, width: 580)
         #expect(!crowded.more.isEmpty)
@@ -696,8 +743,8 @@ struct PinTests {
         #expect(bar.layout.pinOverflow)
         #expect(bar.pins.flatMap(\.entries) == [first, second])
         #expect(bar.unpinned.flatMap(\.entries) == [last])
-        #expect(bar.pinAnchor(at: bar.pins.count) == .app(c.url))
-        #expect(bar.morePins.last?.id == .app(c.url))
+        #expect(bar.pinAnchor(at: bar.pins.count) == .app(c))
+        #expect(bar.morePins.last?.id == .app(c))
         #expect(bar.hit(CGPoint(x: bar.pinX(bar.pins.count) + 10, y: 20)) == nil)
         #expect(bar.hit(CGPoint(x: bar.taskX(0) + 10, y: 20)) == .task(last.id))
     }
@@ -753,17 +800,19 @@ struct PinTests {
     }
 
     @Test func persistentOrderExcludesWindowPinsAndDeduplicatesApps() {
-        let first = ApplicationItem(url: URL(filePath: "/Tmp/One.app"), name: "One")
-        let last = ApplicationItem(url: URL(filePath: "/Tmp/Two.app"), name: "Two")
         let id = UUID()
-        var list = PinList(applications: [first, first, last])
-        list.place(.window(id), before: .app(last.url))
-        list.place(.app(last), before: .app(first.url))
-        #expect(list.applications == [last, first])
-        #expect(list.order.map(\.id) == [.app(last.url), .app(first.url), .window(id)])
+        var list = PinList(applications: [a, a, b])
+        list.toggle(.window(id))
+        #expect(list.order == [.window(id), .app(a), .app(b)])
+        list.place(.window(id), before: .app(b))
+        list.place(.app(b), before: .app(a))
+        #expect(list.applications == [b, a])
+        #expect(list.order.map(\.id) == [.app(b), .app(a), .window(id)])
         list.place(.window(id), before: .window(id))
         #expect(list.order.count == 3)
         #expect(PinList(applications: list.applications).windowIDs.isEmpty)
+        list.toggle(.window(id))
+        #expect(list.order == [.app(b), .app(a)])
     }
 
     @Test func overflowAndVisibleButtonsDoNotLosePinsOrWindows() {

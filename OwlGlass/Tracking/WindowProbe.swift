@@ -7,8 +7,8 @@ import Foundation
 private let windowAttributes = [
     kAXRoleAttribute, kAXSubroleAttribute, kAXTitleAttribute, kAXMinimizedAttribute,
     kAXPositionAttribute, kAXSizeAttribute, kAXCloseButtonAttribute, kAXMainAttribute, "AXFullScreen",
-    kAXMinimizeButtonAttribute,
 ]
+private let windowAttributesWithButton = windowAttributes + [kAXMinimizeButtonAttribute]
 
 extension AXUIElement {
     fileprivate func attribute(_ name: String) -> CFTypeRef? {
@@ -58,6 +58,15 @@ extension AXUIElement {
     fileprivate func buttonBounds() -> CGRect? {
         guard let values = attributes([kAXPositionAttribute, kAXSizeAttribute, kAXEnabledAttribute]),
             values[2] as? Bool == true
+        else { return nil }
+        return frameOfWindow(position: values[0], size: values[1])
+    }
+
+    fileprivate var movableFrame: CGRect? {
+        guard
+            let values = attributes([
+                kAXPositionAttribute, kAXSizeAttribute, kAXRoleAttribute, kAXMinimizedAttribute, "AXFullScreen",
+            ]), values[2] as? String == kAXWindowRole, values[3] as? Bool != true, values[4] as? Bool != true
         else { return nil }
         return frameOfWindow(position: values[0], size: values[1])
     }
@@ -199,6 +208,8 @@ actor WindowProbe {
         let reconnecting = observer == nil
         listen()
         let focused = windows.isEmpty || selective != nil ? nil : app.element(kAXFocusedWindowAttribute)
+        let readButtons = trackMinimizeButtons && !owner.hidden
+        let names = readButtons ? windowAttributesWithButton : windowAttributes
         var next: [(element: AXUIElement, info: WindowInfo)] = []
         next.reserveCapacity(windows.count)
         for (index, element) in windows.enumerated() {
@@ -210,7 +221,7 @@ actor WindowProbe {
                 continue
             }
             AXUIElementSetMessagingTimeout(element, 0.25)
-            guard let attributes = element.attributes(windowAttributes), let role = attributes[0] as? String else {
+            guard let attributes = element.attributes(names), let role = attributes[0] as? String else {
                 if let previous { next.append((element, previous)) }
                 continue
             }
@@ -272,7 +283,7 @@ actor WindowProbe {
                 corrections[info.id] = nil
             }
             // Read the hit target at its corrected position.
-            if trackMinimizeButtons, !minimized, !owner.hidden, !fullScreen,
+            if readButtons, !minimized, !fullScreen,
                 CFGetTypeID(attributes[9]) == AXUIElementGetTypeID()
             {
                 info.minimizeButton = (attributes[9] as! AXUIElement).buttonBounds()
@@ -298,16 +309,12 @@ actor WindowProbe {
     }
 
     func currentFrame(of id: UUID) -> CGRect? {
-        guard let element = tracked.first(where: { $0.info.id == id })?.element,
-            let attributes = element.attributes(windowAttributes),
-            attributes[3] as? Bool != true, attributes[8] as? Bool != true
-        else { return nil }
-        return frameOfWindow(position: attributes[4], size: attributes[5])
+        tracked.first { $0.info.id == id }?.element.movableFrame
     }
 
     func move(_ id: UUID, to display: Display.ID, in area: WindowArea) -> Bool {
         guard let element = tracked.first(where: { $0.info.id == id })?.element,
-            let current = currentFrame(of: id), let target = area.moved(current, to: display)
+            let current = element.movableFrame, let target = area.moved(current, to: display)
         else { return false }
         return place(element, from: current, to: target, in: area)
     }
@@ -319,10 +326,7 @@ actor WindowProbe {
         } else {
             element = app.element(kAXFocusedWindowAttribute)
         }
-        guard let element, let values = element.attributes(windowAttributes),
-            values[0] as? String == kAXWindowRole,
-            values[3] as? Bool != true, values[8] as? Bool != true,
-            let current = frameOfWindow(position: values[4], size: values[5]),
+        guard let element, let current = element.movableFrame,
             let screen = display ?? Display.bestMatch(current, in: area.displays),
             let target = area.target(position, displayID: screen)
         else { return false }
@@ -345,11 +349,11 @@ actor WindowProbe {
     /// minimized state while its windows are already off screen. Restore
     /// the app even if the request times out or the window closes.
     private func changeVisibility(_ window: AXUIElement, id: UUID, minimizing: Bool) async -> Bool {
-        guard !changingVisibility, let attributes = window.attributes(windowAttributes),
-            attributes[8] as? Bool != true
+        guard !changingVisibility, let attributes = window.attributes([kAXMinimizedAttribute, "AXFullScreen"]),
+            attributes[1] as? Bool != true
         else { return false }
         let wasHidden = app.attribute(kAXHiddenAttribute) as? Bool == true
-        let isMinimized = attributes[3] as? Bool == true
+        let isMinimized = attributes[0] as? Bool == true
         guard isMinimized != minimizing else { return true }
         changingVisibility = true
         defer { changingVisibility = false }

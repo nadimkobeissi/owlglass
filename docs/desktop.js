@@ -1,4 +1,4 @@
-// The two windows framing the headline become part of the working desktop.
+// The two Finder windows in the introduction become part of the working desktop.
 // Reuse the taskbar's window titles, artwork and thumbnail contents.
 function setupDesktop(hero, tasks, windowContent, activate, closePopups, desktopChanged) {
   const desktop = hero.querySelector('#desktop');
@@ -9,7 +9,7 @@ function setupDesktop(hero, tasks, windowContent, activate, closePopups, desktop
   const start = hero.querySelector('.try-demo');
   const exit = hero.querySelector('.leave-demo');
   const frames = new Map();
-  const featured = new Set(['posters', 'browser']);
+  const folders = tasks.filter(task => task.dataset.app === 'Finder');
   const models = new Map();
   let selected;
   let layer = 0;
@@ -33,7 +33,6 @@ function setupDesktop(hero, tasks, windowContent, activate, closePopups, desktop
     const shape = sheet.querySelector('.trefoil');
     if (shape) models.set(frame, shape);
     frame.append(bar, icon, sheet);
-    frame.hidden = !featured.has(task.dataset.window);
     task.dataset.slot = index + 1;
     desktop.append(frame);
     frames.set(task, frame);
@@ -57,6 +56,17 @@ function setupDesktop(hero, tasks, windowContent, activate, closePopups, desktop
         offset: event.clientY - rect.top
       };
     });
+  }
+
+  // Keep the front window in sync with the underline, even before entering the demo.
+  function showStack() {
+    const active = tasks.find(task => task.getAttribute('aria-pressed') === 'true');
+    const order = new Set([active, ...folders, ...tasks]);
+    const [front, back] = [...order].filter(task => task && !task.hidden && !task.classList.contains('minimized'));
+    for (const [task, frame] of frames) {
+      frame.hidden = task !== front && task !== back;
+      frame.classList.toggle('front', task === front);
+    }
   }
 
   function onDrag(event) {
@@ -103,7 +113,7 @@ function setupDesktop(hero, tasks, windowContent, activate, closePopups, desktop
   function select(task, minimize) {
     const frame = frames.get(task);
     if (exit.hidden) {
-      if (featured.has(task.dataset.window)) frame.hidden = false;
+      showStack();
       return;
     }
     selected?.classList.remove('front');
@@ -126,8 +136,8 @@ function setupDesktop(hero, tasks, windowContent, activate, closePopups, desktop
     hero.classList.add('playing');
     hero.scrollIntoView({ block: 'start', behavior: 'instant' });
     for (const [item, frame] of frames) {
+      frame.classList.remove('front');
       item.setAttribute('aria-keyshortcuts', 'Alt+' + item.dataset.slot);
-      if (!frame.hidden && !item.hidden) item.classList.remove('minimized');
     }
     activate(task, false, false);
     selected.querySelector('.titlebar').focus({ preventScroll: true });
@@ -147,9 +157,9 @@ function setupDesktop(hero, tasks, windowContent, activate, closePopups, desktop
       frame.style.removeProperty('--y');
       frame.style.removeProperty('z-index');
       delete frame.dataset.position;
-      frame.hidden = task.hidden || !featured.has(task.dataset.window);
       task.removeAttribute('aria-keyshortcuts');
     }
+    showStack();
     start.focus({ preventScroll: true });
   }
 
@@ -172,6 +182,7 @@ function setupDesktop(hero, tasks, windowContent, activate, closePopups, desktop
   }
 
   tasks.forEach(createFrame);
+  showStack();
   desktop.addEventListener('pointermove', onDrag);
   desktop.addEventListener('pointerup', endDrag);
   desktop.addEventListener('pointercancel', endDrag);
@@ -207,8 +218,9 @@ function setupDesktop(hero, tasks, windowContent, activate, closePopups, desktop
         selected = null;
         showDesktop(false);
       }
-      if (!exit.hidden || task.hidden) frame.hidden = true;
+      frame.hidden = true;
       task.setAttribute('aria-pressed', 'false');
+      if (exit.hidden) showStack();
     },
     toggleDesktop() {
       if (exit.hidden) enter(initialTask());

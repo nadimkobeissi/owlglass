@@ -55,6 +55,17 @@ struct UpgradeTests {
         #expect(defaults.persistentDomain(forName: legacy)?["pins"] as? [String] == pins)
     }
 
+    @Test func refusesRedirectedDockLock() throws {
+        let files = FileManager.default
+        let folder = files.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try files.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? files.removeItem(at: folder) }
+        let target = folder.appending(path: "other")
+        try files.createSymbolicLink(at: folder.appending(path: "Dock.lock"), withDestinationURL: target)
+        #expect(throws: POSIXError.self) { _ = try DockSettings.acquireLock(in: folder) }
+        #expect(!files.fileExists(atPath: target.path))
+    }
+
     @Test func recoversInterruptedDockSessionAndRespectsExclusiveOwner() throws {
         let files = FileManager.default
         let support = files.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)

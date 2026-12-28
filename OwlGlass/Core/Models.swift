@@ -17,8 +17,16 @@ struct WindowInfo: Identifiable, Equatable, Sendable {
 struct RunningApp: Identifiable, Equatable, Sendable {
     let id: pid_t
     let name: String
-    let url: URL?
+    let item: ApplicationItem?
     let hidden: Bool
+    var url: URL? { item?.url }
+
+    init(id: pid_t, name: String, url: URL?, hidden: Bool) {
+        self.id = id
+        self.name = name
+        self.hidden = hidden
+        item = url.map { ApplicationItem(url: $0, name: name) }
+    }
 }
 
 struct Entry: Identifiable, Equatable, Sendable {
@@ -72,7 +80,7 @@ struct Display: Identifiable, Equatable, Sendable {
     var quartz: CGRect { frame.flipped(primaryTop: primaryTop) }
 
     static func bestMatch(_ rect: CGRect?, in displays: [Display]) -> UInt32? {
-        guard let rect else { return displays.first?.id }
+        guard displays.count > 1, let rect else { return displays.first?.id }
         func overlap(_ display: Display) -> CGFloat {
             let area = display.quartz.intersection(rect)
             return area.isNull ? 0 : area.width * area.height
@@ -85,6 +93,14 @@ enum DisplayMode: String, CaseIterable {
     case separate = "Windows on each display"
     case mirror = "All windows on every display"
     case primary = "Main display only"
+
+    func rows(on screens: [Display], buttons: [Entry], trusted: Bool) -> [(Display, [Entry])] {
+        if self == .primary { return screens.prefix(1).map { ($0, buttons) } }
+        guard self == .separate, trusted, screens.count > 1 else { return screens.map { ($0, buttons) } }
+        // Assign each window once and preserve the taskbar order within each display.
+        let byDisplay = Dictionary(grouping: buttons) { Display.bestMatch($0.window?.frame, in: screens) }
+        return screens.map { ($0, byDisplay[$0.id] ?? []) }
+    }
 }
 
 enum Density: String, CaseIterable {
@@ -132,12 +148,6 @@ enum Appearance: String, CaseIterable {
     case dark = "Dark"
 }
 
-extension URL {
-    // macOS can launch a bundle through a symlink (e.g. /Applications/Safari.app)
-    // and report the resolved path for the running process.
-    var applicationPath: String { resolvingSymlinksInPath().standardizedFileURL.path }
-}
-
 struct ApplicationItem: Equatable, Sendable {
     let url: URL
     let name: String
@@ -145,7 +155,9 @@ struct ApplicationItem: Equatable, Sendable {
 
     init(url: URL, name: String? = nil) {
         self.url = url
-        bundlePath = url.applicationPath
+        // A pin can use a symlink while the running process reports its target.
+        // Resolve once, outside layout and menu rendering.
+        bundlePath = url.resolvingSymlinksInPath().standardizedFileURL.path
         if let name {
             self.name = name
             return

@@ -29,10 +29,11 @@ final class DockSession {
             }
         }
         do {
+            // Queue the handshake while we still own both ends of the pipe.
+            try pipe.fileHandleForWriting.write(contentsOf: Data("start\n".utf8))
             try child.run()
             process = child
             input = pipe.fileHandleForWriting
-            try pipe.fileHandleForWriting.write(contentsOf: Data("start\n".utf8))
         } catch {
             failed = true
             stop()
@@ -52,10 +53,8 @@ final class DockSession {
         do {
             let folder = URL.applicationSupportDirectory.appending(path: "OwlGlass", directoryHint: .isDirectory)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let lock = open(folder.appending(path: "Dock.lock").path, O_RDWR | O_CREAT, 0o600)
-            guard lock >= 0 else { return 1 }
-            defer { close(lock) }
-            guard flock(lock, LOCK_EX | LOCK_NB) == 0 else { return 1 }
+            let lock = try DockSettings.acquireLock(in: folder)
+            defer { try? lock.close() }
 
             // Keep the original values across a power loss or a killed helper.
             let backup = folder.appending(path: "Dock.plist")
@@ -70,37 +69,28 @@ final class DockSession {
                 try PropertyListEncoder().encode(original).write(to: backup, options: .atomic)
             }
 
-            var success = apply(.suppressed)
-            if success {
-                // A keyboard shortcut or a Dock relaunch can undo auto-hide.
-                // Recheck sparingly, stopping on failure instead of retrying a
-                // preference that may be managed by the system.
-                var pipe = pollfd(fd: STDIN_FILENO, events: Int16(POLLIN), revents: 0)
-                while true {
-                    let result = poll(&pipe, 1, 4_000)
-                    if result > 0 { break }
-                    if result < 0 {
-                        if errno == EINTR { continue }
-                        success = false
-                        break
-                    }
-                    if !apply(.suppressed) {
-                        success = false
-                        break
-                    }
-                }
-            }
-
-            if apply(readDock().restoring(original)) {
-                try FileManager.default.removeItem(at: backup)
-            } else {
-                return 1
-            }
+            let success = suppressUntilDisconnect()
+            guard apply(readDock().restoring(original)) else { return 1 }
+            try FileManager.default.removeItem(at: backup)
             return success ? 0 : 1
         } catch {
             NSLog("OwlGlass could not manage Dock preferences: %@", error.localizedDescription)
             return 1
         }
+    }
+
+    // A keyboard shortcut or a Dock relaunch can undo auto-hide. Recheck
+    // sparingly and stop on failure in case the preference is managed.
+    private static func suppressUntilDisconnect() -> Bool {
+        var pipe = pollfd(fd: STDIN_FILENO, events: Int16(POLLIN), revents: 0)
+        while apply(.suppressed) {
+            var result: Int32
+            repeat {
+                result = poll(&pipe, 1, 4_000)
+            } while result < 0 && errno == EINTR
+            if result != 0 { return result > 0 }
+        }
+        return false
     }
 
     private static let domain = "com.apple.dock" as CFString

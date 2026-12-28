@@ -27,11 +27,11 @@ struct CalendarCard: View {
     var body: some View {
         let page = CalendarPage(day: day, expanded: expanded, calendar: calendar)
         // Keep the selected day's list in place while switching between week and month.
-        let visible = access == .fullAccess && schedule?.includes(day) == true ? schedule : nil
+        let visible = access == .fullAccess && schedule?.includes(page.selected.start) == true ? schedule : nil
         VStack(spacing: 10) {
             CalendarGrid(day: $day, expanded: $expanded, page: page, schedule: visible)
             if access == .fullAccess {
-                agenda(visible)
+                agenda(visible, on: page.selected)
                 QuickAdd(
                     prompt: calendar.isDateInToday(day) ? "Add to today: Lunch 13:00" : "Add event: Lunch 13:00",
                     help:
@@ -69,7 +69,7 @@ struct CalendarCard: View {
             }
             let firstLoad = schedule == nil
             if refreshing { await store.refreshSources() }
-            let updated = await store.schedule(for: page, calendar: calendar)
+            let updated = await store.schedule(for: page)
             guard !Task.isCancelled else { return }
             refreshing = false
             schedule = updated
@@ -90,8 +90,7 @@ struct CalendarCard: View {
         }
     }
 
-    private func agenda(_ visible: CalendarSchedule?) -> some View {
-        let interval = calendar.dateInterval(of: .day, for: day)!
+    private func agenda(_ visible: CalendarSchedule?, on interval: DateInterval) -> some View {
         let items = visible?[interval.start] ?? []
         return VStack(spacing: 5) {
             HStack(spacing: 8) {
@@ -151,8 +150,9 @@ private struct CalendarGrid: View {
             navigation
             Grid(horizontalSpacing: 0, verticalSpacing: 3) {
                 GridRow {
-                    ForEach(page.days.prefix(7), id: \.self) { date in
-                        Text(date, format: .dateTime.weekday(.abbreviated))
+                    let labels = calendar.shortStandaloneWeekdaySymbols
+                    ForEach(0..<7, id: \.self) { offset in
+                        Text(labels[(calendar.firstWeekday - 1 + offset) % 7])
                             .font(.caption.weight(.medium)).lineLimit(1)
                             .foregroundStyle(Color.dashboardSecondary).frame(maxWidth: .infinity)
                     }
@@ -160,7 +160,11 @@ private struct CalendarGrid: View {
                 ForEach(0..<(page.days.count / 7), id: \.self) { week in
                     GridRow {
                         ForEach(0..<7, id: \.self) { offset in
-                            dayButton(page.days[week * 7 + offset])
+                            if let day = page.days[week * 7 + offset] {
+                                dayButton(day.start)
+                            } else {
+                                Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                            }
                         }
                     }
                 }

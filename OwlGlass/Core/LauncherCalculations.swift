@@ -67,12 +67,16 @@ extension Calculator {
         return "\(answer) \(target.symbol)"
     }
 
-    /// Use calendar days, including across daylight saving changes.
+    /// Resolve "today" locally, then do date-only arithmetic without clock changes.
     static func dateResult(_ text: String, now: Date = .now, timeZone: TimeZone = .current) -> String? {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
+        calendar.timeZone = .gmt
         func parse(_ input: Substring) -> Date? {
-            if input == "today" { return calendar.startOfDay(for: now) }
+            if input == "today" {
+                var local = calendar
+                local.timeZone = timeZone
+                return calendar.date(from: local.dateComponents([.year, .month, .day], from: now))
+            }
             let parts = input.split(separator: "-").compactMap { Int($0) }
             guard parts.count == 3, parts[0] > 0 else { return nil }
             let components = DateComponents(year: parts[0], month: parts[1], day: parts[2])
@@ -85,7 +89,7 @@ extension Calculator {
         {
             return "\(days) \(abs(days) == 1 ? "day" : "days")"
         }
-        guard let m = text.wholeMatch(of: /(today|\d{4}-\d\d-\d\d)\s*([+−-])\s*(\d{1,5})\s*(day|week|month|year)s?/),
+        guard let m = text.wholeMatch(of: /(today|\d{4}-\d\d-\d\d)\s*([+-])\s*(\d{1,5})\s*(day|week|month|year)s?/),
             let start = parse(m.1), let amount = Int(m.3)
         else { return nil }
         let component: Calendar.Component =

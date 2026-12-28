@@ -46,20 +46,16 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
         let live = desktop.knownWindowIDs
         if !preferences.pinList.windowIDs.isSubset(of: live) { preferences.pinList.retainWindows(live) }
         let active = withObservationTracking {
-            let screens = desktop.displays
-            let visible = preferences.mode == .primary ? Array(screens.prefix(1)) : screens
+            let trusted = desktop.trusted
+            let rows = preferences.mode.rows(on: desktop.displays, buttons: desktop.buttons, trusted: trusted)
             _ = preferences.appearance
             _ = preferences.numberShortcuts
             _ = preferences.minimizeButtons
             _ = desktop.knownWindowIDs
-            return visible.map { screen in
-                let tasks = desktop.buttons.filter { item in
-                    preferences.mode != .separate || !desktop.trusted
-                        || Display.bestMatch(item.window?.frame, in: screens) == screen.id
-                }
+            return rows.map { screen, tasks in
                 let contents = BarContents(
                     screen: screen.frame, density: preferences.density,
-                    titles: preferences.titles, clock: preferences.clock, needsAccess: !desktop.trusted,
+                    titles: preferences.titles, clock: preferences.clock, needsAccess: !trusted,
                     grouping: preferences.smartGrouping, tasks: tasks, pinList: preferences.pinList)
                 return (screen, contents)
             }
@@ -115,16 +111,18 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
             desktop.snap(position)
             return
         }
-        guard id >= 1,
-            let bar = bars.values.first(where: { $0.screen.frame.contains(NSEvent.mouseLocation) })
-                ?? desktop.displays.first.flatMap({ bars[$0.id] })
+        guard id >= 1, let bar = barUnderPointer, bar.contents.visible.indices.contains(id - 1)
         else { return }
-        guard bar.contents.visible.indices.contains(id - 1) else { return }
         bar.activate(bar.contents.visible[id - 1], toggle: false)
     }
 
+    private var barUnderPointer: BarController? {
+        let point = NSEvent.mouseLocation
+        return bars.values.first { $0.screen.frame.contains(point) } ?? desktop.displays.first.flatMap { bars[$0.id] }
+    }
+
     func activatePin(_ pin: ApplicationItem) {
-        let matches = desktop.entries.filter { $0.app.url?.applicationPath == pin.bundlePath }
+        let matches = desktop.entries.filter { $0.app.item?.bundlePath == pin.bundlePath }
         if let match = matches.first(where: { $0.active }) ?? matches.first(where: { !$0.subdued }) ?? matches.first {
             desktop.select(match, toggle: false)
         } else {
@@ -137,10 +135,7 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
     }
 
     func openLauncher() {
-        if let bar = bars.values.first(where: { $0.screen.frame.contains(NSEvent.mouseLocation) }) ?? bars.values.first
-        {
-            togglePopup(.launcher, at: bar)
-        }
+        if let bar = barUnderPointer { togglePopup(.launcher, at: bar) }
     }
 
     func togglePopup(_ kind: TaskbarPopup.Kind, at bar: BarController) {
@@ -180,15 +175,7 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
         case .application(let item):
             dismissPopup()
             desktop.launch(item.url)
-        case .folder(let url), .file(let url):
-            dismissPopup()
-            Task {
-                do {
-                    _ = try await NSWorkspace.shared.open(url, configuration: .init())
-                } catch {
-                    NSApp.presentError(error)
-                }
-            }
+        case .folder(let url), .file(let url): open(url)
         case .calculation(let value): copyResult(value)
         case .command(let command):
             switch command {

@@ -66,14 +66,14 @@ struct BarLayout: Equatable {
         frame = CGRect(x: screen.minX, y: screen.minY, width: screen.width, height: density.height)
     }
 
-    func split(_ groups: [TaskGroup]) -> (visible: [TaskGroup], more: [TaskGroup]) {
-        var visible = Array(groups.prefix(count))
+    /// Keep the active window on the bar even if its normal slot overflows.
+    func overflowGroups(_ groups: [TaskGroup]) -> [TaskGroup] {
         var more = Array(groups.dropFirst(count))
-        if let index = more.firstIndex(where: \.active), let last = visible.popLast() {
-            visible.append(more.remove(at: index))
-            more.insert(last, at: 0)
+        if count > 0, let index = more.firstIndex(where: \.active) {
+            more.remove(at: index)
+            more.insert(groups[count - 1], at: 0)
         }
-        return (visible, more)
+        return more
     }
 }
 
@@ -88,28 +88,5 @@ struct TaskGroup: Identifiable, Equatable {
     var keyboardTarget: Entry {
         guard let index = entries.firstIndex(where: \.active) else { return preferred }
         return entries[(index + 1) % entries.count]
-    }
-
-    /// Collapse the largest sets first, breaking ties in taskbar order.
-    /// Keep a group's members and the rest of the buttons in their original order.
-    static func make(_ entries: [Entry], capacity: Int, enabled: Bool) -> [Self] {
-        guard enabled, entries.count > capacity else { return entries.map { Self(entries: [$0]) } }
-        let byApp = Dictionary(grouping: entries, by: \.app.id)
-        var seen = Set<pid_t>()
-        let candidates = entries.map(\.app.id).filter {
-            seen.insert($0).inserted && byApp[$0, default: []].count > 1
-        }.sorted { byApp[$0, default: []].count > byApp[$1, default: []].count }
-        var grouping = Set<pid_t>()
-        var count = entries.count
-        for pid in candidates where count > capacity {
-            grouping.insert(pid)
-            count -= byApp[pid, default: []].count - 1
-        }
-        seen.removeAll()
-        return entries.compactMap { entry in
-            let pid = entry.app.id
-            guard grouping.contains(pid), let members = byApp[pid] else { return Self(entries: [entry]) }
-            return seen.insert(pid).inserted ? Self(entries: members) : nil
-        }
     }
 }

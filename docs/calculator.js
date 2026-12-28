@@ -40,7 +40,7 @@ function dateResult(text, now) {
     const days = (end - start) / 86400000;
     return days + (Math.abs(days) === 1 ? ' day' : ' days');
   }
-  const match = text.match(/^(today|\d{4}-\d\d-\d\d)\s*([+−-])\s*(\d{1,5})\s*(day|week|month|year)s?$/);
+  const match = text.match(/^(today|\d{4}-\d\d-\d\d)\s*([+-])\s*(\d{1,5})\s*(day|week|month|year)s?$/);
   if (!match) return null;
   const date = parse(match[1]);
   if (!date) return null;
@@ -61,7 +61,7 @@ function calculationResult(query, locale = navigator.language) {
   if (exceedsByteLimit(query, 256) || !/\d|today/i.test(query)) return null;
   const format = new Intl.NumberFormat(locale, { useGrouping: false, maximumSignificantDigits: 16 });
   const decimal = format.formatToParts(1.5).find(part => part.type === 'decimal').value;
-  const text = (decimal === ',' ? query.replaceAll(',', '.') : query).trim().toLowerCase();
+  const text = (decimal === ',' ? query.replaceAll(',', '.') : query).trim().toLowerCase().replaceAll('−', '-');
   if (/^(today|\d{4}-\d\d-\d\d)/.test(text)) return dateResult(text, new Date());
   const conversion = text.match(/^([+-]?(?:\d+\.?\d*|\.\d+))\s*([a-z°/]+)\s+(?:to|in)\s+([a-z°/]+)$/);
   if (conversion) {
@@ -81,7 +81,7 @@ function calculationResult(query, locale = navigator.language) {
     const result = arithmeticResult(ratio ? a + '/' + b + '*100' : a + '%*' + b, locale, format, decimal);
     return ratio && result !== null ? result + '%' : result;
   }
-  if (!/[+\-−*×/÷%^]/u.test(text)) return null;
+  if (!/[+\-*×/÷%^]/u.test(text)) return null;
   return arithmeticResult(text, locale, format, decimal);
 }
 
@@ -95,84 +95,74 @@ function arithmeticResult(text, locale, format, decimal) {
     if (operators.includes(tokens[pos]?.[0])) return tokens[pos++][0];
   }
 
-  // Use fixed-point decimals so rounding a binary float never changes a copied
-  // integer or leaves a remainder in an expression like 0.1 + 0.2 - 0.3.
+  // Keep the numerator and denominator separate through chained operations.
+  // Limit both the decimal range and storage for repeated powers.
   const places = 128;
   const scale = 10n ** BigInt(places);
-  // Decimal exponents run from -128 through 127.
-  const limit = 10n ** 128n * scale;
-  function checked(value) {
-    if (value >= limit || value <= -limit) throw new RangeError();
-    return value;
-  }
-
-  function quotient(a, b) {
-    const result = a / b;
-    if (a !== 0n && result === 0n) throw new RangeError();
-    return checked(result);
+  const limit = scale * scale;
+  function ratio(n, d = 1n) {
+    const scaled = n * scale / d;
+    if ((n !== 0n && scaled === 0n) || scaled >= limit || scaled <= -limit) throw new RangeError();
+    if (n % d === 0n) return [n / d, 1n];
+    return d >= limit || d <= -limit ? [scaled, scale] : [n, d];
   }
 
   function number() {
     const [, literal, exponent = '0'] = tokens[pos++] || [];
     if (!literal) throw new SyntaxError();
-    const [whole, fraction = ''] = literal.split('.');
-    const shift = places + Number(exponent) - fraction.length;
-    const digits = BigInt(whole + fraction);
-    return shift < 0 ? quotient(digits, 10n ** BigInt(-shift)) : checked(digits * 10n ** BigInt(shift));
+    const [whole, decimals = ''] = literal.split('.');
+    const shift = Number(exponent) - decimals.length;
+    const digits = BigInt(whole + decimals);
+    return shift < 0 ? ratio(digits, 10n ** BigInt(-shift)) : ratio(digits * 10n ** BigInt(shift));
   }
 
   function sum() {
-    let value = product();
+    let [a, b] = product();
     let op;
-    while ((op = take('+-−'))) {
-      const right = product();
-      value = checked(op === '+' ? value + right : value - right);
+    while ((op = take('+-'))) {
+      const [c, d] = product();
+      [a, b] = ratio(a * d + (op === '+' ? c : -c) * b, b * d);
       calculated = true;
     }
-    return value;
+    return [a, b];
   }
 
   function product() {
-    let value = factor();
+    let [a, b] = factor();
     let op;
     while ((op = take('*/×÷'))) {
-      const right = factor();
-      value = op === '*' || op === '×' ? quotient(value * right, scale) : quotient(value * scale, right);
+      const [c, d] = factor();
+      [a, b] = op === '*' || op === '×' ? ratio(a * c, b * d) : ratio(a * d, b * c);
       calculated = true;
     }
-    return value;
+    return [a, b];
   }
 
   function factor() {
     if (++depth > 24) throw new RangeError();
-    const sign = take('+-−');
-    let value;
-    if (take('(')) {
-      value = sum();
-      if (!take(')')) throw new SyntaxError();
-    } else {
-      value = number();
-    }
+    const sign = take('+-');
+    const grouped = take('(');
+    let [n, d] = grouped ? sum() : number();
+    if (grouped && !take(')')) throw new SyntaxError();
     if (take('%')) {
-      value = quotient(value, 100n);
+      [n, d] = ratio(n, d * 100n);
       calculated = true;
     }
     if (take('^')) {
-      const power = factor();
-      if (power % scale || power < -128n * scale || power > 128n * scale) throw new RangeError();
-      const base = power < 0n ? quotient(scale * scale, value) : value;
-      const count = Math.abs(Number(power / scale));
-      value = scale;
-      for (let i = 0; i < count; i++) value = quotient(value * base, scale);
+      const [a, b] = factor();
+      const power = a / b;
+      if (a % b || power < -128n || power > 128n) throw new RangeError();
+      [n, d] = power < 0n ? ratio(d ** -power, n ** -power) : ratio(n ** power, d ** power);
       calculated = true;
     }
     depth--;
-    return sign === '-' || sign === '−' ? -value : value;
+    return [sign === '-' ? -n : n, d];
   }
 
   let value;
   try {
-    value = sum();
+    const [n, d] = sum();
+    value = n * scale / d;
   } catch (error) {
     if (error instanceof SyntaxError || error instanceof RangeError) return null;
     throw error;

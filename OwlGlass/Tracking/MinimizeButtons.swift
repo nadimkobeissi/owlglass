@@ -3,6 +3,7 @@
 
 import AppKit
 import ApplicationServices
+import Observation
 
 private func routeButtonEvent(
     _: CGEventTapProxy, type: CGEventType, event: CGEvent,
@@ -20,13 +21,13 @@ private func routeButtonEvent(
 
 /// Only intercept a plain click on a known, enabled AX minimize button.
 /// Verify the actual hit so overlapping windows and sheets keep their clicks.
-@MainActor
+@MainActor @Observable
 final class MinimizeButtons {
     fileprivate static weak var current: MinimizeButtons?
-    private weak var desktop: Desktop?
-    private var tap: CFMachPort?
-    private var source: CFRunLoopSource?
-    private var pressed: Entry?
+    @ObservationIgnored private weak var desktop: Desktop?
+    @ObservationIgnored private var tap: CFMachPort?
+    @ObservationIgnored private var source: CFRunLoopSource?
+    @ObservationIgnored private var pressed: Entry?
     private let system = AXUIElementCreateSystemWide()
     private(set) var unavailable = false
 

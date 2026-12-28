@@ -7,31 +7,26 @@ import SwiftUI
 final class LauncherState {
     let app: OwlGlassController
     let display: Display.ID?
-    struct Request: Equatable {
-        var text: String
-        var scope: LauncherScope
-    }
-
     struct Row: Identifiable {
         let hit: SearchHit
         let heading: String?
         var id: SearchHit.ID { hit.id }
     }
 
-    var scope = LauncherScope.all {
+    private(set) var request = LauncherQuery("") {
         didSet {
-            guard scope != oldValue else { return }
+            guard request != oldValue else { return }
             selection = nil
             matches = nil
         }
     }
-    var request: Request { Request(text: query, scope: scope) }
-    var query = "" {
-        didSet {
-            guard query != oldValue else { return }
-            selection = nil
-            matches = nil
-        }
+    var scope: LauncherScope {
+        get { request.scope }
+        set { request = LauncherQuery(query, scope: newValue) }
+    }
+    var query: String {
+        get { request.text }
+        set { request = LauncherQuery(newValue, scope: scope) }
     }
     var selection: SearchHit.ID?
     private var matches: FileMatches?
@@ -42,8 +37,7 @@ final class LauncherState {
         self.display = display
     }
 
-    var tooLong: Bool { query.utf8.count > LauncherQuery.byteLimit }
-    var searching: Bool { scope.searchesFiles && !tooLong && matches == nil && query.contains { !$0.isWhitespace } }
+    var searching: Bool { request.searchesFiles && matches == nil }
     var canClear: Bool { !query.isEmpty || scope != .all }
 
     var prompt: String {
@@ -54,10 +48,12 @@ final class LauncherState {
         }
     }
 
-    func escape() {
-        if canClear {
-            query = ""
-            scope = .all
+    func escape(editor: NSTextView? = nil) {
+        if canClear || editor?.string.isEmpty == false {
+            // SwiftUI can coalesce a keystroke and Escape into a single
+            // unchanged value, leaving the field editor one edit behind.
+            editor?.string = ""
+            request = LauncherQuery("")
         } else {
             app.dismissPopup()
         }
@@ -75,13 +71,12 @@ final class LauncherState {
 
     func searchFiles() async {
         let pending = request
-        let text = pending.text
         guard searching else { return }
         do {
             // The broadest searches are also the most likely to be superseded.
-            try await Task.sleep(for: .milliseconds(text.utf8.count < 3 ? 230 : 130))
+            try await Task.sleep(for: .milliseconds(pending.text.utf8.count < 3 ? 230 : 130))
         } catch { return }
-        let found = await SpotlightSearch.matches(for: text, calculate: pending.scope == .all)
+        let found = await SpotlightSearch.matches(for: pending)
         guard !Task.isCancelled, pending == request else { return }
         matches = found
     }
@@ -89,8 +84,8 @@ final class LauncherState {
     var results: [Row] {
         // Arrow navigation changes selection without changing the search.
         let index = LauncherIndex(
-            query: query, entries: app.desktop.buttons, apps: app.applications, pins: app.preferences.pinList.order,
-            matches: matches ?? FileMatches(), scope: scope, history: app.desktop.history,
+            query: request, entries: app.desktop.buttons, apps: app.applications, pins: app.preferences.pinList.order,
+            matches: matches ?? FileMatches(), history: app.desktop.history,
             favorites: app.preferences.favoriteFolders, showingDesktop: app.desktop.showingDesktop,
             trusted: app.desktop.trusted)
         if let cache, cache.index == index { return cache.rows }
@@ -175,7 +170,7 @@ struct LauncherView: View {
             .frame(height: 60)
             Divider().padding(.horizontal, 16)
 
-            if state.tooLong {
+            if state.request.tooLong {
                 ContentUnavailableView("Search text is too long", systemImage: "magnifyingglass")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if hits.isEmpty && state.searching {
@@ -321,9 +316,8 @@ private struct LauncherRow: View {
     }
 
     private func highlighted(_ text: String) -> Text {
-        let input = LauncherQuery(state.query, calculate: false)
         var title = AttributedString(text)
-        for match in input.highlights(in: text) {
+        for match in state.request.highlights(in: text) {
             if let range = Range(match, in: title) {
                 title[range].foregroundColor = Color.accentColor
                 title[range].inlinePresentationIntent = .stronglyEmphasized
@@ -357,11 +351,11 @@ private struct LauncherRow: View {
                 Image(systemName: "star.fill").foregroundStyle(Color.accentColor).accessibilityLabel("Favorite")
             }
         case .application(let item):
-            AppIcon(url: hit.appURL, size: 31)
+            AppIcon(url: item.url, size: 31)
             title
-            if state.app.preferences.pinList.contains(.application(item.bundlePath)) { pin("App") }
+            if state.app.preferences.pinList.contains(.app(item)) { pin("App") }
         case .window(let entry):
-            AppIcon(url: hit.appURL, size: 31)
+            AppIcon(url: entry.app.url, size: 31)
             VStack(alignment: .leading, spacing: 1) {
                 title
                 if entry.window != nil && entry.title != entry.app.name {

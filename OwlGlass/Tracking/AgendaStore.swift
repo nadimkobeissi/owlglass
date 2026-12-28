@@ -37,7 +37,7 @@ actor AgendaStore {
         store.refreshSourcesIfNecessary()
     }
 
-    func schedule(for page: CalendarPage, calendar: Calendar) -> CalendarSchedule? {
+    func schedule(for page: CalendarPage) -> CalendarSchedule? {
         guard !Task.isCancelled, EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return nil }
         let predicate = store.predicateForEvents(withStart: page.range.start, end: page.range.end, calendars: nil)
         var sources: [String: EventCalendar] = [:]
@@ -54,7 +54,7 @@ actor AgendaStore {
                 allDay: event.isAllDay, notes: event.notes, url: event.url)
         }
         guard !Task.isCancelled else { return nil }
-        return CalendarSchedule(page: page, events: events, calendar: calendar)
+        return CalendarSchedule(page: page, events: events)
     }
 
     func reminders(filter: ToDo.Filter, today: DateInterval, calendar: Calendar) async throws -> [ToDo] {
@@ -89,14 +89,14 @@ actor AgendaStore {
 
     func addEvent(_ entry: AgendaEntry, calendar: Calendar) throws {
         guard let target = store.defaultCalendarForNewEvents, target.allowsContentModifications,
-            let start = entry.date
+            let start = entry.date, let end = entry.eventEnd(in: calendar)
         else { throw Issue.noCalendar }
         let event = EKEvent(eventStore: store)
         event.calendar = target
         event.title = entry.title
         event.isAllDay = !entry.timed
         event.startDate = start
-        event.endDate = calendar.date(byAdding: entry.timed ? .hour : .day, value: 1, to: start)
+        event.endDate = end
         try store.save(event, span: .thisEvent)
     }
 

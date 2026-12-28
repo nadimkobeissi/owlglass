@@ -88,6 +88,8 @@ struct SpotlightTests {
         #expect(failed.isEmpty && query.stops == 1)
         query.onStart = { [unowned query] in
             NotificationCenter.default.post(name: .NSMetadataQueryDidFinishGathering, object: query)
+            // A queued progress event must not replace the completion.
+            NotificationCenter.default.post(name: .NSMetadataQueryGatheringProgress, object: query)
         }
         let success = await SpotlightSearch.collect(query, words: ["report"], folders: false)
         #expect(success.map(\.path) == query.paths)

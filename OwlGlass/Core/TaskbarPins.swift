@@ -13,12 +13,12 @@ enum TaskbarPin: Equatable, Identifiable {
         case application(String)
         case window(UUID)
 
-        static func app(_ url: URL) -> Self { .application(url.applicationPath) }
+        static func app(_ item: ApplicationItem) -> Self { .application(item.bundlePath) }
     }
 
     var id: ID {
         switch self {
-        case .app(let item): .application(item.bundlePath)
+        case .app(let item): .app(item)
         case .window(let id): .window(id)
         }
     }
@@ -45,6 +45,14 @@ struct PinList: Equatable {
     func contains(_ id: TaskbarPin.ID) -> Bool { order.contains { $0.id == id } }
 
     mutating func remove(_ id: TaskbarPin.ID) { order.removeAll { $0.id == id } }
+
+    mutating func toggle(_ pin: TaskbarPin) {
+        if let index = order.firstIndex(where: { $0.id == pin.id }) {
+            order.remove(at: index)
+        } else {
+            order.insert(pin, at: 0)
+        }
+    }
 
     /// The anchor may be in a display-specific projection. Resolving it
     /// against the full list keeps pins from other displays in their order.
@@ -111,17 +119,13 @@ extension PinList {
     /// Resolve pins against this display only. Each entry belongs to its
     /// exact window pin, its app pin, or the unpinned row, in that order.
     fileprivate func buttons(for tasks: [Entry]) -> [BarItem] {
+        guard !order.isEmpty else { return tasks.map { .task(TaskGroup(entries: [$0])) } }
         let ids = Set(order.map(\.id))
-        let hasApps = order.contains { $0.application != nil }
-        var owners: [pid_t: TaskbarPin.ID] = [:]
         var members: [TaskbarPin.ID: [Entry]] = [:]
         var represented = Set<TaskbarPin.ID>()
         var unpinned: [BarItem] = []
         for entry in tasks {
-            if hasApps, let url = entry.app.url, owners[entry.app.id] == nil {
-                owners[entry.app.id] = .app(url)
-            }
-            let app = owners[entry.app.id]
+            let app = entry.app.item.map(TaskbarPin.ID.app)
             if let window = entry.window, ids.contains(.window(window.id)) {
                 members[.window(window.id)] = [entry]
                 if let app { represented.insert(app) }
@@ -169,7 +173,6 @@ struct BarContents: Equatable {
     ) {
         let row = pinList.buttons(for: tasks)
         let icons = row.compactMap { if case .pin(let pin) = $0 { pin } else { nil } }
-        let windows = row.compactMap(\.group)
 
         // Every live task shares the same width, grouping and overflow
         // budget. Only launchers and explicit window pins take icon slots.
@@ -181,22 +184,15 @@ struct BarContents: Equatable {
                 pinnedTasks: pinned - icons.count)
         }
         let initial = measure(row)
-        let groups: [TaskGroup]
-        if grouping && windows.count > initial.capacity {
-            groups = TaskGroup.make(windows.map(\.first), capacity: initial.capacity, enabled: true)
-            // Keep each group in its first window's slot.
-            let byFirst = Dictionary(uniqueKeysWithValues: groups.map { ($0.first.id, $0) })
-            items = row.compactMap { item in
-                guard case .task(let task, let pin) = item else { return item }
-                return byFirst[task.id].map { .task($0, pinned: pin) }
-            }
+        let excess = row.count - icons.count - initial.capacity
+        if grouping && excess > 0 {
+            items = Self.grouped(row, removing: excess)
             layout = measure(items)
         } else {
-            groups = windows
             items = row
             layout = initial
         }
-        more = layout.split(groups).more
+        more = items.count - icons.count > layout.count ? layout.overflowGroups(items.compactMap(\.group)) : []
         morePins = Array(icons.dropFirst(layout.pinCount))
         let hidden = Set(morePins.map { BarItem.ID.pin($0.id) } + more.map { .task($0.id) })
         visible = hidden.isEmpty ? items : items.filter { !hidden.contains($0.id) }
@@ -210,6 +206,29 @@ struct BarContents: Equatable {
             offsets.append(x)
         }
         pinOffsets = offsets
+    }
+
+    /// Collapse the largest sets first, breaking ties in taskbar order.
+    /// Replace the first button for each chosen app and keep its pin in place.
+    private static func grouped(_ row: [BarItem], removing excess: Int) -> [BarItem] {
+        let entries = row.compactMap { $0.group?.first }
+        let byApp = Dictionary(grouping: entries, by: \.app.id)
+        let candidates = entries.compactMap { entry -> [Entry]? in
+            guard let members = byApp[entry.app.id], members.count > 1, members.first?.id == entry.id
+            else { return nil }
+            return members
+        }.sorted { $0.count > $1.count }
+        var groups: [pid_t: TaskGroup] = [:]
+        var remaining = excess
+        for members in candidates {
+            groups[members[0].app.id] = TaskGroup(entries: members)
+            remaining -= members.count - 1
+            if remaining <= 0 { break }
+        }
+        return row.compactMap { item in
+            guard case .task(let task, let pin) = item, let group = groups[task.first.app.id] else { return item }
+            return task.id == group.first.id ? .task(group, pinned: pin) : nil
+        }
     }
 }
 

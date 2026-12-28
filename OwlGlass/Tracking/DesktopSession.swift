@@ -14,7 +14,7 @@ final class DesktopSession {
     }
 
     private var targets: [Target] = []
-    private(set) var busy = false
+    private var busy = false
     var showing: Bool { !targets.isEmpty }
     @ObservationIgnored private var queued = false
     @ObservationIgnored private var operation: Task<Void, Never>?

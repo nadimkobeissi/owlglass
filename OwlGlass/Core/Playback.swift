@@ -33,6 +33,9 @@ enum PlaybackCommand: Sendable {
 }
 
 struct Playback: Sendable {
+    // Keep values within the player's microsecond timebase.
+    private static let limit = Double(Int64.max) / 1e6
+
     struct ID: Hashable {
         let player: String
         let title: String
@@ -59,18 +62,21 @@ struct Playback: Sendable {
         self.bundleID = bundleID
         self.title = title
         self.artist = artist
-        // A live stream may report an indefinite length. Keep values outside
-        // the microsecond timebase out of the slider and Duration formatter.
-        let limit = Double(Int64.max) / 1e6
-        self.duration = (0...limit).contains(duration) ? duration : 0
-        self.elapsed = elapsed.flatMap { (0...limit).contains($0) ? $0 : nil }
+        self.duration = (0...Self.limit).contains(duration) ? duration : 0
+        self.elapsed = elapsed.flatMap { (0...Self.limit).contains($0) ? $0 : nil }
         self.timestamp = timestamp
         self.rate = rate.isFinite ? rate : 0
         self.artwork = artwork
     }
 
     func position(at date: Date) -> TimeInterval {
-        max(0, min(duration, (elapsed ?? 0) + max(0, date.timeIntervalSince(timestamp)) * rate))
+        duration > 0 ? playhead(at: date) : 0
+    }
+
+    // The player can publish elapsed time before the slider has a duration.
+    fileprivate func playhead(at date: Date) -> TimeInterval {
+        let projected = (elapsed ?? 0) + max(0, date.timeIntervalSince(timestamp)) * rate
+        return max(0, min(duration > 0 ? duration : Self.limit, projected))
     }
 
     /// The adapter sends one complete snapshot per line. All times are in microseconds.
@@ -132,12 +138,12 @@ struct PlaybackState {
             } else {
                 // A rate change can arrive with an old or missing timebase.
                 // Advance from the last real report, never a speculative seek.
-                update.elapsed = previous.position(at: now)
+                update.elapsed = previous.playhead(at: now)
                 update.timestamp = now
             }
             reported = update
-            let position = current.position(at: now)
-            let drift = abs(update.position(at: now) - position)
+            let position = current.playhead(at: now)
+            let drift = abs(update.playhead(at: now) - position)
             if pending && (update.playing != current.playing || drift > 1) { return }
             if drift < 0.35 && current.playing == update.playing {
                 // Don't let rounding in successive reports move the thumb backwards.
@@ -158,7 +164,7 @@ struct PlaybackState {
         guard var current = track else { return false }
         switch command {
         case .toggle:
-            current.elapsed = current.position(at: now)
+            current.elapsed = current.playhead(at: now)
             current.rate = current.playing ? 0 : resumeRate
         case .seek(let seconds):
             guard seconds.isFinite, current.duration > 0 else { return false }

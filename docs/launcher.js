@@ -138,7 +138,7 @@ function setupLauncher(panel, tasks, activate, workspace) {
       if (previous) add('Switch back', [previous]);
       add('Pinned', pins.filter(item => item !== previous));
       add('Windows', available.filter(item => item !== previous && !pins.includes(item)));
-      add('Favorite Folders', visible.filter(item => favorites.has(item)));
+      add('Favorite folders', visible.filter(item => favorites.has(item)));
       return sections;
     }
     if ((all || filter === 'Files') && /^(~\/|\/|~$)/.test(text)) {
@@ -151,7 +151,7 @@ function setupLauncher(panel, tasks, activate, workspace) {
     if (all) {
       const answer = calculationResult(text);
       if (answer !== null) add('Result', [{ name: answer, kind: 'result' }]);
-      add('Apps & Windows', [...apps, ...available], true);
+      add('Apps and windows', [...apps, ...available], true);
     }
     if (filter === 'Windows') add('Windows', available, true);
     if (filter === 'Apps') add('Applications', apps, true);
@@ -164,7 +164,7 @@ function setupLauncher(panel, tasks, activate, workspace) {
       if (text && query.split(' ').length <= 32) {
         add('Folders', visible.filter(item => item.kind === 'folder'), true);
         add('Files', visible.filter(item => item.kind === 'file'), true);
-      } else if (!text) add('Favorite Folders', visible.filter(item => favorites.has(item)));
+      } else if (!text) add('Favorite folders', visible.filter(item => favorites.has(item)));
     }
     return sections;
   }
@@ -194,7 +194,7 @@ function setupLauncher(panel, tasks, activate, workspace) {
     const row = results.querySelectorAll('[role="option"]')[index];
     row.setAttribute('aria-selected', 'true');
     input.setAttribute('aria-activedescendant', row.id);
-    action.textContent = '↵ ' + verb(hits[index]);
+    action.querySelector('span').textContent = verb(hits[index]);
     if (scroll) row.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   }
 
@@ -226,13 +226,18 @@ function setupLauncher(panel, tasks, activate, workspace) {
       pin.setAttribute('aria-label', 'Pinned ' + item.kind);
       meta.append(pin);
     }
-    if (favorites.has(item)) meta.append('★');
+    if (favorites.has(item)) {
+      const favorite = icon('favorite');
+      favorite.removeAttribute('aria-hidden');
+      favorite.setAttribute('aria-label', 'Favorite folder');
+      meta.append(favorite);
+    }
     if (item.kind === 'result') meta.append(icon('copy'));
     const more = document.createElement('span');
     more.className = 'item-more';
     more.setAttribute('aria-hidden', 'true');
     more.title = 'Actions (⌘K)';
-    more.textContent = '•••';
+    more.append(icon('more'));
     row.append(meta, more);
     row.addEventListener('mousedown', event => event.preventDefault());
     row.addEventListener('click', event => {
@@ -274,7 +279,7 @@ function setupLauncher(panel, tasks, activate, workspace) {
     clear.hidden = !input.value;
     empty.hidden = hits.length !== 0;
     empty.querySelector('span').textContent = tooLong ? 'Search text is too long' :
-      !input.value && scope.value === 'Files' ? 'Try a sample path like ~/Downloads.' : 'No matches in the demo';
+      !input.value && scope.value === 'Files' ? 'Try a sample path like ~/Downloads' : 'No matches in the demo';
     access.hidden = tooLong || !input.value.trim() || !['Files', 'All'].includes(scope.value);
     find('.navigate').hidden = hits.length < 2;
     action.hidden = actions.hidden = !hits.length;
@@ -429,7 +434,7 @@ function setupLauncher(panel, tasks, activate, workspace) {
       button.tabIndex = -1;
       button.textContent = label;
       if (shortcut) {
-        const key = document.createElement('small');
+        const key = document.createElement('kbd');
         key.textContent = shortcut;
         button.append(key);
       }

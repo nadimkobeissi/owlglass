@@ -7,6 +7,32 @@ setDarkMode(systemDarkMode.matches);
 systemDarkMode.addEventListener('change', event => setDarkMode(event.matches));
 appearance.addEventListener('click', () => setDarkMode(!document.documentElement.classList.contains('dark')));
 
+const menuToggle = document.querySelector('.menu-toggle');
+const navigation = menuToggle.closest('nav');
+function closeNavigation() {
+  if (menuToggle.getAttribute('aria-expanded') === 'true') menuToggle.setAttribute('aria-expanded', 'false');
+}
+menuToggle.hidden = false;
+menuToggle.addEventListener('click', () => {
+  menuToggle.setAttribute('aria-expanded', menuToggle.getAttribute('aria-expanded') !== 'true');
+});
+navigation.addEventListener('click', event => {
+  if (!menuToggle.contains(event.target)) closeNavigation();
+});
+for (const type of ['pointerdown', 'focusin']) {
+  document.addEventListener(type, event => {
+    if (!navigation.contains(event.target)) closeNavigation();
+  });
+}
+// A pointer click on a button doesn't move focus into the navigation in Safari.
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || menuToggle.getAttribute('aria-expanded') !== 'true') return;
+  event.preventDefault();
+  closeNavigation();
+  menuToggle.focus();
+});
+matchMedia('(max-width: 760px)').addEventListener('change', closeNavigation);
+
 const setup = document.querySelector('dialog');
 const copyCommands = setup.querySelector('.copy-commands');
 const copyStatus = copyCommands.querySelector('span');
@@ -42,7 +68,6 @@ const tasks = [...demo.querySelectorAll('.windows button')];
 const preview = demo.querySelector('.preview');
 const windowInfo = preview.querySelector('.window-info');
 const thumbnails = document.querySelector('#thumbnails').content;
-document.querySelector('.mini-editor').append(thumbnails.querySelector('.source').cloneNode(true));
 const launcher = demo.querySelector('.launcher');
 const search = demo.querySelector('#search');
 const clock = demo.querySelector('.clock');
@@ -123,7 +148,7 @@ for (const task of tasks) {
     if (task.matches(':focus-visible')) showPreview(task);
   });
   task.addEventListener('blur', () => { preview.hidden = true; });
-  task.addEventListener('click', () => activate(task, true));
+  task.addEventListener('click', () => activate(task, true, false));
 }
 
 function toggleLauncher() {

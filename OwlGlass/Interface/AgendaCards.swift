@@ -224,8 +224,7 @@ struct ConnectButton: View {
         access = EKEventStore.authorizationStatus(for: kind)
         guard canRequest else {
             let pane = kind == .event ? "Calendars" : "Reminders"
-            let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_\(pane)")!
-            if !NSWorkspace.shared.open(url) {
+            if !NSWorkspace.shared.openPrivacySettings(pane) {
                 error = "Open System Settings › Privacy & Security › \(pane) to review OwlGlass access."
             }
             return

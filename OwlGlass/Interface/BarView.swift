@@ -473,9 +473,9 @@ private struct TaskButton: View {
             WindowChoices(bar: bar, entries: group.entries, title: entry.app.name, showing: choosing)
         }
         .accessibilityActions {
-            if let url = entry.app.url { PinButton(preferences: bar.app.preferences, url: url) }
+            if let item = entry.app.item { PinButton(preferences: bar.app.preferences, pin: .app(item)) }
             if !group.grouped, let id = entry.window?.id {
-                Button("Pin Window") { bar.app.preferences.toggleWindow(id) }
+                PinButton(preferences: bar.app.preferences, pin: .window(id))
             }
         }
     }
@@ -490,14 +490,14 @@ struct TaskbarMenu: View {
         case .pin(let pin):
             if let app = pin.pin.application {
                 Button("Open \(app.name)") { owner.activatePin(app) }
-                PinButton(preferences: owner.preferences, url: app.url)
+                PinButton(preferences: owner.preferences, pin: pin.pin)
                 Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([app.url]) }
             } else if let window = pin.window {
                 EntryMenu(entry: window, app: owner)
             }
         case .task(let group, _):
             if group.grouped {
-                if let url = group.first.app.url { PinButton(preferences: owner.preferences, url: url) }
+                if let item = group.first.app.item { PinButton(preferences: owner.preferences, pin: .app(item)) }
                 ForEach(group.entries) { member in
                     Menu(member.title) { EntryMenu(entry: member, app: owner) }
                 }
@@ -593,12 +593,13 @@ private struct WindowChoices: View {
 
 struct PinButton: View {
     let preferences: Preferences
-    let url: URL
+    let pin: TaskbarPin
 
     var body: some View {
-        let pinned = preferences.isPinned(url)
-        Button(pinned ? "Unpin App" : "Pin App", systemImage: pinned ? "pin.slash" : "pin") {
-            preferences.togglePin(url)
+        let pinned = preferences.pinList.contains(pin.id)
+        let kind = pin.application == nil ? "Window" : "App"
+        Button(pinned ? "Unpin \(kind)" : "Pin \(kind)", systemImage: pinned ? "pin.slash" : "pin") {
+            preferences.pinList.toggle(pin)
         }
     }
 }
@@ -611,10 +612,7 @@ struct EntryMenu: View {
     var body: some View {
         Text(entry.app.name)
         if let window = entry.window {
-            let pinned = app.preferences.pinList.contains(.window(window.id))
-            Button(pinned ? "Unpin Window" : "Pin Window", systemImage: pinned ? "pin.slash" : "pin") {
-                app.preferences.toggleWindow(window.id)
-            }
+            PinButton(preferences: app.preferences, pin: .window(window.id))
             Button(entry.subdued ? "Restore" : "Bring to Front", systemImage: "macwindow") {
                 app.dismissPopup()
                 app.desktop.select(entry, toggle: false)
@@ -649,11 +647,11 @@ struct EntryMenu: View {
             }
             Divider()
         }
-        if let url = entry.app.url {
-            PinButton(preferences: app.preferences, url: url)
+        if let item = entry.app.item {
+            PinButton(preferences: app.preferences, pin: .app(item))
             Button("Show in Finder", systemImage: "folder") {
                 app.dismissPopup()
-                NSWorkspace.shared.activateFileViewerSelecting([url])
+                NSWorkspace.shared.activateFileViewerSelecting([item.url])
             }
         }
         Button(entry.app.hidden ? "Show App" : "Hide App", systemImage: entry.app.hidden ? "eye" : "eye.slash") {

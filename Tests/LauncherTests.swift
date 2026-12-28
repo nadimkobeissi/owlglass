@@ -4,6 +4,10 @@
 import Foundation
 import Testing
 
+extension LauncherIndex {
+    func results() -> [SearchHit] { groups().flatMap(\.hits) }
+}
+
 @Suite("Launcher navigation and actions")
 struct LauncherTests {
     private let app = RunningApp(id: 12, name: "Safari", url: nil, hidden: false)
@@ -28,7 +32,7 @@ struct LauncherTests {
         let previous = entry("New title", id: b, minimized: true)
         let active = entry("Three", id: c, active: true)
         let index = LauncherIndex(
-            query: "", entries: [first, active, previous], apps: [preview],
+            query: .init(""), entries: [first, active, previous], apps: [preview],
             pins: [.window(b), .app(preview), .window(a)], history: history)
         #expect(index.groups().map(\.title) == ["Switch back", "Pinned", "Windows"])
         #expect(index.results() == [.window(previous), .application(preview), .window(first), .window(active)])
@@ -45,7 +49,7 @@ struct LauncherTests {
         let running = Entry(app: app, window: nil, active: true)
         history.update([running], known: [])
         let index = LauncherIndex(
-            query: "  ", entries: [running], apps: [preview], pins: [], history: history, trusted: false)
+            query: .init("  "), entries: [running], apps: [preview], pins: [], history: history, trusted: false)
         #expect(index.groups().map(\.title) == ["Running"])
         #expect(index.results() == [.window(running)])
         history.update([], known: [])
@@ -58,7 +62,7 @@ struct LauncherTests {
         let code = ApplicationItem(url: URL(filePath: "/Apps/Code.app"), name: "Visual Studio Code")
         let safari = ApplicationItem(url: URL(filePath: "/Apps/Safari.app"), name: "Safari")
         func search(_ text: String) -> [SearchHit] {
-            LauncherIndex(query: text, entries: [view, same], apps: [preview, code, safari], pins: []).results()
+            LauncherIndex(query: .init(text), entries: [view, same], apps: [preview, code, safari], pins: []).results()
         }
         #expect(search("view").first == .window(view))
         #expect(search("preview").first == .application(preview))
@@ -76,22 +80,36 @@ struct LauncherTests {
         let folder = URL(filePath: "/Work/Preview", directoryHint: .isDirectory)
         let file = folder.appending(path: "Preview.pdf")
         var index = LauncherIndex(
-            query: "preview", entries: [window], apps: [preview], pins: [],
+            query: .init("preview"), entries: [window], apps: [preview], pins: [],
             matches: FileMatches(folders: [folder], files: [file]), favorites: [folder])
-        index.scope = .apps
+        index.query = LauncherQuery("preview", scope: .apps)
         #expect(index.results() == [.application(preview)])
-        index.scope = .windows
+        index.query = LauncherQuery("preview", scope: .windows)
         #expect(index.results() == [.window(window)])
-        index.scope = .files
+        index.query = LauncherQuery("preview", scope: .files)
         #expect(index.results() == [.folder(folder), .file(file)])
         #expect(index.results().map(\.location) == [folder, file])
-        index.scope = .commands
+        index.favorites.append(folder)
+        index.query = LauncherQuery("  ", scope: .files)
+        #expect(index.results() == [.folder(folder)])
+        index.query = LauncherQuery("")
+        #expect(index.results() == [.window(window), .folder(folder)])
+        index.query = LauncherQuery("preview", scope: .commands)
         #expect(index.results().isEmpty)
-        let commands = LauncherIndex(query: "", entries: [], apps: [], pins: [], scope: .commands, showingDesktop: true)
+        let commands = LauncherIndex(
+            query: .init("", scope: .commands), entries: [], apps: [], pins: [], showingDesktop: true)
         #expect(commands.results().first == .command(.restore))
         #expect(commands.results().first?.action == "Run")
-        let search = LauncherIndex(query: "1+1", entries: [], apps: [], pins: [], scope: .files)
+        let search = LauncherIndex(query: .init("1+1", scope: .files), entries: [], apps: [], pins: [])
         #expect(search.results().isEmpty)
+    }
+
+    @Test func spotlightWordLimitStillAllowsMatchingFavorites() {
+        let text = Array(repeating: "abc", count: 33).joined(separator: " ")
+        let folder = URL(filePath: "/Work/\(text)", directoryHint: .isDirectory)
+        let index = LauncherIndex(query: .init(text), entries: [], apps: [], pins: [], favorites: [folder])
+        #expect(!index.query.searchesFiles)
+        #expect(index.results() == [.folder(folder)])
     }
 
     @Test func absoluteAndHomePathsResolveWithoutSpotlight() async throws {
@@ -101,14 +119,16 @@ struct LauncherTests {
         defer { try? manager.removeItem(at: dir) }
         let file = dir.appending(path: "Two words.txt")
         try Data().write(to: file)
-        let match = await SpotlightSearch.matches(for: file.path)
+        let match = await SpotlightSearch.matches(for: .init(file.path))
         #expect(match.files.map(\.path) == [file.path])
-        let index = LauncherIndex(query: file.path, entries: [], apps: [], pins: [], matches: match)
+        let index = LauncherIndex(query: .init(file.path), entries: [], apps: [], pins: [], matches: match)
         #expect(index.results() == [.file(file)])
-        #expect(await SpotlightSearch.matches(for: dir.path).folders.map(\.path) == [dir.path])
+        #expect(await SpotlightSearch.matches(for: .init(dir.path)).folders.map(\.path) == [dir.path])
         #expect(
-            await SpotlightSearch.matches(for: "~/").folders.map(\.path) == [manager.homeDirectoryForCurrentUser.path])
-        #expect(await SpotlightSearch.matches(for: file.path + ".missing") == FileMatches())
+            await SpotlightSearch.matches(for: .init("~/")).folders.map(\.path) == [
+                manager.homeDirectoryForCurrentUser.path
+            ])
+        #expect(await SpotlightSearch.matches(for: .init(file.path + ".missing")) == FileMatches())
     }
 
     @Test func moveHereKeepsSizeAndFitsSmallerWorkspace() {
@@ -126,15 +146,26 @@ struct LauncherTests {
         #expect(area.moved(a, to: 3) == nil)
     }
 
+    @Test func dateDifferencesIgnoreSkippedMidnightAndRespectLocalToday() throws {
+        let zone = try #require(TimeZone(identifier: "America/Santiago"))
+        // 02:00 UTC on Monday is still Sunday evening in Santiago.
+        let now = try Date("2024-09-09T02:00:00Z", strategy: .iso8601)
+        #expect(Calculator.dateResult("2024-09-09 - today", now: now, timeZone: zone) == "1 day")
+        #expect(Calculator.dateResult("today - 2024-09-09", now: now, timeZone: zone) == "-1 day")
+        #expect(Calculator.dateResult("today + 1 day", now: now, timeZone: zone) == "2024-09-09")
+    }
+
     @Test func conversionsPercentagesAndCalendarArithmetic() {
         let locale = Locale(identifier: "en_US")
         for (text, expected) in [
             ("10 km to m", "10000 m"), ("1 in in cm", "2.54 cm"), ("0 °C to F", "32 °F"),
             ("32 F to C", "0 °C"), ("12.5% of 20", "2.5"), ("5 is what % of 20", "25%"),
+            ("−40°F to °C", "-40 °C"), ("1 km\tto\tm", "1000 m"), ("1e−3 + 1", "1.001"),
+            ("−2% of 10", "-0.2"), ("1\u{A0}hour\u{A0}in\u{A0}minutes", "60 min"),
             ("1 hour in minutes", "60 min"), ("1 kilometre to metres", "1000 m"),
             ("2 h in min", "120 min"), ("15% of 80", "12"), ("12 as % of 80", "15%"),
             ("2024-01-31 + 1 month", "2024-02-29"), ("2026-03-30 - 2026-03-28", "2 days"),
-            ("2026-03-28 - 2026-03-29", "-1 day"),
+            ("2026-03-28 − 2026-03-29", "-1 day"),
         ] {
             #expect(Calculator.result(for: text, locale: locale) == expected)
         }

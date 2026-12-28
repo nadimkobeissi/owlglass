@@ -5,6 +5,15 @@ import AppKit
 import ApplicationServices
 import Observation
 
+extension NSWorkspace {
+    @discardableResult
+    func openPrivacySettings(_ pane: String) -> Bool {
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_\(pane)")
+        else { return false }
+        return open(url)
+    }
+}
+
 extension SpaceSnapshot {
     @concurrent static func current(visibleOnly: Bool = false, owners: Set<pid_t>) async -> SpaceSnapshot {
         var result = SpaceSnapshot()
@@ -239,12 +248,16 @@ final class Desktop {
 
     private func readWorkspace() {
         let workspace = NSWorkspace.shared
+        let previous = Dictionary(uniqueKeysWithValues: apps.map { ($0.id, $0) })
         let running = workspace.runningApplications.compactMap { app -> RunningApp? in
-            guard app.activationPolicy == .regular, app.processIdentifier > 0,
-                app.processIdentifier != ProcessInfo.processInfo.processIdentifier,
+            let id = app.processIdentifier
+            guard app.activationPolicy == .regular, id > 0, id != ProcessInfo.processInfo.processIdentifier,
                 !app.isTerminated, let name = app.localizedName
             else { return nil }
-            return RunningApp(id: app.processIdentifier, name: name, url: app.bundleURL, hidden: app.isHidden)
+            let url = app.bundleURL
+            let hidden = app.isHidden
+            if let last = previous[id], last.name == name, last.url == url, last.hidden == hidden { return last }
+            return RunningApp(id: id, name: name, url: url, hidden: hidden)
         }
         if apps != running { apps = running }
         let foreground = workspace.frontmostApplication?.processIdentifier
@@ -453,7 +466,7 @@ final class Desktop {
 
     func requestAccessibility() {
         promptForAccessibility()
-        openPrivacy("Accessibility")
+        NSWorkspace.shared.openPrivacySettings("Accessibility")
     }
 
     func checkCaptureAccess() {
@@ -461,14 +474,8 @@ final class Desktop {
     }
 
     func requestCapture() {
-        if !CGRequestScreenCaptureAccess() { openPrivacy("ScreenCapture") }
+        if !CGRequestScreenCaptureAccess() { NSWorkspace.shared.openPrivacySettings("ScreenCapture") }
         checkCaptureAccess()
-    }
-
-    private func openPrivacy(_ pane: String) {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_\(pane)") {
-            NSWorkspace.shared.open(url)
-        }
     }
 
     func select(_ entry: Entry, toggle: Bool = true) {
