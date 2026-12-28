@@ -42,6 +42,7 @@ final class TaskbarCheck: NSObject, NSApplicationDelegate {
     }
 
     private func run() async {
+        checkIconAppearance()
         let screen = Display(
             id: 1, frame: CGRect(x: 80, y: 180, width: 900, height: 480),
             visible: CGRect(x: 80, y: 180, width: 900, height: 480), primaryTop: 900)
@@ -178,6 +179,30 @@ final class TaskbarCheck: NSObject, NSApplicationDelegate {
         await checkDashboardTransition()
         await checkLauncher()
         exit(failures == 0 ? 0 : 1)
+    }
+
+    private func checkIconAppearance() {
+        let panel = GlassPanel()
+        defer { panel.close() }
+        panel.setContentSize(NSSize(width: 32, height: 32))
+        let icon = AppIcon(url: URL(filePath: "/System/Applications/Notes.app"), size: 32)
+
+        func snapshot(_ appearance: NSAppearance.Name) -> Data? {
+            panel.appearance = NSAppearance(named: appearance)
+            panel.glass.layoutSubtreeIfNeeded()
+            guard let view = panel.glass.contentView, let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds)
+            else { return nil }
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            return bitmap.representation(using: .png, properties: [:])
+        }
+
+        // Compare with a fresh view so this also works with a fixed macOS icon style.
+        panel.host(icon)
+        let light = snapshot(.aqua)
+        let dark = snapshot(.darkAqua)
+        panel.host(icon)
+        check("Icon switches to dark appearance", dark != nil && dark == snapshot(.darkAqua))
+        check("Icon switches to light appearance", light != nil && light == snapshot(.aqua))
     }
 
     private func checkLauncherLifecycle(at bar: BarController) async {

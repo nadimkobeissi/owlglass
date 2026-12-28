@@ -12,6 +12,7 @@ struct AppIcon: View {
     }()
     let url: URL?
     let size: CGFloat
+    @Environment(\.colorScheme) private var scheme
 
     private var icon: NSImage {
         guard let url else {
@@ -27,6 +28,8 @@ struct AppIcon: View {
         Image(nsImage: icon)
             .resizable().interpolation(.high)
             .frame(width: size, height: size)
+            // AppKit selects the icon variant at draw time. SwiftUI can reuse the previous rendering.
+            .id(scheme)
             .accessibilityHidden(true)
     }
 }
