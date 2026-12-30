@@ -26,9 +26,9 @@ extension AXUIElement {
         AXUIElementSetAttributeValue(self, name as CFString, flag ? kCFBooleanTrue : kCFBooleanFalse) == .success
     }
 
-    fileprivate var positionLocked: Bool {
+    fileprivate func isReadOnly(_ name: String) -> Bool {
         var writable = DarwinBoolean(false)
-        return AXUIElementIsAttributeSettable(self, kAXPositionAttribute as CFString, &writable) == .success
+        return AXUIElementIsAttributeSettable(self, name as CFString, &writable) == .success
             && !writable.boolValue
     }
 
@@ -211,6 +211,7 @@ actor WindowProbe {
         let readButtons = trackMinimizeButtons && !owner.hidden
         let names = readButtons ? windowAttributesWithButton : windowAttributes
         var next: [(element: AXUIElement, info: WindowInfo)] = []
+        var mainIndex: Int?
         next.reserveCapacity(windows.count)
         for (index, element) in windows.enumerated() {
             let previous =
@@ -231,24 +232,29 @@ actor WindowProbe {
             let minimized = attributes[3] as? Bool ?? false
             let frame = frameOfWindow(position: attributes[4], size: attributes[5])
             let hasClose = CFGetTypeID(attributes[6]) == AXUIElementGetTypeID()
-            let standard =
-                subrole == kAXStandardWindowSubrole || subrole == kAXDialogSubrole
-                || subrole == kAXSystemDialogSubrole
+            let main = attributes[7] as? Bool
+            let fullScreen = attributes[8] as? Bool == true
+            let dialog = subrole == kAXDialogSubrole || subrole == kAXSystemDialogSubrole
             // Some cross-platform apps publish an unknown subrole. Exclude
             // palettes, menus, tooltips and frameless utility surfaces.
             let generic =
                 (subrole == nil || subrole == kAXUnknownSubrole)
                 && (!title.isEmpty || hasClose) && (frame?.height ?? 0) >= 48
-            guard standard || generic else { continue }
+            guard subrole == kAXStandardWindowSubrole || dialog || generic else { continue }
+            // Attached controls like Chrome's Find bar can have a title and
+            // keyboard focus but cannot become the app's main window.
+            if !dialog, !hasClose, !minimized, !fullScreen, main == false, element.isReadOnly(kAXMainAttribute) {
+                continue
+            }
             if previous == nil || reconnecting { listen(to: element) }
-            let fullScreen = attributes[8] as? Bool == true
+            if main == true { mainIndex = next.count }
             let hiddenHere = owner.hidden && previous != nil && previous?.id == minimizedByHiding
             var info = WindowInfo(
                 id: previous?.id ?? UUID(), title: title,
                 frame: minimized ? previous?.frame ?? frame : frame ?? previous?.frame,
                 minimized: minimized || hiddenHere,
                 focused: focused.map { CFEqual($0, element) } ?? (selective != nil ? previous?.focused : nil)
-                    ?? (attributes[7] as? Bool == true),
+                    ?? (main == true),
                 canClose: hasClose, fullScreen: fullScreen
             )
             if !minimized, !owner.hidden, !fullScreen,
@@ -267,7 +273,7 @@ actor WindowProbe {
                         info.frame = actual
                         if area.overlapsBar(actual),
                             let fallback = area.fallback(
-                                for: actual, after: target, positionLocked: element.positionLocked)
+                                for: actual, after: target, positionLocked: element.isReadOnly(kAXPositionAttribute))
                         {
                             info.frame = element.place(actual, at: fallback) ?? actual
                         }
@@ -289,6 +295,10 @@ actor WindowProbe {
                 info.minimizeButton = (attributes[9] as! AXUIElement).buttonBounds()
             }
             next.append((element, info))
+        }
+        // Keep the document active when an unlisted control owns focus.
+        if focused != nil, let mainIndex, !next.contains(where: { $0.info.focused }) {
+            next[mainIndex].info.focused = true
         }
         tracked = next
         if !corrections.isEmpty {

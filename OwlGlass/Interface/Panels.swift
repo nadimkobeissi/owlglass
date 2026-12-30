@@ -20,7 +20,7 @@ class GlassPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
-    init() {
+    init(stationary: Bool = false, joinsFullScreen: Bool = false) {
         super.init(
             contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered, defer: false)
@@ -33,8 +33,10 @@ class GlassPanel: NSPanel {
         isExcludedFromWindowsMenu = true
         animationBehavior = .none
         level = .floating
+        // Follow ordinary desktops, but leave full-screen Spaces to their apps.
         collectionBehavior = [
-            .canJoinAllSpaces, .canJoinAllApplications, .transient, .ignoresCycle, .fullScreenAuxiliary,
+            .canJoinAllSpaces, .ignoresCycle, stationary ? .stationary : .transient,
+            joinsFullScreen ? [.canJoinAllApplications, .fullScreenAuxiliary] : .fullScreenNone,
         ]
         acceptsMouseMovedEvents = true
         glass.style = .regular
@@ -74,7 +76,8 @@ final class TaskbarPopup: GlassPanel {
     init(_ kind: Kind) {
         self.kind = kind
         contentHeight = kind == .launcher ? 508 : nil
-        super.init()
+        // The global launcher shortcut also works in a full-screen app.
+        super.init(joinsFullScreen: kind == .launcher)
         title = kind == .launcher ? "OwlGlass" : "OwlGlass Dashboard"
         glass.cornerRadius = 28
         // Key-window glass can draw outside its rounded outline. Clip that
@@ -319,7 +322,7 @@ final class BarController {
     private(set) var drag: BarDrag?
     private var press: (source: BarItem.ID, point: CGPoint)?
     @ObservationIgnored private var hint: GlassPanel?
-    private let panel = TaskbarPanel()
+    private let panel = TaskbarPanel(stationary: true)
     private let reorder: ([Entry]) -> Void
     private let hover = HoverPreview()
     var presenting = false
@@ -332,7 +335,10 @@ final class BarController {
         return id
     }
 
-    init(app: OwlGlassController, screen: Display, contents: BarContents, reorder: @escaping ([Entry]) -> Void) {
+    init(
+        app: OwlGlassController, screen: Display, contents: BarContents, covered: Bool = false,
+        reorder: @escaping ([Entry]) -> Void
+    ) {
         self.app = app
         self.screen = screen
         self.contents = contents
@@ -345,16 +351,12 @@ final class BarController {
         // Above normal windows, floating tools, the Dock, and status panels.
         // Leave system menus and protected system UI accessible.
         panel.level = NSWindow.Level(rawValue: NSWindow.Level.popUpMenu.rawValue - 1)
-        panel.collectionBehavior = [
-            .canJoinAllSpaces, .canJoinAllApplications, .stationary,
-            .ignoresCycle, .fullScreenAuxiliary,
-        ]
         position()
         panel.host(BarView(bar: self))
-        panel.orderFrontRegardless()
+        updateVisibility(covered: covered)
     }
 
-    func update(screen: Display, contents: BarContents) {
+    func update(screen: Display, contents: BarContents, covered: Bool = false) {
         let moved = layout != contents.layout || self.screen != screen
         if moved || self.contents != contents { hover.dismiss() }
         // A launcher and a full-width task can trade places without
@@ -364,7 +366,18 @@ final class BarController {
         if self.screen != screen { self.screen = screen }
         if self.contents != contents { self.contents = contents }
         if moved || panel.appearance?.name != app.preferences.appearance.native?.name { position() }
-        if !panel.isVisible { panel.orderFrontRegardless() }
+        updateVisibility(covered: covered)
+    }
+
+    private func updateVisibility(covered: Bool) {
+        if covered {
+            guard panel.isVisible else { return }
+            endDrag()
+            hover.dismiss()
+            panel.orderOut(nil)
+        } else if !panel.isVisible {
+            panel.orderFrontRegardless()
+        }
     }
 
     func close() {

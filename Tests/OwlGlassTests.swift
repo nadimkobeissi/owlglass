@@ -334,6 +334,30 @@ struct WindowAreaTests {
         #expect(area.fit(frame) == nil)
     }
 
+    @Test func borderlessPlaybackLeavesOnlyTheCoveredDisplayAlone() {
+        let upperFrame = CGRect(x: -80, y: 900, width: 1280, height: 720)
+        let upper = Display(id: 2, frame: upperFrame, visible: upperFrame, primaryTop: 900)
+        let upperBar = CGRect(x: -80, y: 900, width: 1280, height: 58)
+        var area = WindowArea(displays: [main, upper], barFrames: [mainBar, upperBar])
+        let video = CGRect(x: -80, y: -720, width: 1280, height: 720)
+        let maximized = main.visible.flipped(primaryTop: main.primaryTop)
+        let snapshot = SpaceSnapshot(byApp: [
+            1: [
+                .init(rect: video, onScreen: true), .init(rect: maximized, onScreen: true),
+                .init(rect: main.quartz, onScreen: false),
+            ],
+            2: [.init(rect: main.quartz, onScreen: true)],
+        ])
+        #expect(snapshot.fullScreenDisplays(for: 1, on: area.displays) == [upper.id])
+        #expect(snapshot.fullScreenDisplays(for: 2, on: area.displays) == [main.id])
+        #expect(area.fit(video) != nil)
+
+        area.preservesFullScreenFrames = true
+        #expect(area.fit(video) == nil)
+        #expect(area.fit(maximized)?.maxY == 842)
+        #expect(area.fit(video.offsetBy(dx: 30, dy: 0)) != nil)
+    }
+
     @Test func owlGlassWindowsUseAppKitCoordinates() throws {
         let start = CGRect(x: 350, y: 8, width: 500, height: 596)
         let result = try #require(area.fitAppKit(start))

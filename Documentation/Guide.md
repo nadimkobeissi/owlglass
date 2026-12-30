@@ -6,6 +6,8 @@ OwlGlass sits flush with the bottom of each enabled display. Each window gets a 
 
 ## Using the taskbar
 
+Full-screen apps and videos cover the taskbar on their display. The bar returns when you exit full screen. You can still press **⌥Space** to open the launcher. To keep the bar visible, use **Fill Screen** (⌃⌥↑).
+
 Pinned apps keep their order on the left. When you open a pinned app, its icon becomes a window button. Additional windows appear beside it. When you close the last window, the icon returns. Windows from unpinned apps appear to the right of the divider.
 
 | To | Do this |
@@ -133,6 +135,6 @@ The helper restores the settings on quit or if the app crashes. After a power lo
 
 ## Limits
 
-- macOS exposes a [read-only work area](https://developer.apple.com/documentation/appkit/nsscreen/visibleframe). OwlGlass adjusts window frames using Accessibility. Brief overlap during a drag is possible. Full-screen windows, oversized windows, protected overlays and apps that refuse adjustments can still cover the bar.
+- macOS exposes a [read-only work area](https://developer.apple.com/documentation/appkit/nsscreen/visibleframe). OwlGlass adjusts window frames using Accessibility. Brief overlap during a drag is possible. Oversized windows, protected overlays and apps that refuse adjustments can still cover the bar.
 - Space matching uses window geometry. Windows with identical bounds on different Spaces can be ambiguous. Hiding an app affects its windows across displays and Spaces.
 - To avoid the Dock animation, OwlGlass hides an app’s last visible window by hiding the app. For an app with several windows, the others can briefly flicker during minimization. Custom controls, app menus and programmatic minimization may still use the system animation. Turn off **Use OwlGlass for minimize buttons and ⌘M** to leave those actions to the app.

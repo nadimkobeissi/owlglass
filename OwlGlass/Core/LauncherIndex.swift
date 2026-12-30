@@ -252,6 +252,8 @@ struct LauncherIndex: Equatable {
             found.append(ApplicationItem(url: url))
         }
         add(URL(filePath: "/System/Library/CoreServices/Finder.app"))
+        // macOS exposes Safari through a hidden symlink that the directory scan skips.
+        add(URL(filePath: "/Applications/Safari.app"))
         for path in paths {
             guard
                 let files = manager.enumerator(

@@ -72,6 +72,15 @@ final class TaskbarCheck: NSObject, NSApplicationDelegate {
         }
         try? await Task.sleep(for: .milliseconds(260))
         guard let window = NSApp.windows.first(where: { $0.title == "OwlGlass Taskbar" }) else { exit(2) }
+        check(
+            "Taskbar follows desktops and stays out of full-screen Spaces",
+            window.collectionBehavior.contains([.canJoinAllSpaces, .stationary, .fullScreenNone])
+                && window.collectionBehavior.isDisjoint(with: [.canJoinAllApplications, .fullScreenAuxiliary]))
+        bar.update(screen: screen, contents: model(), covered: true)
+        bar.update(screen: screen, contents: model(), covered: true)
+        check("Taskbar stays hidden through updates during borderless playback", !window.isVisible)
+        bar.update(screen: screen, contents: model())
+        check("Taskbar returns after playback", window.isVisible)
 
         @MainActor func mouse(_ type: NSEvent.EventType, at x: CGFloat, y: CGFloat = 23, option: Bool = false) {
             guard
@@ -217,6 +226,9 @@ final class TaskbarCheck: NSObject, NSApplicationDelegate {
             check("Controller presents a focused launcher", false)
             return
         }
+        check(
+            "Launcher can open over a full-screen window",
+            panel.collectionBehavior.contains([.canJoinAllApplications, .fullScreenAuxiliary]))
         editor.insertText("1+1", replacementRange: editor.selectedRange())
         check("Launcher receives typed text", await wait { panel.launcher?.query == "1+1" })
         press(kVK_Escape, "\u{1B}", in: panel)

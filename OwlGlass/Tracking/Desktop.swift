@@ -48,6 +48,7 @@ final class Desktop {
     private(set) var history = WindowHistory()
     private(set) var knownWindowIDs = Set<UUID>()
     private(set) var displays: [Display] = []
+    private(set) var fullScreenDisplays = Set<Display.ID>()
     private(set) var apps: [RunningApp] = []
     private(set) var canCapture = false
     let desktopSession = DesktopSession()
@@ -73,6 +74,8 @@ final class Desktop {
     @ObservationIgnored private var workspaceChanged = false
     @ObservationIgnored private var tokens: [NotificationCenter.ObservationToken] = []
     @ObservationIgnored private var front: pid_t?
+    @ObservationIgnored private var presentationObserver: NSKeyValueObservation?
+    @ObservationIgnored private var presentationCheck: Task<Void, Never>?
 
     isolated deinit {
         for listener in listeners { listener.cancel() }
@@ -80,9 +83,13 @@ final class Desktop {
         scan?.cancel()
         publication?.cancel()
         releaseCheck?.cancel()
+        presentationCheck?.cancel()
     }
 
     func start() {
+        presentationObserver = NSApplication.shared.observe(\.currentSystemPresentationOptions) { [weak self] _, _ in
+            Task { @MainActor in self?.checkPresentation() }
+        }
         let center = NSWorkspace.shared.notificationCenter
         tokens = [
             center.addObserver(for: NSWorkspace.DidActivateApplicationMessage.self) { [weak self] event in
@@ -272,6 +279,33 @@ final class Desktop {
             displays = screens
             buttons = entries
         }
+        checkPresentation()
+    }
+
+    private var isPresenting: Bool {
+        let options = NSApplication.shared.currentSystemPresentationOptions
+        return !options.isDisjoint(with: [.hideMenuBar, .autoHideMenuBar, .fullScreen])
+    }
+
+    // A borderless player can stay on the desktop. Only yield the display
+    // it actually covers, even when Accessibility is unavailable.
+    private func checkPresentation() {
+        presentationCheck?.cancel()
+        guard let pid = front, isPresenting else {
+            if !fullScreenDisplays.isEmpty { fullScreenDisplays = [] }
+            return
+        }
+        presentationCheck = Task { [weak self] in
+            // The presentation options can change before the player finishes resizing.
+            for delay in [Duration.zero, .milliseconds(450)] {
+                do { try await Task.sleep(for: delay) } catch { return }
+                let visible = await SpaceSnapshot.current(visibleOnly: true, owners: [pid])
+                guard !Task.isCancelled, let self else { return }
+                let covered = visible.fullScreenDisplays(for: pid, on: displays)
+                if fullScreenDisplays != covered { fullScreenDisplays = covered }
+                if !covered.isEmpty { return }
+            }
+        }
     }
 
     private func refresh(all: Bool, updateWorkspace: Bool) {
@@ -346,6 +380,8 @@ final class Desktop {
         let changed = changes.removeValue(forKey: pid)
         Task { [weak self] in
             guard let self, probes[pid] === probe, let app = apps.first(where: { $0.id == pid }) else { return }
+            var area = self.area
+            area.preservesFullScreenFrames = pid == front && isPresenting
             let result = await probe.read(
                 area: area, owner: app, space: space, afterRelease: afterRelease,
                 changed: changed, trackMinimizeButtons: trackMinimizeButtons)

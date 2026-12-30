@@ -56,6 +56,16 @@ struct LauncherTests {
         #expect(history.recent.isEmpty)
     }
 
+    @Test(.enabled(if: FileManager.default.fileExists(atPath: "/Applications/Safari.app")))
+    func discoversSafariWithoutPinsOrWindows() async {
+        let safari = ApplicationItem(url: URL(filePath: "/Applications/Safari.app"))
+        let apps = await LauncherIndex.discover()
+        for scope in [LauncherScope.all, .apps] {
+            let index = LauncherIndex(query: .init("safari", scope: scope), entries: [], apps: apps, pins: [])
+            #expect(index.results().filter { $0 == .application(safari) }.count == 1)
+        }
+    }
+
     @Test func literalNamesBeatAbbreviationsAndExactAppNamesWinTies() {
         let view = entry("View")
         let same = entry("Preview")

@@ -10,6 +10,13 @@ extension WindowProbe {
     nonisolated var unownedExecutor: UnownedSerialExecutor { MainActor.sharedUnownedExecutor }
 }
 
+// Like Chrome's Find bar, an attached control can take keyboard focus
+// while the document remains the app's main window.
+private final class FocusableWindow: NSWindow {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { parent == nil }
+}
+
 @main @MainActor
 final class ControlsCheck: NSObject, NSApplicationDelegate {
     private var failures = 0
@@ -68,6 +75,40 @@ final class ControlsCheck: NSObject, NSApplicationDelegate {
         let disabled = await probe.read(area: area, owner: owner, space: SpaceSnapshot(), trackMinimizeButtons: false)
         guard case .windows(let disabledRows) = disabled else { exit(2) }
         check(disabledRows.first?.id == window.id && disabledRows.first?.minimizeButton == nil, "Disabled hit testing")
+
+        let rect = CGRect(x: original.minX + 40, y: original.maxY - 112, width: 340, height: 56)
+        let find = FocusableWindow(contentRect: rect, styleMask: .borderless, backing: .buffered, defer: false)
+        find.title = "Find in page"
+        find.isReleasedWhenClosed = false
+        first.addChildWindow(find, ordered: .above)
+        find.makeKeyAndOrderFront(nil)
+        let attached = await probe.read(area: area, owner: owner, space: SpaceSnapshot())
+        guard case .windows(let attachedRows) = attached else { exit(2) }
+        check(attachedRows.map(\.id) == [window.id], "Focused Find bar has no taskbar button")
+        check(attachedRows.first { $0.id == window.id }?.focused == true, "Document stays active during Find")
+        first.removeChildWindow(find)
+        first.makeKeyAndOrderFront(nil)
+        let separate = await probe.read(area: area, owner: owner, space: SpaceSnapshot(), trackMinimizeButtons: false)
+        guard case .windows(let separateRows) = separate else { exit(2) }
+        check(
+            separateRows.count == 2 && separateRows.contains { $0.title == find.title && !$0.focused },
+            "An independent borderless window keeps its own button")
+        find.close()
+
+        let dialog = FocusableWindow(contentRect: rect, styleMask: .titled, backing: .buffered, defer: false)
+        dialog.title = "Confirm changes"
+        dialog.isReleasedWhenClosed = false
+        first.addChildWindow(dialog, ordered: .above)
+        dialog.makeKeyAndOrderFront(nil)
+        let confirmation = await probe.read(area: area, owner: owner, space: SpaceSnapshot())
+        guard case .windows(let dialogRows) = confirmation else { exit(2) }
+        check(
+            dialogRows.count == 2 && dialogRows.filter(\.focused).map(\.title) == [dialog.title],
+            "A focused dialog keeps its own active button")
+        first.removeChildWindow(dialog)
+        dialog.close()
+        first.makeKeyAndOrderFront(nil)
+
         first.setFrameOrigin(CGPoint(x: original.minX, y: 1))
         let corrected = await probe.read(area: area, owner: owner, space: SpaceSnapshot(), afterRelease: true)
         guard case .windows(let correctedRows) = corrected, let nativeButton else { exit(2) }

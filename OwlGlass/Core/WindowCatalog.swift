@@ -21,6 +21,14 @@ struct SpaceSnapshot: Equatable, Sendable {
         }
     }
 
+    func fullScreenDisplays(for pid: pid_t, on displays: [Display]) -> Set<Display.ID> {
+        guard let frames = byApp[pid] else { return [] }
+        return Set(
+            displays.compactMap { display in
+                frames.contains { $0.onScreen && $0.rect.matches(display.quartz) } ? display.id : nil
+            })
+    }
+
     // AX doesn't publish a WindowServer ID. Geometry is only a visibility hint:
     // keep unknowns and ambiguous matches, and never use it to target an action.
     func contains(_ window: WindowInfo, of app: RunningApp) -> Bool {

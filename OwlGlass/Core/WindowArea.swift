@@ -8,6 +8,7 @@ import Foundation
 struct WindowArea: Equatable, Sendable {
     let displays: [Display]
     let bars: [CGRect]
+    var preservesFullScreenFrames = false
 
     init(displays: [Display] = [], barFrames: [CGRect] = []) {
         self.displays = displays
@@ -31,6 +32,8 @@ struct WindowArea: Equatable, Sendable {
             let id = Display.bestMatch(frame, in: displays),
             let owner = displays.first(where: { $0.id == id })
         else { return nil }
+        // A player can cover the display before it reports AXFullScreen, or never report it.
+        if preservesFullScreenFrames && frame.matches(owner.quartz) { return nil }
 
         let top = owner.primaryTop - owner.visible.maxY
         let bottom = owner.quartz.maxY

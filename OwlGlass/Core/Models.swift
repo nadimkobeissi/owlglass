@@ -8,7 +8,7 @@ struct WindowInfo: Identifiable, Equatable, Sendable {
     let title: String
     var frame: CGRect?
     let minimized: Bool
-    let focused: Bool
+    var focused: Bool
     let canClose: Bool
     var fullScreen = false
     var minimizeButton: CGRect?

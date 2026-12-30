@@ -57,7 +57,7 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
                     screen: screen.frame, density: preferences.density,
                     titles: preferences.titles, clock: preferences.clock, needsAccess: !trusted,
                     grouping: preferences.smartGrouping, tasks: tasks, pinList: preferences.pinList)
-                return (screen, contents)
+                return (screen, contents, desktop.fullScreenDisplays.contains(screen.id))
             }
         } onChange: { [weak self] in
             Task { @MainActor in self?.update() }
@@ -75,9 +75,9 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
             bar.close()
             bars.removeValue(forKey: id)
         }
-        for (screen, contents) in active {
+        for (screen, contents, covered) in active {
             if let bar = bars[screen.id] {
-                bar.update(screen: screen, contents: contents)
+                bar.update(screen: screen, contents: contents, covered: covered)
                 if presentingBar === bar, let popup {
                     if popup.kind == .dashboard && bar.layout.clockWidth == 0 {
                         dismissPopup()
@@ -86,7 +86,8 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
                     }
                 }
             } else {
-                bars[screen.id] = BarController(app: self, screen: screen, contents: contents, reorder: desktop.reorder)
+                bars[screen.id] = BarController(
+                    app: self, screen: screen, contents: contents, covered: covered, reorder: desktop.reorder)
             }
         }
     }
