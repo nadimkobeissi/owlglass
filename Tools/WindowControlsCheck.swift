@@ -76,6 +76,21 @@ final class ControlsCheck: NSObject, NSApplicationDelegate {
         guard case .windows(let disabledRows) = disabled else { exit(2) }
         check(disabledRows.first?.id == window.id && disabledRows.first?.minimizeButton == nil, "Disabled hit testing")
 
+        // AppKit exposes the Caps Lock indicator as an untitled, non-key dialog.
+        let bubble = CGRect(x: original.minX + 40, y: original.maxY - 112, width: 84, height: 77)
+        let indicator = NSWindow(contentRect: bubble, styleMask: .borderless, backing: .buffered, defer: false)
+        indicator.setAccessibilitySubrole(.dialog)
+        indicator.isReleasedWhenClosed = false
+        first.addChildWindow(indicator, ordered: .above)
+        indicator.orderFront(nil)
+        let capsLock = await probe.read(area: area, owner: owner, space: SpaceSnapshot())
+        guard case .windows(let capsRows) = capsLock else { exit(2) }
+        check(
+            capsRows.map(\.id) == [window.id] && capsRows.first?.focused == true,
+            "Caps Lock keeps just the active document button")
+        first.removeChildWindow(indicator)
+        indicator.close()
+
         let rect = CGRect(x: original.minX + 40, y: original.maxY - 112, width: 340, height: 56)
         let find = FocusableWindow(contentRect: rect, styleMask: .borderless, backing: .buffered, defer: false)
         find.title = "Find in page"
@@ -95,16 +110,22 @@ final class ControlsCheck: NSObject, NSApplicationDelegate {
             "An independent borderless window keeps its own button")
         find.close()
 
-        let dialog = FocusableWindow(contentRect: rect, styleMask: .titled, backing: .buffered, defer: false)
-        dialog.title = "Confirm changes"
+        let dialog = FocusableWindow(contentRect: bubble, styleMask: .titled, backing: .buffered, defer: false)
         dialog.isReleasedWhenClosed = false
         first.addChildWindow(dialog, ordered: .above)
         dialog.makeKeyAndOrderFront(nil)
         let confirmation = await probe.read(area: area, owner: owner, space: SpaceSnapshot())
         guard case .windows(let dialogRows) = confirmation else { exit(2) }
         check(
-            dialogRows.count == 2 && dialogRows.filter(\.focused).map(\.title) == [dialog.title],
-            "A focused dialog keeps its own active button")
+            dialogRows.count == 2 && dialogRows.filter(\.focused).map(\.title) == [""],
+            "An untitled focused dialog keeps its own active button")
+        dialog.title = "Confirm changes"
+        first.makeKeyAndOrderFront(nil)
+        let background = await probe.read(area: area, owner: owner, space: SpaceSnapshot())
+        guard case .windows(let backgroundRows) = background else { exit(2) }
+        check(
+            backgroundRows.count == 2 && backgroundRows.contains { $0.title == dialog.title && !$0.focused },
+            "A titled dialog keeps its button after losing focus")
         first.removeChildWindow(dialog)
         dialog.close()
         first.makeKeyAndOrderFront(nil)

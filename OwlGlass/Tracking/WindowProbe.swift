@@ -241,10 +241,18 @@ actor WindowProbe {
                 (subrole == nil || subrole == kAXUnknownSubrole)
                 && (!title.isEmpty || hasClose) && (frame?.height ?? 0) >= 48
             guard subrole == kAXStandardWindowSubrole || dialog || generic else { continue }
-            // Attached controls like Chrome's Find bar can have a title and
-            // keyboard focus but cannot become the app's main window.
-            if !dialog, !hasClose, !minimized, !fullScreen, main == false, element.isReadOnly(kAXMainAttribute) {
-                continue
+            let isFocused =
+                focused.map { CFEqual($0, element) } ?? (selective != nil ? previous?.focused : nil)
+                ?? (main == true)
+            // Attached controls like Chrome's Find bar cannot become main.
+            // AppKit reports the Caps Lock bubble as a dialog (84 × 77 pt).
+            // Only treat small, untitled, inactive, nonmodal dialogs as controls.
+            if !hasClose, !minimized, !fullScreen, main == false {
+                let indicator =
+                    subrole == kAXDialogSubrole && title.isEmpty && !isFocused
+                    && frame.map { max($0.width, $0.height) <= 128 } == true
+                    && element.attribute(kAXModalAttribute) as? Bool == false
+                if (!dialog || indicator) && element.isReadOnly(kAXMainAttribute) { continue }
             }
             if previous == nil || reconnecting { listen(to: element) }
             if main == true { mainIndex = next.count }
@@ -253,8 +261,7 @@ actor WindowProbe {
                 id: previous?.id ?? UUID(), title: title,
                 frame: minimized ? previous?.frame ?? frame : frame ?? previous?.frame,
                 minimized: minimized || hiddenHere,
-                focused: focused.map { CFEqual($0, element) } ?? (selective != nil ? previous?.focused : nil)
-                    ?? (main == true),
+                focused: isFocused,
                 canClose: hasClose, fullScreen: fullScreen
             )
             if !minimized, !owner.hidden, !fullScreen,
