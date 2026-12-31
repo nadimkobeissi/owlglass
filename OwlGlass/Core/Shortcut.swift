@@ -26,6 +26,10 @@ struct Shortcut: Codable, Equatable, Sendable {
 
     func matches(_ other: Self) -> Bool { code == other.code && mask == other.mask }
 
+    var usesCommandTab: Bool {
+        code == kVK_Tab && (mask == cmdKey || mask == cmdKey | shiftKey)
+    }
+
     static func recorded(code: Int, flags: NSEvent.ModifierFlags, text: String?) -> Self? {
         var mask: UInt32 = 0
         if flags.contains(.control) { mask |= UInt32(controlKey) }
@@ -76,6 +80,10 @@ struct ShortcutBindings: Codable, Equatable {
     var left: Shortcut? = Shortcut(code: UInt32(kVK_LeftArrow), mask: UInt32(controlKey | optionKey), key: "←")
     var right: Shortcut? = Shortcut(code: UInt32(kVK_RightArrow), mask: UInt32(controlKey | optionKey), key: "→")
     var fill: Shortcut? = Shortcut(code: UInt32(kVK_UpArrow), mask: UInt32(controlKey | optionKey), key: "↑")
+
+    var usesCommandTab: Bool {
+        ShortcutAction.allCases.contains { self[$0]?.usesCommandTab == true }
+    }
 
     subscript(_ command: ShortcutAction) -> Shortcut? {
         get {

@@ -61,11 +61,12 @@ final class TaskbarCheck: NSObject, NSApplicationDelegate {
         for (app, window) in zip(apps, windows) {
             catalog.update(.windows([window]), for: app.id)
         }
+        await checkSwitcher(apps: apps, windows: windows)
         @MainActor func model() -> BarContents {
-            let entries = catalog.entries(apps: apps, front: nil, trusted: true, space: SpaceSnapshot())
+            let entries = catalog.entries(apps: apps, front: nil, space: SpaceSnapshot())
             return BarContents(
                 screen: screen.frame, density: .compact, titles: true, clock: true,
-                needsAccess: false, grouping: true, tasks: entries, pinList: preferences.pinList)
+                grouping: true, tasks: entries, pinList: preferences.pinList)
         }
         let bar = BarController(app: controller, screen: screen, contents: model()) { [weak self] items in
             self?.catalog.reorder(items.map(\.id))
@@ -187,7 +188,111 @@ final class TaskbarCheck: NSObject, NSApplicationDelegate {
         await checkPopup()
         await checkDashboardTransition()
         await checkLauncher()
+        await checkSettings()
         exit(failures == 0 ? 0 : 1)
+    }
+
+    private func checkSettings() async {
+        controller.openResult(.command(.folders))
+        guard let window = NSApp.windows.first(where: { $0.title == "OwlGlass Settings" }) else { exit(2) }
+        defer { window.close() }
+        check("Folder Access opens Search settings", window.isVisible && controller.settingsTab == .search)
+        controller.openResult(.command(.shortcuts))
+        check("Keyboard Shortcuts opens the recorder section", controller.settingsTab == .shortcuts)
+        let size = window.frame.size
+        for tab in SettingsView.Tab.allCases {
+            controller.showSettings(tab)
+            try? await Task.sleep(for: .milliseconds(50))
+            check(
+                "\(tab.rawValue) opens in the same settings window",
+                controller.settingsTab == tab && window.isVisible && window.frame.size == size
+                    && NSImage(systemSymbolName: tab.symbol, accessibilityDescription: nil) != nil)
+        }
+    }
+
+    private func checkSwitcher(apps: [RunningApp], windows: [WindowInfo]) async {
+        let switcher = WindowSwitcher()
+        defer { switcher.stop() }
+        var live = zip(apps, windows).map { Entry(app: $0, window: $1, active: $0 == apps[0]) }
+        var picks = [Entry.ID]()
+        switcher.entries = { live }
+        switcher.activate = { picks.append($0.id) }
+
+        @discardableResult
+        func key(_ code: Int, _ flags: CGEventFlags = .maskCommand) -> Bool {
+            let down = switcher.handle(.keyDown, code: code, flags: flags)
+            let up = switcher.handle(.keyUp, code: code, flags: flags)
+            return down && up
+        }
+        func release() {
+            _ = switcher.handle(.flagsChanged, code: kVK_Command, flags: [])
+        }
+        func mouse(_ type: NSEvent.EventType, in panel: NSPanel, at point: CGPoint) {
+            guard
+                let event = NSEvent.mouseEvent(
+                    with: type, location: point, modifierFlags: .command,
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
+                    context: nil, eventNumber: 1, clickCount: 1, pressure: 1)
+            else { exit(2) }
+            panel.sendEvent(event)
+        }
+
+        check("Option-Tab passes through", !key(kVK_Tab, .maskAlternate) && switcher.cycle == nil)
+        check("Command-Tab selects the previous window immediately", key(kVK_Tab) && switcher.cycle?.index == 1)
+        release()
+        key(kVK_Tab)
+        release()
+        check("Rapid taps alternate before AX catches up", await wait { picks == [live[1].id, live[0].id] })
+        try? await Task.sleep(for: .milliseconds(160))
+        check("Quick taps never show the switcher", switcher.panel == nil)
+
+        key(kVK_Tab, [.maskCommand, .maskShift])
+        _ = switcher.handle(.flagsChanged, code: kVK_Shift, flags: .maskCommand)
+        check("Releasing Shift keeps the reverse selection", switcher.cycle?.selected.id == live.last?.id)
+        check("Holding Command shows the switcher", await wait { switcher.panel?.isVisible == true })
+        guard let panel = switcher.panel else { return }
+        check(
+            "Switcher stays nonactivating and can cover full-screen apps",
+            !panel.canBecomeKey && panel.collectionBehavior.contains([.canJoinAllApplications, .fullScreenAuxiliary]))
+        mouse(.mouseMoved, in: panel, at: CGPoint(x: panel.frame.width / 2 + 64, y: 80))
+        check("Hover selects without activating", switcher.cycle?.selected.id == live[2].id && picks.count == 2)
+        let preview = { NSApp.windows.first { $0 is GlassPanel && $0.isVisible && $0.ignoresMouseEvents } }
+        check("Hover shows a preview without stealing clicks", await wait { preview() != nil })
+        key(kVK_RightArrow)
+        try? await Task.sleep(for: .milliseconds(50))
+        check("Keyboard continues from hovered window", switcher.cycle?.index == 3 && preview() == nil)
+        key(kVK_RightArrow)
+        check("Arrow keys wrap around", switcher.cycle?.index == 0)
+        mouse(.mouseMoved, in: panel, at: CGPoint(x: 200, y: 80))
+        key(kVK_Escape)
+        release()
+        check("Escape cancels a hover without switching", await wait { !panel.isVisible && picks.count == 2 })
+
+        key(kVK_Tab)
+        key(kVK_Return)
+        release()
+        check("Return commits only once", await wait { picks.count == 3 && picks.last == live[1].id })
+        switcher.stop()
+        key(kVK_Tab)
+        guard await wait(until: { switcher.panel?.isVisible == true }), let strip = switcher.panel else { exit(2) }
+        let point = CGPoint(x: strip.frame.width - 72, y: strip.frame.height / 2)
+        mouse(.mouseMoved, in: strip, at: point)
+        check("Pointer selects the last tile", switcher.cycle?.selected.id == live[3].id)
+        mouse(.leftMouseDown, in: strip, at: point)
+        mouse(.leftMouseUp, in: strip, at: point)
+        check("Click confirms before releasing Command", await wait { picks.count == 4 && switcher.cycle == nil })
+        release()
+        check("Clicking a tile picks that window only once", picks.count == 4 && picks.last == live[3].id)
+        switcher.stop()
+        key(kVK_Tab)
+        live.remove(at: 1)
+        release()
+        await Task.yield()
+        check("A closed window cannot redirect a pending switch", picks.count == 4)
+        key(kVK_Tab)
+        switcher.stop()
+        release()
+        check("Disabling the switcher cancels a held shortcut", picks.count == 4 && switcher.cycle == nil)
     }
 
     private func checkIconAppearance() {
@@ -250,15 +355,21 @@ final class TaskbarCheck: NSObject, NSApplicationDelegate {
         check("A second invocation closes the launcher", current?.isVisible == false && !bar.presenting)
     }
 
-    private func press(_ code: Int, _ characters: String, in panel: TaskbarPopup) {
+    private func keyEvent(
+        _ code: Int, _ characters: String, in panel: TaskbarPopup, modifiers: NSEvent.ModifierFlags = []
+    ) -> NSEvent {
         guard
             let event = NSEvent.keyEvent(
-                with: .keyDown, location: .zero, modifierFlags: [],
+                with: .keyDown, location: .zero, modifierFlags: modifiers,
                 timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
                 context: nil, characters: characters, charactersIgnoringModifiers: characters,
                 isARepeat: false, keyCode: UInt16(code))
         else { exit(2) }
-        panel.sendEvent(event)
+        return event
+    }
+
+    private func press(_ code: Int, _ characters: String, in panel: TaskbarPopup) {
+        panel.sendEvent(keyEvent(code, characters, in: panel))
     }
 
     private func checkLauncher() async {
@@ -279,6 +390,10 @@ final class TaskbarCheck: NSObject, NSApplicationDelegate {
 
         editor.insertText("1+1", replacementRange: editor.selectedRange())
         check("Launcher calculates as you type", await wait { state.current == .calculation("2") })
+        let selectAll = keyEvent(kVK_ANSI_A, "a", in: panel, modifiers: [.command, .capsLock])
+        check(
+            "Command-A selects the search text with Caps Lock on",
+            panel.performKeyEquivalent(with: selectAll) && editor.selectedRange() == NSRange(location: 0, length: 3))
 
         // Simulate a result arriving after the field has installed its submit handler.
         let item = ApplicationItem(url: URL(filePath: "/System/Applications/Preview.app"), name: "1+1")

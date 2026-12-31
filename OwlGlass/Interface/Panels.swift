@@ -291,7 +291,7 @@ final class TaskbarPopup: GlassPanel {
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if launcherShortcut(event) { return true }
-        if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
+        if event.modifierFlags.intersection([.command, .option, .control, .shift]) == .command,
             let key = event.charactersIgnoringModifiers,
             let action = [
                 "a": #selector(NSText.selectAll(_:)), "x": #selector(NSText.cut(_:)),

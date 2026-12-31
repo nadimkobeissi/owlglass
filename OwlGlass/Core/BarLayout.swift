@@ -20,12 +20,11 @@ struct BarLayout: Equatable {
     let pinOverflow: Bool
     let width: CGFloat
     let clockWidth: CGFloat
-    let accessWidth: CGFloat
     let labels: Bool
 
     init(
         screen: CGRect, density: Density, titles: Bool, clock: Bool,
-        needsAccess: Bool, items: Int, pins: Int, pinnedTasks: Int = 0
+        items: Int, pins: Int, pinnedTasks: Int = 0
     ) {
         self.density = density
         let available = screen.width
@@ -38,14 +37,8 @@ struct BarLayout: Equatable {
         let pinDivider = pins > 0 || pinnedTasks > 0 ? divider - gap : 0
         let minimumPins = pinDivider + (pins > 0 ? side + gap : 0)
         let trailingRoom = available - basic - minimumPins - side - gap - Self.overflow - divider
-        let minimumAccess: CGFloat = needsAccess ? 28 : 0
-        clockWidth =
-            clock && available >= 400 && trailingRoom >= density.clockWidth + minimumAccess
-            ? density.clockWidth : 0
-        let accessButton = min(side, max(minimumAccess, trailingRoom - clockWidth))
-        accessWidth = needsAccess ? (available >= 620 ? 134 : accessButton) : 0
-        let trailing = clockWidth + accessWidth
-        let fixed = basic + (trailing > 0 ? divider + trailing : 0)
+        clockWidth = clock && available >= 400 && trailingRoom >= density.clockWidth ? density.clockWidth : 0
+        let fixed = basic + (clockWidth > 0 ? divider + clockWidth : 0)
         let remaining = max(0, available - fixed)
         let pinCapacity = max(1, Int((remaining * 0.32 - divider + gap) / (side + gap)))
         pinOverflow = pins > pinCapacity

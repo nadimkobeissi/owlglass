@@ -22,6 +22,16 @@ Pinned apps keep their order on the left. When you open a pinned app, its icon b
 | Show or restore the desktop | Click the narrow strip at the far right. Click again to restore the apps OwlGlass hid. Apps you had already hidden stay hidden. |
 | Open the dashboard | Click the clock. Click it again or press Escape to close. |
 
+## Window switcher
+
+Press **⌘Tab** to return to the last window you used, even in the same app. Hold **⌘** to see windows in recent-use order on the display under the pointer. Tap **Tab** or use the arrow keys to move. **⇧Tab** goes back.
+
+Hover over a window to select it and see its title and status. Click, release **⌘** or press Return to switch. Escape cancels and leaves the original window in front.
+
+The switcher includes minimized and hidden windows, windows OwlGlass knows about on other Spaces, and running apps with no open windows. Turn on **Show window thumbnails** in **Settings → Windows** to see larger previews on hover. Windows without a thumbnail show their app icon.
+
+To use the macOS app switcher, turn off **Use ⌘Tab to switch between windows** in **Settings → Windows** or quit OwlGlass. **⌥Tab** stays available.
+
 ## Launcher
 
 Click the owl on the left of the taskbar or press **⌥Space**. If you’ve switched windows since opening OwlGlass, **Switch back** selects the previous window when it’s available. Press Return to go straight back.
@@ -38,7 +48,7 @@ Choose a scope from the **All** menu to narrow the results.
 
 | Scope | What you can find |
 | --- | --- |
-| Windows | Open, minimized and hidden windows. Without Accessibility access, OwlGlass shows running apps. |
+| Windows | Open, minimized and hidden windows. |
 | Apps | Installed apps. Leave the search empty to browse them. |
 | Files | Files and folders by name or full path. Leave the search empty to see your favorite folders. |
 | Commands | Show Desktop or Restore Windows, OwlGlass Settings, Keyboard Shortcuts and Folder Access. |
@@ -77,7 +87,7 @@ Conversions cover length, mass, volume, temperature, duration, speed and data st
 
 ## Clock dashboard
 
-Click the gear to change your greeting, choose a player or hide sections.
+Click the gear to open **Settings → Dashboard**. You can show or hide the clock, change your greeting, choose a player and select which cards to display.
 
 - **System activity** shows CPU usage and memory pressure while visible.
 - **Now Playing** follows the system player or controls Music or Spotify directly. Drag the slider to seek.
@@ -89,6 +99,7 @@ Click the gear to change your greeting, choose a player or hide sections.
 
 | Default | Action |
 | --- | --- |
+| ⌘Tab or ⇧⌘Tab | Cycle through windows forward or backward. Release ⌘ to switch. |
 | ⌥Space | Open or close the launcher. |
 | ↑ or ↓ in the launcher | Select the previous or next result. |
 | Return in the launcher | Switch, restore, open, run or copy as shown in the footer. |
@@ -118,14 +129,19 @@ Choose **Quit OwlGlass** from the menu bar owl to restore the Dock before updati
 
 ## Permissions and privacy
 
-- **Accessibility** lets OwlGlass track, move, resize and control individual windows. Without it, you get one button per running app and windows can extend behind the bar. OwlGlass runs outside the App Sandbox.
-- **Screen Recording** is optional. Hover thumbnails are off by default. When enabled, OwlGlass uses ScreenCaptureKit for a single preview and falls back to text if it can’t identify the window.
+OwlGlass requires permission to control all apps so it can track, switch and resize windows. This grants [broad control of your Mac](https://support.apple.com/en-us/149699). OwlGlass runs outside the App Sandbox.
+
+In **System Settings → Privacy & Security**, open **System & App Protection Override**. Select OwlGlass or add it with **+**, choose **Override System Protections** and allow access to all apps. On macOS versions before 27.3, enable OwlGlass under **Accessibility**. Reopen OwlGlass after granting access. Without it, OwlGlass exits before hiding the Dock or taking over shortcuts. If OwlGlass detects that access has been revoked, it quits and restores the Dock.
+
+### Optional access and data handling
+
+- **Screen Recording** is optional. Thumbnails are off by default. When enabled, OwlGlass uses ScreenCaptureKit on demand for the hovered window or the visible page of the switcher. A quick ⌘Tab skips capture. Previews stay in memory.
 - **Files and Folders** permissions are requested individually when you choose a folder in Search settings. Name searches use the local Spotlight index. A typed path checks the item directly. OwlGlass does not store search history or read document contents to match names.
-- **Calendar and Reminders** use EventKit and ask for full access separately. Click **Connect Calendar** or **Connect Reminders** in the dashboard, or go to **Settings → General → Dashboard access**. The dashboard gear also opens these controls, even for hidden sections. If you previously denied access, click **System Settings…** beside the service and enable full access for OwlGlass. You can use the date grid without granting access.
+- **Calendar and Reminders** use EventKit and ask for full access separately. Click **Connect Calendar** or **Connect Reminders** in the dashboard, or go to **Settings → Dashboard**. The dashboard gear also opens these controls, even for hidden cards. If you previously denied access, click **System Settings…** beside the service and enable full access for OwlGlass. You can use the date grid without granting access.
 - **Playback** in Automatic mode uses a separate helper while the dashboard player is visible. It uses system Perl and the private MediaRemote framework, which can change with macOS updates. If system metadata is unavailable, OwlGlass tries already authorized players, then uses media keys with Accessibility. Selecting Music or Spotify directly can request **Automation** permission for the running player. Select **Off** to disable playback integration.
 - **Update checks** request the latest public release from GitHub. OwlGlass compares versions on your Mac. To stop automatic requests, turn off **Check automatically** in **Settings → About**.
 - **Local data** includes preferences, keyboard shortcuts, pinned application paths, favorite folder paths and the Dock recovery file. Window titles, focus order and preview images stay in memory. OwlGlass has no analytics.
-- **Input handling** uses registered shortcuts. The shortcut recorder listens locally while recording. A mouse event tap checks left-button clicks on standard minimize buttons when that feature is enabled. Drop targets let you raise a window without handing the file to OwlGlass.
+- **Input handling** uses registered shortcuts and a session event tap for the optional ⌘Tab switcher. The tap checks shortcut keys, Command release and outside clicks. OwlGlass does not record typed text. The shortcut recorder listens locally while recording. A mouse event tap checks left-button clicks on standard minimize buttons when that feature is enabled. Drop targets let you raise a window without handing the file to OwlGlass.
 
 ## Dock and recovery
 

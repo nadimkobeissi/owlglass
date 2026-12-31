@@ -1,0 +1,121 @@
+.switcher-hint button, #switcher button { font-weight: 500; color: var(--accent); }
+.switcher-hint button { margin-block: -6px; padding-block: 6px; }
+.switcher-hint button:hover kbd { border-color: var(--accent); }
+#switcher button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.cycle-art .glass {
+  display: flex;
+  padding: 6px;
+  border-radius: 16px;
+}
+.cycle-art span {
+  padding: 4px 6px 6px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 500;
+  text-align: center;
+}
+.cycle-art img { width: min(21cqw, 52px); margin: 0 auto 2px; }
+.cycle-art span:nth-child(2), .switcher-tiles button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--indicator) 14%, transparent);
+  box-shadow: inset 0 0 0 2px var(--indicator);
+}
+
+#window-switcher {
+  width: min(1100px, 100vw - 32px);
+  padding: 20px;
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(28px);
+  text-align: center;
+  user-select: none;
+}
+#window-switcher form button { z-index: 1; }
+.switcher-preview {
+  width: min(420px, 100% - 88px, 60dvh);
+  aspect-ratio: 1.8;
+  margin-inline: auto;
+  display: grid;
+  place-items: center;
+}
+.switcher-preview > div {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  box-shadow: var(--window-shadow);
+  container-type: size;
+}
+.switcher-preview > img { width: 28%; height: auto; opacity: .7; }
+.switcher-caption { margin: 16px 36px; font-size: 15px; color: var(--secondary); }
+.switcher-caption strong { margin-right: 4px; color: var(--ink); font-weight: 600; }
+.switcher-tiles {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+.switcher-tiles button {
+  flex: 1;
+  max-width: 180px;
+  min-width: 0;
+  padding: 14px 12px 10px;
+  border-radius: 16px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.switcher-tiles button:focus-visible { outline-offset: 0; }
+.switcher-tiles button > span {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.switcher-image {
+  display: grid;
+  place-items: center;
+  position: relative;
+  aspect-ratio: 1.58;
+  margin-bottom: 12px;
+}
+/* Scale the taskbar artwork as a unit so even the smallest tile fits the whole window. */
+.switcher-image .thumbnail {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 200%;
+  height: 200%;
+  transform-origin: top left;
+  transform: scale(.5);
+  border-radius: 14px;
+  border-width: 2px;
+  box-shadow: var(--shadow);
+}
+.switcher-image .thumbnail > div { height: calc(100% - 20px); }
+.switcher-image > img { width: 45%; height: auto; opacity: .7; }
+.switcher-image .thumbnail + img {
+  position: absolute;
+  left: -6px;
+  bottom: -7px;
+  width: min(32%, 38px);
+  opacity: 1;
+}
+#switcher-help { margin-top: 16px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+#switcher-help span:last-child { display: none; }
+@media (hover: none) {
+  #switcher-help span:first-child { display: none; }
+  #switcher-help span:last-child { display: inline; }
+}
+@media (max-width: 760px) {
+  #window-switcher { padding: 12px; }
+  #window-switcher form button { top: 6px; right: 6px; }
+  .switcher-tiles { flex-wrap: wrap; }
+  .switcher-tiles button { flex: 0 1 calc((100% - 8px) / 3); padding: 8px 6px; font-size: 12px; }
+  .switcher-image { margin-bottom: 4px; aspect-ratio: auto; }
+  .switcher-image .thumbnail { display: none; }
+  .switcher-image > img, .switcher-image .thumbnail + img { position: static; width: 44px; }
+  .switcher-caption { margin: 12px 28px; font-size: 14px; }
+  #switcher-help { margin-top: 12px; }
+}
+@media (max-height: 470px) {
+  .switcher-preview { display: none; }
+  .switcher-caption { margin-top: 4px; }
+}

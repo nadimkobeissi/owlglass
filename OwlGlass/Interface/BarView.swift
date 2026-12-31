@@ -80,7 +80,6 @@ private struct Rollover: ViewModifier {
 
 struct BarView: View {
     let bar: BarController
-    @State private var showingAccess = false
     @State private var showingMore = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -107,10 +106,9 @@ struct BarView: View {
             }
             .animation(reduceMotion ? nil : .smooth(duration: 0.2), value: bar.contents.visible.map(\.id))
             Spacer(minLength: 0)
-            if layout.accessWidth > 0 || layout.clockWidth > 0 {
+            if layout.clockWidth > 0 {
                 separator
-                if layout.accessWidth > 0 { accessButton }
-                if layout.clockWidth > 0 { clock }
+                clock
             }
         }
         .padding(BarLayout.inset)
@@ -300,31 +298,6 @@ struct BarView: View {
                 }
             }
         }
-    }
-
-    private var accessButton: some View {
-        Button {
-            app.dismissPopup()
-            showingAccess.toggle()
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "macwindow.on.rectangle")
-                if layout.accessWidth > side { Text("Fit windows…").font(.callout.weight(.medium)) }
-            }
-            .foregroundStyle(.tint)
-            .lineLimit(1)
-            .frame(width: layout.accessWidth - 4, height: min(side, layout.accessWidth) - 6)
-            .background(Color.accentColor.opacity(0.1), in: Capsule())
-            .modifier(Rollover())
-            .frame(width: layout.accessWidth, height: side)
-        }
-        .accessibilityLabel("Enable window placement above the taskbar")
-        .help("Allow Accessibility to keep windows from extending behind the taskbar.")
-        .popover(isPresented: $showingAccess, arrowEdge: .bottom) {
-            AccessView(desktop: app.desktop)
-        }
-        .onChange(of: showingAccess) { _, value in bar.presenting = value }
-        .onDisappear { if showingAccess { bar.presenting = false } }
     }
 
     private var clock: some View {

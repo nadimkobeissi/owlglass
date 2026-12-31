@@ -228,7 +228,6 @@ struct LauncherIndex: Equatable {
     var history = WindowHistory()
     var favorites: [URL] = []
     var showingDesktop = false
-    var trusted = true
 
     /// Scan standard application locations and their subfolders, skipping bundle contents.
     @concurrent static func discover() async -> [ApplicationItem] { scan() }
@@ -295,7 +294,6 @@ struct LauncherIndex: Equatable {
             add("Files", query.ranked(found.files.map(SearchHit.file)))
         }
 
-        let windowTitle = trusted ? "Windows" : "Running"
         if scope == .all && query.words.isEmpty {
             let ordered = history.ordered(entries)
             var shown = Set<Entry.ID>()
@@ -314,7 +312,7 @@ struct LauncherIndex: Equatable {
                 }
             }
             add("Pinned", pinned)
-            add(windowTitle, ordered.filter { !shown.contains($0.id) }.map(SearchHit.window))
+            add("Windows", ordered.filter { !shown.contains($0.id) }.map(SearchHit.window))
             addFiles()
             return groups
         }
@@ -329,8 +327,8 @@ struct LauncherIndex: Equatable {
         switch scope {
         case .all:
             // Exact app names win ties. A full window title beats a partial app name.
-            add(trusted ? "Apps & Windows" : "Applications", query.ranked(applications + windows))
-        case .windows: add(windowTitle, query.ranked(windows))
+            add("Apps & Windows", query.ranked(applications + windows))
+        case .windows: add("Windows", query.ranked(windows))
         case .apps: add("Applications", query.ranked(applications))
         case .files, .commands: break
         }

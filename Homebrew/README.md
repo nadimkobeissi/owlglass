@@ -7,7 +7,7 @@ brew install --cask nadimkobeissi/owlglass/owlglass
 open -a OwlGlass
 ```
 
-Enable **OwlGlass** in **System Settings → Privacy & Security → Accessibility** to control individual windows. OwlGlass hides the Dock while running. Choose **Quit OwlGlass** from the menu bar owl to restore it.
+OwlGlass requires access to all apps. In **System Settings → Privacy & Security**, enable **System & App Protection Override** for OwlGlass (**Accessibility** before macOS 27.3), then reopen it. OwlGlass hides the Dock while running. Choose **Quit OwlGlass** from the menu bar owl to restore it.
 
 Use `brew upgrade --cask owlglass` to update or `brew uninstall --cask owlglass` to remove it.
 

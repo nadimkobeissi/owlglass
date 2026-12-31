@@ -23,7 +23,9 @@ final class ControlsCheck: NSObject, NSApplicationDelegate {
 
     static func main() {
         let app = NSApplication.shared
-        app.setActivationPolicy(.accessory)
+        // Desktop only tracks regular apps. Accessory apps can keep a
+        // restored window off screen even after reporting it as focused.
+        app.setActivationPolicy(.regular)
         let delegate = ControlsCheck()
         app.delegate = delegate
         withExtendedLifetime(delegate) { app.run() }
@@ -32,6 +34,18 @@ final class ControlsCheck: NSObject, NSApplicationDelegate {
     private func check(_ condition: Bool, _ label: String) {
         print(condition ? "PASS" : "FAIL", label)
         if !condition { failures += 1 }
+    }
+
+    // AppKit can acknowledge AXMinimized before sibling windows reappear.
+    // Let the transition settle before issuing another minimize or restore.
+    private func checkVisibility(_ success: Bool, _ label: String, when ready: () -> Bool) async {
+        let deadline = ContinuousClock.now + .seconds(2)
+        var consecutive = 0
+        repeat {
+            try? await Task.sleep(for: .milliseconds(50))
+            consecutive = ready() ? consecutive + 1 : 0
+        } while consecutive < 4 && ContinuousClock.now < deadline
+        check(success && consecutive == 4, label)
     }
 
     private func makeWindow(_ title: String, x: CGFloat) -> NSWindow {
@@ -89,9 +103,25 @@ final class ControlsCheck: NSObject, NSApplicationDelegate {
             capsRows.map(\.id) == [window.id] && capsRows.first?.focused == true,
             "Caps Lock keeps just the active document button")
         first.removeChildWindow(indicator)
-        indicator.close()
+        indicator.orderOut(nil)
 
         let rect = CGRect(x: original.minX + 40, y: original.maxY - 112, width: 340, height: 56)
+        let banner = NSPanel(contentRect: rect, styleMask: .nonactivatingPanel, backing: .buffered, defer: false)
+        banner.isReleasedWhenClosed = false
+        first.addChildWindow(banner, ordered: .above)
+        banner.orderFront(nil)
+        let showingBanner = await probe.read(area: area, owner: owner, space: SpaceSnapshot())
+        guard case .windows(let bannerRows) = showingBanner else { exit(2) }
+        check(bannerRows.map(\.id) == [window.id], "A nonactivating banner has no taskbar button")
+        let confirm = NSButton(title: "Confirm", target: nil, action: nil)
+        banner.contentView?.addSubview(confirm)
+        banner.defaultButtonCell = confirm.cell as? NSButtonCell
+        let prompt = await probe.read(area: area, owner: owner, space: SpaceSnapshot())
+        guard case .windows(let promptRows) = prompt else { exit(2) }
+        check(promptRows.count == 2, "A short untitled prompt with a default button stays available")
+        first.removeChildWindow(banner)
+        banner.close()
+
         let find = FocusableWindow(contentRect: rect, styleMask: .borderless, backing: .buffered, defer: false)
         find.title = "Find in page"
         find.isReleasedWhenClosed = false
@@ -101,6 +131,13 @@ final class ControlsCheck: NSObject, NSApplicationDelegate {
         guard case .windows(let attachedRows) = attached else { exit(2) }
         check(attachedRows.map(\.id) == [window.id], "Focused Find bar has no taskbar button")
         check(attachedRows.first { $0.id == window.id }?.focused == true, "Document stays active during Find")
+        let snapped = await probe.snap(.left, in: area, display: nil, window: nil)
+        check(
+            snapped && first.frame.flipped(primaryTop: display.primaryTop) == area.target(.left, displayID: 1)
+                && find.frame.size == rect.size,
+            "Keyboard snap during Find moves the document and leaves the control intact")
+        first.setFrame(original, display: true)
+        find.setFrame(rect, display: true)
         first.removeChildWindow(find)
         first.makeKeyAndOrderFront(nil)
         let separate = await probe.read(area: area, owner: owner, space: SpaceSnapshot(), trackMinimizeButtons: false)
@@ -119,8 +156,13 @@ final class ControlsCheck: NSObject, NSApplicationDelegate {
         check(
             dialogRows.count == 2 && dialogRows.filter(\.focused).map(\.title) == [""],
             "An untitled focused dialog keeps its own active button")
-        dialog.title = "Confirm changes"
         first.makeKeyAndOrderFront(nil)
+        let inactive = await probe.read(area: area, owner: owner, space: SpaceSnapshot())
+        guard case .windows(let inactiveRows) = inactive else { exit(2) }
+        check(
+            inactiveRows.count == 2 && Set(inactiveRows.map(\.id)) == Set(dialogRows.map(\.id)),
+            "An untitled dialog retains its identity when focus returns to the document")
+        dialog.title = "Confirm changes"
         let background = await probe.read(area: area, owner: owner, space: SpaceSnapshot())
         guard case .windows(let backgroundRows) = background else { exit(2) }
         check(
@@ -149,23 +191,38 @@ final class ControlsCheck: NSObject, NSApplicationDelegate {
             check(success && actual == area.target(position, displayID: 1), position.rawValue)
         }
         first.setFrame(original, display: true)
+        // The indicator can appear between the last read and a minimize click.
+        first.addChildWindow(indicator, ordered: .above)
+        indicator.orderFront(nil)
         let hidden = await probe.perform(.minimize, on: window.id)
-        try? await Task.sleep(for: .milliseconds(160))
-        check(hidden && NSApp.isHidden && !first.isMiniaturized, "Single window stayed out of the Dock")
+        await checkVisibility(hidden, "Last window stays out of the Dock with Caps Lock on") {
+            NSApp.isHidden && !first.isMiniaturized
+        }
+        first.removeChildWindow(indicator)
+        indicator.close()
         let hiddenOwner = RunningApp(id: pid, name: owner.name, url: nil, hidden: true)
         let state = await probe.read(area: area, owner: hiddenOwner, space: SpaceSnapshot())
         guard case .windows(let rows) = state else { exit(2) }
         check(rows.first?.id == window.id && rows.first?.minimized == true, "OwlGlass retained the minimized window")
         let raised = await probe.perform(.raise, on: window.id)
-        try? await Task.sleep(for: .milliseconds(180))
-        check(raised && first.isVisible, "Restored single window")
+        await checkVisibility(raised, "Restored single window") { first.isVisible }
 
         let second = makeWindow("Second test window", x: 480)
         second.orderBack(nil)
         try? await Task.sleep(for: .milliseconds(160))
+        let beforeRead = await probe.perform(.minimize, on: window.id)
+        await checkVisibility(beforeRead, "Minimize leaves a newly opened sibling visible") {
+            second.isVisible && first.isMiniaturized
+        }
+        let broughtBack = await probe.perform(.raise, on: window.id)
+        await checkVisibility(broughtBack, "Restore alongside a newly opened sibling") {
+            first.isVisible && second.isVisible
+        }
         let created = await probe.read(area: area, owner: owner, space: SpaceSnapshot(), changed: [0])
         guard case .windows(let both) = created else { exit(2) }
-        check(both.count == 2 && both.contains { $0.id == window.id }, "Unknown notification discovers new windows")
+        check(
+            both.count == 2 && both.contains { $0.id == window.id && !$0.minimized },
+            "Unknown notification discovers new windows and keeps the restored window")
         var elements: CFTypeRef?
         guard
             AXUIElementCopyAttributeValue(
@@ -180,11 +237,24 @@ final class ControlsCheck: NSObject, NSApplicationDelegate {
             renamed.count == 2 && renamed.contains { $0.id == window.id && $0.title == first.title },
             "Targeted notification preserves window identity")
         let minimized = await probe.perform(.minimize, on: window.id)
-        try? await Task.sleep(for: .milliseconds(360))
-        check(minimized && second.isVisible && first.isMiniaturized, "Minimized only the selected window")
+        await checkVisibility(minimized, "Minimized only the selected window") {
+            second.isVisible && first.isMiniaturized
+        }
         let restored = await probe.perform(.raise, on: window.id)
-        try? await Task.sleep(for: .milliseconds(360))
-        check(restored && second.isVisible && first.isVisible, "Restored selected window alongside its sibling")
+        await checkVisibility(restored, "Restored selected window alongside its sibling") {
+            second.isVisible && first.isVisible
+        }
+
+        // Simulate an app reporting the same window twice on first discovery.
+        second.title = first.title
+        second.setFrame(first.frame, display: true)
+        NSApp.setAccessibilityWindows([first, second, second])
+        let fresh = WindowProbe(pid: pid)
+        let repeated = await fresh.read(area: area, owner: owner, space: SpaceSnapshot())
+        guard case .windows(let unique) = repeated else { exit(2) }
+        check(
+            unique.count == 2 && Set(unique.map(\.id)).count == 2,
+            "Repeated AX elements collapse while matching documents keep distinct buttons")
         second.close()
         first.close()
         exit(failures == 0 ? 0 : 1)

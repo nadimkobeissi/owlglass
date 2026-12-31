@@ -33,7 +33,7 @@ final class MinimizeButtons {
 
     func configure(_ desktop: Desktop, enabled: Bool) {
         self.desktop = desktop
-        guard enabled && desktop.trusted else {
+        guard enabled else {
             stop()
             return
         }
@@ -73,7 +73,7 @@ final class MinimizeButtons {
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             return false
         }
-        guard let desktop, desktop.trusted else { return false }
+        guard let desktop else { return false }
         if type == .leftMouseUp {
             guard let target = pressed else { return false }
             pressed = nil

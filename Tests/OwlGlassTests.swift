@@ -19,7 +19,7 @@ struct TrackingTests {
     @Test func timeoutsPreserveTheLastKnownWindow() {
         var catalog = WindowCatalog()
         func buttons() -> [Entry.ID] {
-            catalog.entries(apps: [editor], front: nil, trusted: true, space: .init()).map(\.id)
+            catalog.entries(apps: [editor], front: nil, space: .init()).map(\.id)
         }
         let target = window()
         catalog.update(.retry, for: editor.id)
@@ -38,9 +38,9 @@ struct TrackingTests {
         let left = window(focus: true)
         let right = window()
         catalog.update(.windows([left, right]), for: editor.id)
-        let before = catalog.entries(apps: [editor], front: editor.id, trusted: true, space: .init())
+        let before = catalog.entries(apps: [editor], front: editor.id, space: .init())
         catalog.update(.windows([window("Draft", id: right.id, focus: true), window(id: left.id)]), for: editor.id)
-        let after = catalog.entries(apps: [editor], front: editor.id, trusted: true, space: .init())
+        let after = catalog.entries(apps: [editor], front: editor.id, space: .init())
         #expect(before.count == 2)
         #expect(before.map(\.id) == after.map(\.id))
         #expect(after.map(\.title) == ["Untitled", "Draft"])
@@ -50,23 +50,21 @@ struct TrackingTests {
     @Test func focusRequiresForegroundAndVisibleWindow() {
         var catalog = WindowCatalog()
         catalog.update(.windows([window("", focus: true)]), for: editor.id)
-        let items = catalog.entries(apps: [editor], front: 99, trusted: true, space: .init())
+        let items = catalog.entries(apps: [editor], front: 99, space: .init())
         #expect(items.first?.active == false)
         #expect(items.first?.title == editor.name)
         catalog.update(.windows([window(minimized: true, focus: true)]), for: editor.id)
-        let minimized = catalog.entries(apps: [editor], front: editor.id, trusted: true, space: .init())
+        let minimized = catalog.entries(apps: [editor], front: editor.id, space: .init())
         #expect(minimized.first?.active == false)
         #expect(minimized.first?.subdued == true)
     }
 
-    @Test func lackOfTrustAndUnsupportedAppsFallBackToAppButtons() {
+    @Test func unsupportedAppsFallBackToAppButtons() {
         var catalog = WindowCatalog()
         catalog.update(.windows([window(), window()]), for: editor.id)
-        let denied = catalog.entries(apps: [editor], front: editor.id, trusted: false, space: .init())
-        #expect(denied.map(\.id) == [.application(editor.id)])
         catalog.update(.unavailable, for: editor.id)
-        let unavailable = catalog.entries(apps: [editor], front: editor.id, trusted: true, space: .init())
-        #expect(denied == unavailable)
+        let unavailable = catalog.entries(apps: [editor], front: editor.id, space: .init())
+        #expect(unavailable.map(\.id) == [.application(editor.id)])
     }
 
     @Test func spaceFilteringKeepsHiddenAndMinimizedWindows() {
@@ -86,7 +84,7 @@ struct TrackingTests {
         let sibling = window()
         var space = SpaceSnapshot(byApp: [editor.id: [.init(rect: frame, onScreen: true)]])
         func buttons() -> [Entry] {
-            catalog.entries(apps: [editor], front: editor.id, trusted: true, space: space)
+            catalog.entries(apps: [editor], front: editor.id, space: space)
         }
         catalog.update(.windows([target, sibling]), for: editor.id)
         #expect(buttons().first?.active == true)
@@ -120,11 +118,11 @@ struct TrackingTests {
         let target = window()
         catalog.update(.windows([target]), for: editor.id)
         let hidden = RunningApp(id: editor.id, name: editor.name, url: nil, hidden: true)
-        let before = catalog.entries(apps: [hidden], front: nil, trusted: true, space: .init())
+        let before = catalog.entries(apps: [hidden], front: nil, space: .init())
         let space = SpaceSnapshot(
             byApp: [editor.id: [.init(rect: frame, onScreen: false)]],
             uncertainVisibility: catalog.uncertainVisibility(in: before))
-        let after = catalog.entries(apps: [editor], front: nil, trusted: true, space: space)
+        let after = catalog.entries(apps: [editor], front: nil, space: space)
         #expect(after.map(\.id) == [.window(target.id)])
         #expect(after.first?.subdued == false)
     }
@@ -135,7 +133,7 @@ struct TrackingTests {
         catalog.update(.windows([target]), for: editor.id)
         catalog.beginVisibilityChange(target.id)
         catalog.update(.windows([]), for: editor.id)
-        #expect(catalog.entries(apps: [editor], front: nil, trusted: true, space: .init()).isEmpty)
+        #expect(catalog.entries(apps: [editor], front: nil, space: .init()).isEmpty)
         #expect(catalog.knownWindowIDs.isEmpty)
         catalog.endVisibilityChange(target.id)
     }
@@ -146,10 +144,10 @@ struct TrackingTests {
         let middle = window("Middle")
         let last = window("Last")
         catalog.update(.windows([first, middle, last]), for: editor.id)
-        _ = catalog.entries(apps: [editor], front: editor.id, trusted: true, space: .init())
+        _ = catalog.entries(apps: [editor], front: editor.id, space: .init())
         catalog.reorder([.window(last.id), .window(first.id)])
         catalog.update(.windows([middle, first, last, window("New")]), for: editor.id)
-        let items = catalog.entries(apps: [editor], front: nil, trusted: true, space: .init())
+        let items = catalog.entries(apps: [editor], front: nil, space: .init())
         #expect(items.map(\.title) == ["Last", "Middle", "First", "New"])
     }
 
@@ -179,11 +177,10 @@ struct LayoutTests {
         let other = Entry(app: editor, window: moved, active: true)
         let last = Entry(app: editor, window: window(), active: false)
         let all = [first, other, last]
-        func rows(_ mode: DisplayMode, trusted: Bool = true) -> [[Entry]] {
-            mode.rows(on: screens, buttons: all, trusted: trusted).map(\.1)
+        func rows(_ mode: DisplayMode) -> [[Entry]] {
+            mode.rows(on: screens, buttons: all).map(\.1)
         }
         #expect(rows(.separate) == [[first, last], [other], []])
-        #expect(rows(.separate, trusted: false) == [all, all, all])
         #expect(rows(.mirror) == [all, all, all])
         #expect(rows(.primary) == [all])
     }
@@ -194,7 +191,7 @@ struct LayoutTests {
         for density in Density.allCases {
             let layout = BarLayout(
                 screen: screen, density: density, titles: true, clock: true,
-                needsAccess: true, items: 200, pins: 30)
+                items: 200, pins: 30)
             #expect(
                 layout.frame == CGRect(origin: screen.origin, size: CGSize(width: screen.width, height: density.height))
             )
@@ -594,7 +591,7 @@ struct PinTests {
     ) -> BarContents {
         BarContents(
             screen: CGRect(x: -100, y: 120, width: width, height: 900),
-            density: .compact, titles: true, clock: true, needsAccess: false,
+            density: .compact, titles: true, clock: true,
             grouping: grouping, tasks: tasks, pinList: pins)
     }
 
@@ -790,14 +787,14 @@ struct PinTests {
                 for titles in [true, false] {
                     let screen = CGRect(x: 0, y: 0, width: width, height: 900)
                     let bar = BarContents(
-                        screen: screen, density: density, titles: titles, clock: true, needsAccess: true,
+                        screen: screen, density: density, titles: titles, clock: true,
                         grouping: false, tasks: tasks, pinList: pins)
                     let layout = bar.layout
                     #expect(layout.width >= density.button)
                     #expect(bar.visible.last?.group?.active == true)
                     let extra = bar.more.isEmpty ? -BarLayout.spacing : BarLayout.overflow
                     let end = bar.taskX(bar.unpinned.count) + extra
-                    let controls = BarLayout.separator + layout.accessWidth + layout.clockWidth
+                    let controls = layout.clockWidth > 0 ? BarLayout.separator + layout.clockWidth : 0
                     #expect(end + controls + BarLayout.desktop + BarLayout.inset <= screen.width + 0.001)
                     let all = bar.visible.flatMap(\.entries) + bar.more.flatMap(\.entries)
                     #expect(Set(all.map(\.id)) == Set(tasks.map(\.id)))
@@ -860,7 +857,7 @@ struct PinTests {
         var model = WindowCatalog()
         model.update(.windows([info]), for: editor.id)
         let space = SpaceSnapshot(byApp: [editor.id: [.init(rect: frame, onScreen: false)]])
-        #expect(model.entries(apps: [editor], front: nil, trusted: true, space: space).isEmpty)
+        #expect(model.entries(apps: [editor], front: nil, space: space).isEmpty)
         #expect(model.knownWindowIDs == [info.id])
         model.update(.retry, for: editor.id)
         #expect(model.knownWindowIDs == [info.id])

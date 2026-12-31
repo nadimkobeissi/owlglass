@@ -4,161 +4,144 @@
 import ServiceManagement
 import SwiftUI
 
-struct AccessView: View {
-    let desktop: Desktop
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            OwlGlassIcon(size: 48, use: .launcher)
-            Text("Keep windows above the bar").font(.title2.bold())
-            Text(
-                "Turn on OwlGlass in Privacy & Security › Accessibility. macOS requires permission to move and resize other apps’ windows."
-            )
-            .fixedSize(horizontal: false, vertical: true)
-            Button("Open System Settings…") { desktop.requestAccessibility() }
-                .controlSize(.large).buttonStyle(.glassProminent)
-                .padding(.top, 4)
-            Divider()
-            Text("If OwlGlass is missing, drag it from Finder into the Accessibility list.")
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Button("Show OwlGlass in Finder", systemImage: "folder") {
-                NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
-            }
-            .buttonStyle(.link)
-        }
-        .padding(22)
-        .frame(width: 320)
-    }
-}
-
 struct SettingsView: View {
     enum Tab: String, CaseIterable {
-        case general = "General"
+        case taskbar = "Taskbar"
+        case windows = "Windows"
+        case dashboard = "Dashboard"
         case search = "Search"
         case shortcuts = "Shortcuts"
         case about = "About"
+
+        var symbol: String {
+            switch self {
+            case .taskbar: "dock.rectangle"
+            case .windows: "macwindow.on.rectangle"
+            case .dashboard: "clock"
+            case .search: "magnifyingglass"
+            case .shortcuts: "keyboard"
+            case .about: "info.circle"
+            }
+        }
     }
 
     @Bindable var app: OwlGlassController
     @State private var login = SMAppService.mainApp.status
     @State private var loginError: String?
-    // Keep the last explicit check across tab switches. Only macOS persists
-    // permission decisions, and opening Settings must never trigger a prompt.
+    // Keep explicit folder checks across sections. Opening Settings must never trigger a request.
     @State private var checking: SearchFolder?
     @State private var allowed: Set<SearchFolder> = []
     @State private var errors: [SearchFolder: String] = [:]
 
     var body: some View {
-        VStack(spacing: 0) {
-            Picker("Settings", selection: $app.settingsTab) {
-                ForEach(Tab.allCases, id: \.self) { tab in
-                    Text(tab.rawValue).tag(tab)
+        HStack(spacing: 0) {
+            List(Tab.allCases, id: \.self, selection: $app.settingsTab) { tab in
+                Label(tab.rawValue, systemImage: tab.symbol)
+                    .padding(.vertical, 4)
+            }
+            .listStyle(.sidebar)
+            .accessibilityLabel("Settings sections")
+            .frame(width: 174)
+            Divider()
+            Form {
+                switch app.settingsTab {
+                case .taskbar: taskbar
+                case .windows: windows
+                case .dashboard: DashboardSettings(app: app)
+                case .search: search
+                case .shortcuts: ShortcutSettings(app: app)
+                case .about: AboutView(updates: app.updates)
                 }
             }
-            .labelsHidden().pickerStyle(.segmented).frame(width: 392)
-            .padding(.vertical, 12)
-            switch app.settingsTab {
-            case .general: general
-            case .search: search
-            case .shortcuts: ShortcutSettings(app: app)
-            case .about: AboutView(updates: app.updates)
-            }
+            .formStyle(.grouped)
+            .toggleStyle(.switch)
+            .id(app.settingsTab)
         }
-        .frame(width: 510, height: 610)
+        .frame(width: 710, height: 552)
         .onChange(of: app.settingsTab) { app.shortcuts.cancel() }
-    }
-
-    private var general: some View {
-        @Bindable var preferences = app.preferences
-        return Form {
-            Section {
-                HStack(spacing: 14) {
-                    OwlGlassIcon(size: 48)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(app.desktop.trusted ? "Window tracking is on" : "Running apps only")
-                            .font(.headline)
-                        Text(
-                            app.desktop.trusted
-                                ? "OwlGlass fits windows above the taskbar."
-                                : "Allow Accessibility to fit windows above the bar."
-                        )
-                        .foregroundStyle(.secondary).font(.callout)
-                    }
-                    Spacer()
-                    if !app.desktop.trusted {
-                        Button("Enable…") { app.desktop.requestAccessibility() }
-                            .buttonStyle(.glassProminent)
-                    } else {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).font(.title2)
-                    }
-                }
-                .padding(.vertical, 4)
-            }
-
-            Section("Taskbar") {
-                Picker("Size", selection: $preferences.density) {
-                    ForEach(Density.allCases, id: \.self) { Text($0.rawValue) }
-                }
-                .pickerStyle(.segmented)
-                Picker("Appearance", selection: $preferences.appearance) {
-                    ForEach(Appearance.allCases, id: \.self) { Text($0.rawValue) }
-                }
-                .pickerStyle(.segmented)
-                Picker("Displays", selection: $preferences.mode) {
-                    ForEach(DisplayMode.allCases, id: \.self) { Text($0.rawValue) }
-                }
-                Toggle("Show window titles", isOn: $preferences.titles)
-                Toggle("Show clock and dashboard", isOn: $preferences.clock)
-                Toggle("Group windows when space is limited", isOn: $preferences.smartGrouping)
-                Toggle("Snap windows at screen edges", isOn: $preferences.snapEdges)
-                    .disabled(!app.desktop.trusted)
-                Toggle("Use OwlGlass for minimize buttons and ⌘M", isOn: $preferences.minimizeButtons)
-                    .disabled(!app.desktop.trusted)
-                if app.minimizeButtons.unavailable {
-                    Text("macOS couldn’t enable yellow button handling. Toggle the setting to retry.")
-                        .foregroundStyle(.secondary)
-                }
-                if app.dock.failed {
-                    LabeledContent("Couldn’t hide the Dock") {
-                        Button("Retry") { app.dock.start() }
-                    }
-                } else {
-                    LabeledContent("macOS Dock", value: "Hidden until OwlGlass quits")
-                }
-            }
-            Section("Dashboard access") {
-                AgendaAccessSettings()
-            }
-            Section {
-                Toggle(isOn: $preferences.thumbnails) {
-                    Text("Show window thumbnails on hover")
-                    Text("Uses Screen Recording access for a single preview. Images stay in memory.")
-                }
-                .disabled(!app.desktop.trusted)
-                if preferences.thumbnails && !app.desktop.canCapture {
-                    Button("Allow Screen Recording…") { app.desktop.requestCapture() }
-                        .disabled(!app.desktop.trusted)
-                }
-                Toggle(
-                    "Open at login",
-                    isOn: Binding(
-                        get: { login == .enabled || login == .requiresApproval },
-                        set: { enabled in changeLogin(enabled) }
-                    ))
-                if login == .requiresApproval {
-                    Button("Review Login Items…") { SMAppService.openSystemSettingsLoginItems() }
-                }
-                if let loginError { Text(loginError).foregroundStyle(.secondary) }
-            }
-        }
-        .formStyle(.grouped)
-        .onChange(of: preferences.thumbnails, initial: true) { _, enabled in
-            if enabled { app.desktop.checkCaptureAccess() }
-        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             login = SMAppService.mainApp.status
-            if preferences.thumbnails { app.desktop.checkCaptureAccess() }
+            if app.preferences.thumbnails { app.desktop.checkCaptureAccess() }
+        }
+    }
+
+    @ViewBuilder private var taskbar: some View {
+        @Bindable var preferences = app.preferences
+        Section("Appearance") {
+            Picker("Theme", selection: $preferences.appearance) {
+                ForEach(Appearance.allCases, id: \.self) { Text($0.rawValue) }
+            }
+            .pickerStyle(.segmented)
+            Picker("Size", selection: $preferences.density) {
+                ForEach(Density.allCases.reversed(), id: \.self) { Text($0.rawValue) }
+            }
+            .pickerStyle(.segmented)
+        }
+        Section("Layout") {
+            Picker("Displays", selection: $preferences.mode) {
+                ForEach(DisplayMode.allCases, id: \.self) { Text($0.rawValue) }
+            }
+            Toggle("Show window titles", isOn: $preferences.titles)
+            Toggle("Group windows when space is limited", isOn: $preferences.smartGrouping)
+        }
+        Section("Startup") {
+            Toggle(
+                "Open at login",
+                isOn: Binding(
+                    get: { login == .enabled || login == .requiresApproval },
+                    set: changeLogin
+                ))
+            if login == .requiresApproval {
+                Button("Review Login Items…") { SMAppService.openSystemSettingsLoginItems() }
+            }
+            if let loginError { Text(loginError).foregroundStyle(.secondary) }
+            if app.dock.failed {
+                LabeledContent("Couldn’t hide the Dock") {
+                    Button("Retry") { app.dock.start() }
+                }
+            } else {
+                LabeledContent("macOS Dock", value: "Hidden until OwlGlass quits")
+            }
+        }
+    }
+
+    @ViewBuilder private var windows: some View {
+        @Bindable var preferences = app.preferences
+        Section {
+            Toggle("Use ⌘Tab to switch between windows", isOn: $preferences.commandTab)
+        } header: {
+            Text("Window switcher")
+        } footer: {
+            if preferences.commandTab && app.shortcuts.keys.usesCommandTab {
+                Text("Clear the ⌘Tab or ⇧⌘Tab binding in Shortcuts to use the window switcher.")
+            } else if app.switcher.unavailable {
+                Text("macOS is handling ⌘Tab. Turn this setting off and on to retry.")
+            } else if preferences.commandTab {
+                Text("Hold ⌘ after pressing Tab. Hover to preview a window. Click or release ⌘ to switch. Esc cancels.")
+            } else {
+                Text("⌘Tab opens the macOS app switcher.")
+            }
+        }
+        Section {
+            Toggle("Show window thumbnails", isOn: $preferences.thumbnails)
+                .onChange(of: preferences.thumbnails, initial: true) { _, enabled in
+                    if enabled { app.desktop.checkCaptureAccess() }
+                }
+            if preferences.thumbnails && !app.desktop.canCapture {
+                Button("Allow Screen Recording…") { app.desktop.requestCapture() }
+            }
+        } header: {
+            Text("Previews")
+        } footer: {
+            Text("Taskbar and switcher previews use Screen Recording. Images stay in memory.")
+        }
+        Section("Window controls") {
+            Toggle("Snap windows at screen edges", isOn: $preferences.snapEdges)
+            Toggle("Use OwlGlass for minimize buttons and ⌘M", isOn: $preferences.minimizeButtons)
+            if app.minimizeButtons.unavailable {
+                Text("Couldn’t enable the yellow minimize buttons. Turn this setting off and on to retry.")
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 
@@ -176,49 +159,44 @@ struct SettingsView: View {
 }
 
 extension SettingsView {
-    private var search: some View {
-        Form {
-            Section {
-                Label("Find files and folders by name", systemImage: "magnifyingglass")
-                    .font(.headline)
-                Text(
-                    "The launcher uses Spotlight. Check the folders you want to include. macOS asks for permission only if needed."
-                )
-                .foregroundStyle(.secondary)
-            }
-            Section("Folder access") {
-                ForEach(SearchFolder.allCases, id: \.self) { folder in
-                    LabeledContent {
-                        if checking == folder {
-                            ProgressView().controlSize(.small)
-                        } else {
-                            if allowed.contains(folder) {
-                                Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                            }
-                            Button(allowed.contains(folder) || errors[folder] != nil ? "Check Again" : "Allow Access…")
-                            {
-                                request(folder)
-                            }
-                            .disabled(checking != nil)
-                            .accessibilityLabel("Check access to \(folder.rawValue)")
+    @ViewBuilder private var search: some View {
+        Section {
+            Text(
+                "The launcher uses Spotlight to find files and folders by name. If a folder is missing, check its access below."
+            )
+        } header: {
+            Text("Launcher search")
+        }
+        Section("Folder access") {
+            ForEach(SearchFolder.allCases, id: \.self) { folder in
+                LabeledContent {
+                    if checking == folder {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        if allowed.contains(folder) {
+                            Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                         }
-                    } label: {
-                        Label(folder.rawValue, systemImage: "folder")
-                        if let error = errors[folder] { Text(error).foregroundStyle(.secondary) }
+                        Button(allowed.contains(folder) || errors[folder] != nil ? "Check Again" : "Allow Access…") {
+                            request(folder)
+                        }
+                        .disabled(checking != nil)
+                        .accessibilityLabel("Check access to \(folder.rawValue)")
                     }
+                } label: {
+                    Label(folder.rawValue, systemImage: "folder")
+                    if let error = errors[folder] { Text(error).foregroundStyle(.secondary) }
                 }
-            }
-            Section {
-                Button("Open Files & Folders Settings…") {
-                    NSWorkspace.shared.openPrivacySettings("FilesAndFolders")
-                }
-            } footer: {
-                Text(
-                    "If you declined a request, enable the folder under OwlGlass in System Settings, then search again."
-                )
             }
         }
-        .formStyle(.grouped)
+        Section {
+            Button("Open Files & Folders Settings…") {
+                NSWorkspace.shared.openPrivacySettings("FilesAndFolders")
+            }
+        } footer: {
+            Text(
+                "If you declined a request, enable the folder under OwlGlass in System Settings, then search again."
+            )
+        }
     }
 
     private func request(_ folder: SearchFolder) {
@@ -240,6 +218,36 @@ extension SettingsView {
     }
 }
 
+private struct DashboardSettings: View {
+    let app: OwlGlassController
+    private var options = DashboardPreferences()
+
+    var body: some View {
+        @Bindable var preferences = app.preferences
+        Section("Clock") {
+            Toggle("Show clock and dashboard", isOn: $preferences.clock)
+            LabeledContent("Greeting name") {
+                TextField("Greeting name", text: options.$name, prompt: Text(DashboardPreferences.firstName))
+                    .labelsHidden().textFieldStyle(.roundedBorder).frame(maxWidth: 180)
+            }
+        }
+        Section("Dashboard cards") {
+            Picker("Media player", selection: options.$player) {
+                ForEach(PlayerChoice.allCases, id: \.self) { Text($0.rawValue) }
+            }
+            .help("Automatic follows Now Playing. Music and Spotify use Automation for direct control.")
+            Toggle("CPU usage and memory pressure", isOn: options.$systemActivity)
+            Toggle("Timers and Pomodoro", isOn: options.$timers)
+                .disabled(app.timer.countdown != nil)
+            Toggle("Reminders", isOn: options.$reminders)
+            Toggle("Calendar", isOn: options.$events)
+        }
+        Section("Calendar and reminder access") {
+            AgendaAccessSettings()
+        }
+    }
+}
+
 private struct AboutView: View {
     @Bindable var updates: UpdateChecker
     private let repository = OwlGlassRelease.repository
@@ -255,65 +263,37 @@ private struct AboutView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer()
-            OwlGlassIcon(size: 116)
-                .accessibilityHidden(true)
-            Text("OwlGlass")
-                .font(.system(size: 28, weight: .semibold))
-                .accessibilityAddTraits(.isHeader)
-                .padding(.top, 21)
-            Text(version)
-                .foregroundStyle(.secondary)
-                .textSelection(.enabled)
-                .padding(.top, 4)
-            VStack(spacing: 12) {
-                HStack {
-                    Text("Author").foregroundStyle(.secondary)
-                    Spacer()
-                    Text("Nadim Kobeissi").textSelection(.enabled)
+        Section {
+            HStack(spacing: 16) {
+                OwlGlassIcon(size: 72).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("OwlGlass").font(.title.bold()).accessibilityAddTraits(.isHeader)
+                    Text(version).foregroundStyle(.secondary).textSelection(.enabled)
                 }
-                .accessibilityElement(children: .combine)
-                Divider()
-                HStack {
-                    Text("Source").foregroundStyle(.secondary)
-                    Spacer()
-                    Link(destination: repository) {
-                        HStack(spacing: 4) {
-                            Text("github.com/nadimkobeissi/owlglass")
-                            Image(systemName: "arrow.up.right").font(.caption).accessibilityHidden(true)
-                        }
-                    }
+            }
+            .padding(.vertical, 6)
+            LabeledContent("Author", value: "Nadim Kobeissi").textSelection(.enabled)
+            LabeledContent("Source") {
+                Link("github.com/nadimkobeissi/owlglass", destination: repository)
                     .accessibilityLabel("OwlGlass on GitHub")
-                    .help(repository.absoluteString)
-                }
-                Divider()
-                HStack {
-                    Toggle("Check automatically", isOn: $updates.automatic)
-                        .help("Check GitHub at every launch and daily while OwlGlass is running.")
-                    Spacer()
-                    Button("Check for Updates") { Task { await updates.check() } }
-                        .disabled(updates.state == .checking)
-                }
+            }
+        }
+        Section("Updates") {
+            Toggle("Check automatically", isOn: $updates.automatic)
+                .help("Check GitHub at every launch and daily while OwlGlass is running.")
+            HStack {
                 switch updates.state {
                 case .idle: EmptyView()
                 case .checking: Text("Checking GitHub…").foregroundStyle(.secondary)
                 case .current: Label("OwlGlass is up to date.", systemImage: "checkmark.circle")
                 case .failed: Text("Couldn’t check GitHub. Try again later.").foregroundStyle(.secondary)
                 }
-                if let release = updates.available {
-                    Divider()
-                    instructions(for: release)
-                }
+                Spacer()
+                Button("Check for Updates") { Task { await updates.check() } }
+                    .disabled(updates.state == .checking)
             }
-            .padding(16)
-            .frame(width: 388)
-            .background(.quaternary.opacity(0.45), in: .rect(cornerRadius: 14))
-            .padding(.top, 30)
-            Spacer()
+            if let release = updates.available { instructions(for: release) }
         }
-        .padding(.bottom, 28)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func instructions(for release: OwlGlassRelease) -> some View {
@@ -362,61 +342,54 @@ private struct ShortcutSettings: View {
 
     var body: some View {
         @Bindable var preferences = app.preferences
-        Form {
-            Section {
-                Toggle("Use ⌥1–9 for taskbar items", isOn: $preferences.numberShortcuts)
-            } header: {
-                Text("Taskbar")
-            } footer: {
-                Text(
-                    "Count from the left, starting with pinned apps on the display under the pointer. Press a group’s shortcut again to cycle through its windows."
-                )
-            }
-
-            Section {
-                ForEach(ShortcutAction.allCases, id: \.self) { command in
-                    HStack {
-                        Label(command.title, systemImage: command.symbol)
-                        Spacer()
-                        Button {
-                            shortcuts.record(command)
-                        } label: {
-                            Text(
-                                shortcuts.recording == command
-                                    ? "Press keys…" : shortcuts.keys[command]?.description ?? "Record…"
-                            )
-                            .monospaced().frame(minWidth: 100)
-                        }
-                        .buttonStyle(.bordered)
-                        .tint(shortcuts.recording == command ? .accentColor : nil)
-                        .accessibilityLabel("Record shortcut for \(command.title)")
-                        .accessibilityValue(shortcuts.keys[command]?.description ?? "Unassigned")
-                        Button("Clear", systemImage: "xmark.circle.fill") { shortcuts.clear(command) }
-                            .labelStyle(.iconOnly).buttonStyle(.plain)
-                            .foregroundStyle(.secondary)
-                            .disabled(shortcuts.keys[command] == nil)
-                            .accessibilityLabel("Clear shortcut for \(command.title)")
-                            .help("Clear shortcut for \(command.title)")
-                    }
-                }
-                Button("Restore Default Shortcuts") { shortcuts.reset() }
-                if let message = shortcuts.message {
-                    Label(message, systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
-                }
-            } header: {
-                Text("Launcher and window shortcuts")
-            } footer: {
-                Text(
-                    shortcuts.recording != nil
-                        ? "Press a combination with Control, Option, or Command. Escape cancels. Delete clears the shortcut."
-                        : "Click a shortcut to change it. Windows fit above the taskbar on their own display.")
-            }
-            if !app.desktop.trusted {
-                Button("Enable Accessibility for Window Snapping…") { app.desktop.requestAccessibility() }
-            }
+        Section {
+            Toggle("Use ⌥1–9 for taskbar items", isOn: $preferences.numberShortcuts)
+        } header: {
+            Text("Taskbar")
+        } footer: {
+            Text(
+                "Count from the left on the display under the pointer. Repeat to cycle through a group."
+            )
         }
-        .formStyle(.grouped)
-        .onDisappear { shortcuts.cancel() }
+
+        Section {
+            ForEach(ShortcutAction.allCases, id: \.self) { command in
+                HStack {
+                    Label(command.title, systemImage: command.symbol)
+                    Spacer()
+                    Button {
+                        shortcuts.record(command)
+                    } label: {
+                        Text(
+                            shortcuts.recording == command
+                                ? "Press keys…" : shortcuts.keys[command]?.description ?? "Record…"
+                        )
+                        .monospaced().frame(minWidth: 100)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(shortcuts.recording == command ? .accentColor : nil)
+                    .accessibilityLabel("Record shortcut for \(command.title)")
+                    .accessibilityValue(shortcuts.keys[command]?.description ?? "Unassigned")
+                    Button("Clear", systemImage: "xmark.circle.fill") { shortcuts.clear(command) }
+                        .labelStyle(.iconOnly).buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                        .disabled(shortcuts.keys[command] == nil)
+                        .accessibilityLabel("Clear shortcut for \(command.title)")
+                        .help("Clear shortcut for \(command.title)")
+                }
+            }
+            Button("Restore Default Shortcuts") { shortcuts.reset() }
+            if let message = shortcuts.message {
+                Label(message, systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            }
+        } header: {
+            Text("Launcher and window shortcuts")
+        } footer: {
+            Text(
+                shortcuts.recording != nil
+                    ? "Press a combination with Control, Option, or Command. Escape cancels. Delete clears the shortcut."
+                    : "Click a shortcut to change it. Configure ⌘Tab and ⌘M in Windows.")
+        }
     }
 }

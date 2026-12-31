@@ -84,6 +84,65 @@ private func frameOfWindow(position: AnyObject, size: AnyObject) -> CGRect? {
     return CGRect(origin: origin, size: dimensions)
 }
 
+/// Use the same distinction between real windows and attached controls for
+/// the taskbar, keyboard snapping and the last-window minimize shortcut.
+private struct WindowProperties {
+    enum Kind { case window, control, other }
+
+    let element: AXUIElement
+    let role: String
+    let subrole: String?
+    let title: String
+    let minimized: Bool
+    let frame: CGRect?
+    let hasClose: Bool
+    let main: Bool?
+    let fullScreen: Bool
+    let minimizeButton: AXUIElement?
+
+    init?(_ element: AXUIElement, readButtons: Bool = false) {
+        AXUIElementSetMessagingTimeout(element, 0.25)
+        let names = readButtons ? windowAttributesWithButton : windowAttributes
+        guard let values = element.attributes(names), let role = values[0] as? String else { return nil }
+        self.element = element
+        self.role = role
+        subrole = values[1] as? String
+        title = (values[2] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        minimized = values[3] as? Bool ?? false
+        frame = frameOfWindow(position: values[4], size: values[5])
+        hasClose = CFGetTypeID(values[6]) == AXUIElementGetTypeID()
+        main = values[7] as? Bool
+        fullScreen = values[8] as? Bool == true
+        minimizeButton =
+            readButtons && CFGetTypeID(values[9]) == AXUIElementGetTypeID() ? (values[9] as! AXUIElement) : nil
+    }
+
+    func kind(focused: Bool) -> Kind {
+        guard role == kAXWindowRole else { return .other }
+        let dialog = subrole == kAXDialogSubrole || subrole == kAXSystemDialogSubrole
+        // Some cross-platform apps publish an unknown subrole.
+        let generic =
+            (subrole == nil || subrole == kAXUnknownSubrole)
+            && (!title.isEmpty || hasClose) && (frame?.height ?? 0) >= 48
+        guard subrole == kAXStandardWindowSubrole || dialog || generic else { return .other }
+
+        // A Find bar can take keyboard focus but cannot become main.
+        guard !hasClose, !minimized, !fullScreen, main == false else { return .window }
+        if dialog {
+            // AppKit labels the Caps Lock bubble and wider nonactivating
+            // banners as dialogs. A real dialog can have a blank title bar.
+            guard !focused, title.isEmpty, let frame, frame.height <= 128,
+                let controls = element.attributes([
+                    kAXModalAttribute, kAXTitleUIElementAttribute, kAXDefaultButtonAttribute,
+                    kAXCancelButtonAttribute, kAXMinimizeButtonAttribute, kAXZoomButtonAttribute,
+                ]), controls[0] as? Bool == false,
+                !controls.dropFirst().contains(where: { CFGetTypeID($0) == AXUIElementGetTypeID() })
+            else { return .window }
+        }
+        return element.isReadOnly(kAXMainAttribute) ? .control : .window
+    }
+}
+
 enum WindowCommand {
     case raise, minimize, close
 }
@@ -209,11 +268,13 @@ actor WindowProbe {
         listen()
         let focused = windows.isEmpty || selective != nil ? nil : app.element(kAXFocusedWindowAttribute)
         let readButtons = trackMinimizeButtons && !owner.hidden
-        let names = readButtons ? windowAttributesWithButton : windowAttributes
         var next: [(element: AXUIElement, info: WindowInfo)] = []
         var mainIndex: Int?
+        var seen = Set<AXUIElement>()
         next.reserveCapacity(windows.count)
         for (index, element) in windows.enumerated() {
+            // Deduplicate only by AX identity. Distinct documents can share a title and frame.
+            guard selective != nil || seen.insert(element).inserted else { continue }
             let previous =
                 tracked.indices.contains(index) && CFEqual(tracked[index].element, element)
                 ? tracked[index].info : tracked.first { CFEqual($0.element, element) }?.info
@@ -221,48 +282,26 @@ actor WindowProbe {
                 next.append((element, previous))
                 continue
             }
-            AXUIElementSetMessagingTimeout(element, 0.25)
-            guard let attributes = element.attributes(names), let role = attributes[0] as? String else {
+            guard let properties = WindowProperties(element, readButtons: readButtons) else {
                 if let previous { next.append((element, previous)) }
                 continue
             }
-            guard role == kAXWindowRole else { continue }
-            let subrole = attributes[1] as? String
-            let title = (attributes[2] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            let minimized = attributes[3] as? Bool ?? false
-            let frame = frameOfWindow(position: attributes[4], size: attributes[5])
-            let hasClose = CFGetTypeID(attributes[6]) == AXUIElementGetTypeID()
-            let main = attributes[7] as? Bool
-            let fullScreen = attributes[8] as? Bool == true
-            let dialog = subrole == kAXDialogSubrole || subrole == kAXSystemDialogSubrole
-            // Some cross-platform apps publish an unknown subrole. Exclude
-            // palettes, menus, tooltips and frameless utility surfaces.
-            let generic =
-                (subrole == nil || subrole == kAXUnknownSubrole)
-                && (!title.isEmpty || hasClose) && (frame?.height ?? 0) >= 48
-            guard subrole == kAXStandardWindowSubrole || dialog || generic else { continue }
             let isFocused =
                 focused.map { CFEqual($0, element) } ?? (selective != nil ? previous?.focused : nil)
-                ?? (main == true)
-            // Attached controls like Chrome's Find bar cannot become main.
-            // AppKit reports the Caps Lock bubble as a dialog (84 × 77 pt).
-            // Only treat small, untitled, inactive, nonmodal dialogs as controls.
-            if !hasClose, !minimized, !fullScreen, main == false {
-                let indicator =
-                    subrole == kAXDialogSubrole && title.isEmpty && !isFocused
-                    && frame.map { max($0.width, $0.height) <= 128 } == true
-                    && element.attribute(kAXModalAttribute) as? Bool == false
-                if (!dialog || indicator) && element.isReadOnly(kAXMainAttribute) { continue }
-            }
+                ?? (properties.main == true)
+            guard properties.kind(focused: isFocused) == .window else { continue }
             if previous == nil || reconnecting { listen(to: element) }
-            if main == true { mainIndex = next.count }
+            if properties.main == true { mainIndex = next.count }
+            let frame = properties.frame
+            let minimized = properties.minimized
+            let fullScreen = properties.fullScreen
             let hiddenHere = owner.hidden && previous != nil && previous?.id == minimizedByHiding
             var info = WindowInfo(
-                id: previous?.id ?? UUID(), title: title,
+                id: previous?.id ?? UUID(), title: properties.title,
                 frame: minimized ? previous?.frame ?? frame : frame ?? previous?.frame,
                 minimized: minimized || hiddenHere,
                 focused: isFocused,
-                canClose: hasClose, fullScreen: fullScreen
+                canClose: properties.hasClose, fullScreen: fullScreen
             )
             if !minimized, !owner.hidden, !fullScreen,
                 let frame, space.contains(info, of: owner), let target = area.fit(frame, previous: previous?.frame)
@@ -296,11 +335,7 @@ actor WindowProbe {
                 corrections[info.id] = nil
             }
             // Read the hit target at its corrected position.
-            if readButtons, !minimized, !fullScreen,
-                CFGetTypeID(attributes[9]) == AXUIElementGetTypeID()
-            {
-                info.minimizeButton = (attributes[9] as! AXUIElement).buttonBounds()
-            }
+            if !minimized, !fullScreen { info.minimizeButton = properties.minimizeButton?.buttonBounds() }
             next.append((element, info))
         }
         // Keep the document active when an unlisted control owns focus.
@@ -336,12 +371,26 @@ actor WindowProbe {
         return place(element, from: current, to: target, in: area)
     }
 
+    // A window can appear between the last notification and a command.
+    // Check untracked elements before redirecting a snap or hiding an app.
+    private func kind(of element: AXUIElement, focused: Bool? = nil) -> WindowProperties.Kind {
+        if tracked.contains(where: { CFEqual($0.element, element) }) { return .window }
+        guard let properties = WindowProperties(element) else { return .other }
+        let isFocused = focused ?? app.element(kAXFocusedWindowAttribute).map { CFEqual($0, element) } ?? true
+        return properties.kind(focused: isFocused)
+    }
+
     func snap(_ position: SnapPosition, in area: WindowArea, display: Display.ID?, window id: UUID?) -> Bool {
         let element: AXUIElement?
         if let id {
             element = tracked.first(where: { $0.info.id == id })?.element
         } else {
-            element = app.element(kAXFocusedWindowAttribute)
+            guard let focused = app.element(kAXFocusedWindowAttribute) else { return false }
+            switch kind(of: focused, focused: true) {
+            case .window: element = focused
+            case .control: element = app.element(kAXMainWindowAttribute)
+            case .other: return false
+            }
         }
         guard let element, let current = element.movableFrame,
             let screen = display ?? Display.bestMatch(current, in: area.displays),
@@ -361,6 +410,14 @@ actor WindowProbe {
         return actual.matches(target, tolerance: 2)
     }
 
+    // Count minimized siblings too. Restoring one of those later must not
+    // also bring this window back with the whole app. Keep unknowns on AX errors.
+    private func isOnlyWindow(_ window: AXUIElement) -> Bool {
+        guard let windows = app.attribute(kAXWindowsAttribute) as? [AXUIElement], windows.contains(window)
+        else { return false }
+        return windows.allSatisfy { CFEqual($0, window) || kind(of: $0) == .control }
+    }
+
     /// The last visible window can leave the screen without ever entering
     /// the Dock. For an individual window with siblings, use the app's own
     /// minimized state while its windows are already off screen. Restore
@@ -375,15 +432,9 @@ actor WindowProbe {
         changingVisibility = true
         defer { changingVisibility = false }
 
-        if minimizing && !wasHidden {
-            let all = app.attribute(kAXWindowsAttribute) as? [AXUIElement]
-            // Count already minimized siblings too. Restoring one of those
-            // later must not also bring this window back with the whole app.
-            let hasSibling = all?.contains { !CFEqual(window, $0) } ?? true
-            if !hasSibling, app.set(kAXHiddenAttribute, true) {
-                minimizedByHiding = id
-                return true
-            }
+        if minimizing, !wasHidden, isOnlyWindow(window), app.set(kAXHiddenAttribute, true) {
+            minimizedByHiding = id
+            return true
         }
 
         guard wasHidden || app.set(kAXHiddenAttribute, true) else { return false }

@@ -50,7 +50,7 @@ final class DragSnapper {
             finish(at: pointer)
             return
         }
-        guard preferences.snapEdges, desktop.trusted else { return }
+        guard preferences.snapEdges else { return }
         guard tracking == nil else { return }
         let start = mouseDown ?? pointer
         mouseDown = start
@@ -68,7 +68,7 @@ final class DragSnapper {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(32))
                 guard let self, !Task.isCancelled else { return }
-                if !preferences.snapEdges || !desktop.trusted {
+                if !preferences.snapEdges {
                     cancel()
                     return
                 }
@@ -104,7 +104,7 @@ final class DragSnapper {
         let possibilities = candidates
         let confirmed = moving
         cancel()
-        guard !possibilities.isEmpty, preferences.snapEdges, desktop.trusted,
+        guard !possibilities.isEmpty, preferences.snapEdges,
             let zone = desktop.area.zone(at: point)
         else { return }
         commit = Task { [weak self] in
@@ -118,7 +118,7 @@ final class DragSnapper {
             }
             guard let target else { return }
             try? await Task.sleep(for: .milliseconds(110))
-            guard !Task.isCancelled, preferences.snapEdges, desktop.trusted,
+            guard !Task.isCancelled, preferences.snapEdges,
                 NSEvent.pressedMouseButtons & 1 == 0
             else { return }
             desktop.snap(zone.position, owner: target.owner, window: target.id, display: zone.display.id)

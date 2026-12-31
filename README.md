@@ -21,10 +21,11 @@ Or [download the latest release](https://github.com/nadimkobeissi/owlglass/relea
 > [!IMPORTANT]
 > OwlGlass restarts and hides the Dock while it runs. Choose **Quit OwlGlass** from the menu bar owl to restore the Dock before updating or uninstalling. [Dock recovery](Documentation/Guide.md#dock-and-recovery)
 
-Open OwlGlass and enable it in **System Settings → Privacy & Security → Accessibility**. Without access, you’ll see one button per app.
+OwlGlass requires access to all apps to track and control windows. Open **System Settings → Privacy & Security → System & App Protection Override**, add OwlGlass with **+** if needed, and choose **Override System Protections**. On macOS versions before 27.3, turn on OwlGlass under **Accessibility** instead. Reopen OwlGlass after granting access.
 
 ## Using OwlGlass
 
+- Press **⌘Tab** to switch back to your last window. Hold **⌘** to browse, hover to preview and click to switch.
 - Click a window title to switch to it. Click again to minimize.
 - Drag a window onto the owl to pin it. Hold Option to pin the app across launches.
 - Press ⌃⌥← or ⌃⌥→ to snap a window to either side, or ⌃⌥↑ to fill the screen above the bar.
@@ -38,7 +39,7 @@ Choose **Windows**, **Apps**, **Files** or **Commands** from the **All** menu to
 
 [Try the launcher with sample files](https://nadimkobeissi.github.io/owlglass/#launcher) · [Launcher shortcuts and examples](Documentation/Guide.md#launcher)
 
-The [user guide](Documentation/Guide.md) covers gestures, shortcuts and [optional permissions](Documentation/Guide.md#permissions-and-privacy).
+The [user guide](Documentation/Guide.md) covers gestures, shortcuts and [permissions](Documentation/Guide.md#permissions-and-privacy).
 
 ## Build from source
 

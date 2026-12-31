@@ -86,8 +86,7 @@ final class LauncherState {
         let index = LauncherIndex(
             query: request, entries: app.desktop.buttons, apps: app.applications, pins: app.preferences.pinList.order,
             matches: matches ?? FileMatches(), history: app.desktop.history,
-            favorites: app.preferences.favoriteFolders, showingDesktop: app.desktop.showingDesktop,
-            trusted: app.desktop.trusted)
+            favorites: app.preferences.favoriteFolders, showingDesktop: app.desktop.showingDesktop)
         if let cache, cache.index == index { return cache.rows }
         let rows = index.groups().flatMap { group in
             group.hits.enumerated().map { Row(hit: $1, heading: $0 == 0 ? group.title : nil) }

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>OwlGlass — A free, open-source taskbar for macOS</title>
-  <meta name="description" content="Give every window its own taskbar button on macOS 26+. Try the OwlGlass launcher to switch windows, pin apps, preview files and calculate.">
+  <meta name="description" content="Give every window its own taskbar button on macOS 26+. Switch between individual windows with ⌘Tab. Try the window switcher, launcher and dashboard.">
   <meta name="author" content="Nadim Kobeissi">
   <meta name="robots" content="index, follow, max-image-preview:large">
   <link rel="canonical" href="https://nadimkobeissi.github.io/owlglass/">
@@ -39,7 +39,7 @@
     "url": "https://nadimkobeissi.github.io/owlglass/",
     "mainEntityOfPage": "https://nadimkobeissi.github.io/owlglass/",
     "image": "https://nadimkobeissi.github.io/owlglass/assets/owlglass-taskbar.png",
-    "description": "Give every window its own taskbar button on macOS 26+. Try the OwlGlass launcher to switch windows, pin apps, preview files and calculate.",
+    "description": "Give every window its own taskbar button on macOS 26+. Switch between individual windows with ⌘Tab. Try the window switcher, launcher and dashboard.",
     "applicationCategory": "DesktopEnhancementApplication",
     "operatingSystem": "macOS 26 or later",
     "author": {
@@ -68,6 +68,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="desktop.css">
   <link rel="stylesheet" href="windows.css">
+  <link rel="stylesheet" href="switcher.css">
   <link rel="stylesheet" href="launcher.css">
   <link rel="stylesheet" href="dashboard.css">
   <script src="calculator.js" defer></script>
@@ -75,6 +76,7 @@
   <script src="dashboard.js" defer></script>
   <script src="trefoil.js" defer></script>
   <script src="desktop.js" defer></script>
+  <script src="switcher.js" defer></script>
   <script src="site.js" defer></script>
 </head>
 <body>
@@ -118,7 +120,7 @@
       <div class="intro">
         <p class="requirements">Free and open source <span>·</span> macOS 26+</p>
         <h1 id="headline">One button for <span>every window</span></h1>
-        <p>OwlGlass replaces the Mac Dock with a taskbar. Click a Finder window’s name to bring it forward, or use its shortcut.</p>
+        <p>OwlGlass replaces the Mac Dock with a taskbar. Click a window’s name or press ⌘Tab to switch between windows, even within the same app.</p>
         <div class="hero-actions">
           <a href="https://github.com/nadimkobeissi/owlglass#install" class="primary get" aria-haspopup="dialog">
             <svg width="21" height="24" viewBox="0 0 24 28" aria-hidden="true">
@@ -221,10 +223,13 @@
 
         <div class="demo-tools">
           <p class="hint">
-            <span class="pointer-hint">Hover to preview a window <span>·</span> Press <kbd>⌥</kbd>&nbsp;<kbd>Space</kbd> to search</span>
-            <span class="touch-hint">Tap the owl to search or <a href="#dashboard">try the dashboard</a></span>
-            <span class="arrange-hint">Switch with <kbd>⌥</kbd> <kbd>1–6</kbd> <span>·</span> Snap with <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd></span>
-            <span class="drag-hint">Tap to switch windows. Drag a title bar to move.</span>
+            <span class="switcher-hint" hidden>
+              <button aria-controls="window-switcher" aria-haspopup="dialog" aria-label="Try the ⌘Tab window switcher">Try <kbd>⌘</kbd> <kbd>Tab</kbd></button><span>·</span>
+            </span>
+            <span class="pointer-hint">Hover to preview <span>·</span> <kbd>⌥</kbd>&nbsp;<kbd>Space</kbd> to search</span>
+            <span class="touch-hint">Tap the owl or <a href="#dashboard">try the dashboard</a></span>
+            <span class="arrange-hint">Switch <kbd>⌥</kbd> <kbd>1–6</kbd> <span>·</span> Snap <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd></span>
+            <span class="drag-hint">Drag a title bar to move</span>
             <span class="launcher-close-hint">Select the owl to close the launcher</span>
             <span class="close-hint">Click the clock or press <kbd>Esc</kbd> to close</span>
           </p>
@@ -250,9 +255,21 @@
             <span><img src="assets/apps/finder.webp" alt="">Downloads</span>
             <svg viewBox="0 0 32 32"><path d="M6 3v23l6.5-6 4.8 9.5 4.7-2.4-5-9.4 9-.7Z"/></svg>
           </div>
-          <h3>Switch by window</h3>
+          <h3>Switch from the taskbar</h3>
           <p>Posters and Downloads each get a button. In the live demo, hold Option and press the number above either button to switch windows. Click the active button to minimize its window.</p>
           <p class="keys"><kbd>⌥</kbd><kbd>1–9</kbd><span>Switch windows</span></p>
+        </article>
+        <article id="switcher">
+          <div class="feature-art cycle-art" aria-hidden="true">
+            <div class="glass">
+              <span><img src="assets/apps/finder.webp" alt="">Posters</span>
+              <span><img src="assets/apps/finder.webp" alt="">Downloads</span>
+              <span><img src="assets/apps/messages.webp" alt="">Maya</span>
+            </div>
+          </div>
+          <h3>Switch between windows with ⌘Tab</h3>
+          <p>Tap ⌘Tab to return to your last window. Keep holding ⌘ and tap Tab to cycle through recent windows, or Shift-Tab to reverse direction. Hover to preview a window, then click or release ⌘ to switch. <button aria-controls="window-switcher" aria-haspopup="dialog" hidden>Try the switcher</button></p>
+          <p class="keys"><kbd>⌘</kbd><kbd>Tab</kbd><span>Last window</span></p>
         </article>
         <article>
           <div class="feature-art pin-art" aria-hidden="true">
@@ -522,12 +539,17 @@
         </details>
         <details>
           <summary>Which permissions do I need?</summary>
-          <p>Enable <strong>Accessibility</strong> to list, move and resize individual windows. Without it, you get one button per app. Optional hover thumbnails need <strong>Screen Recording</strong> and are off by default.</p>
+          <p>OwlGlass requires <strong>System &amp; App Protection Override</strong> for all apps to track and control windows. Before macOS 27.3, this permission is called <strong>Accessibility</strong>. Optional taskbar and switcher thumbnails need <strong>Screen Recording</strong> and are off by default.</p>
           <p>You can grant folder, calendar, reminder and player access separately. <a href="https://github.com/nadimkobeissi/owlglass/blob/main/Documentation/Guide.md#permissions-and-privacy">See the full permission list</a>.</p>
         </details>
         <details>
           <summary>Why can’t I find a file?</summary>
           <p>Choose <strong>Files</strong> and search by filename. On your Mac, OwlGlass uses Spotlight. Check <strong>Settings → Search</strong> for folder access or enter a full path such as <samp>~/Downloads</samp>. The browser demo searches sample files only.</p>
+        </details>
+        <details>
+          <summary>What happens to the Mac app switcher?</summary>
+          <p>While OwlGlass runs, ⌘Tab lets you choose individual windows, including minimized or hidden windows and windows OwlGlass has seen on other Spaces. Running apps without an open window still appear. Use the arrow keys to browse, Return to switch or Escape to cancel.</p>
+          <p>In <strong>Settings → Windows</strong>, turn on <strong>Show window thumbnails</strong> for larger previews on hover. To restore the macOS app switcher, turn off <strong>Use ⌘Tab to switch between windows</strong> or quit OwlGlass. ⌥Tab stays available.</p>
         </details>
         <details>
           <summary>Can I remap the shortcuts?</summary>
@@ -642,7 +664,7 @@
     </div>
   </template>
 
-  <dialog aria-labelledby="setup-title">
+  <dialog id="setup" aria-labelledby="setup-title">
     <form method="dialog">
       <button aria-label="Close">
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 3 10 10M13 3 3 13"/></svg>
@@ -655,10 +677,25 @@
       <div>Terminal <button type="button" class="copy-commands"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#copy-icon"/></svg><span role="status">Copy command</span></button></div>
       <pre><code>brew install --cask nadimkobeissi/owlglass/owlglass</code></pre>
     </div>
-    <p>Open <strong>OwlGlass</strong> from Applications. To control individual windows, enable it in <strong>System Settings → Privacy &amp; Security → Accessibility</strong>.</p>
+    <p>In <strong>System Settings → Privacy &amp; Security</strong>, allow OwlGlass to control all apps under <strong>System &amp; App Protection Override</strong> (<strong>Accessibility</strong> before macOS 27.3). Then reopen OwlGlass.</p>
     <p>To <a href="https://github.com/nadimkobeissi/owlglass#build-from-source">build from source</a>, you’ll need Xcode 27 or later.</p>
     <a class="primary" href="https://github.com/nadimkobeissi/owlglass/releases">GitHub Releases <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 19 19 5M7 5h12v12"/></svg></a>
     <p class="dock-note">OwlGlass restarts and hides the Dock while it runs. Before updating or uninstalling, click the owl in the menu bar and choose <strong>Quit OwlGlass</strong> to restore the Dock.</p>
+  </dialog>
+
+  <dialog id="window-switcher" aria-label="Window switcher demo" aria-describedby="switcher-help" data-nosnippet>
+    <form method="dialog">
+      <button aria-label="Close window switcher">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 3 10 10M13 3 3 13"/></svg>
+      </button>
+    </form>
+    <div class="switcher-preview" aria-hidden="true"></div>
+    <div class="switcher-caption" role="status"></div>
+    <div class="switcher-tiles" role="group" aria-label="Recent windows"></div>
+    <div id="switcher-help">
+      <span>Hover or use the arrow keys to preview. Click or press Return to switch. Esc cancels.</span>
+      <span>Tap a window to switch to it.</span>
+    </div>
   </dialog>
 </body>
 </html>

@@ -7,7 +7,14 @@ import SwiftUI
 @MainActor
 final class HoverPreview {
     private var task: Task<Void, Never>?
-    private let panel = GlassPanel()
+    private let panel: GlassPanel
+
+    init(joinsFullScreen: Bool = false) {
+        panel = GlassPanel(joinsFullScreen: joinsFullScreen)
+        panel.level = .popUpMenu
+        panel.ignoresMouseEvents = true
+        panel.glass.cornerRadius = 20
+    }
 
     func dismiss() {
         task?.cancel()
@@ -19,30 +26,45 @@ final class HoverPreview {
         task = Task { [weak self, weak bar] in
             try? await Task.sleep(for: .milliseconds(430))
             guard let self, let bar, !Task.isCancelled else { return }
-            present(entry, x: x, bar: bar, image: nil)
-            guard bar.app.preferences.thumbnails, !entry.subdued, CGPreflightScreenCaptureAccess(),
-                let window = entry.window, let frame = window.frame,
-                let image = try? await Self.capture(pid: entry.app.id, title: window.title, frame: frame),
+            let position = { (size: CGSize) in bar.popupFrame(size: size, center: x) }
+            present(entry, image: nil, appearance: bar.app.preferences.appearance, position: position)
+            guard bar.app.preferences.thumbnails,
+                let image = await WindowThumbnails.capture([entry])[entry.id],
                 !Task.isCancelled, bar.app.preferences.thumbnails
             else { return }
-            present(entry, x: x, bar: bar, image: image)
+            present(entry, image: image, appearance: bar.app.preferences.appearance, position: position)
         }
     }
 
-    private func present(_ entry: Entry, x: CGFloat, bar: BarController, image: CGImage?) {
+    func present(_ entry: Entry, image: CGImage?, appearance: Appearance, position: (CGSize) -> CGRect) {
         let content = HoverCard(entry: entry, image: image)
         let size = NSHostingView(rootView: content).fittingSize
-        panel.level = .popUpMenu
-        panel.ignoresMouseEvents = true
-        panel.appearance = bar.app.preferences.appearance.native
-        panel.glass.cornerRadius = 20
-        panel.setFrame(bar.popupFrame(size: size, center: x), display: false)
+        panel.appearance = appearance.native
+        panel.setFrame(position(size), display: false)
         panel.host(content)
         panel.orderFrontRegardless()
     }
+}
 
-    @concurrent private static func capture(pid: pid_t, title: String, frame: CGRect) async throws -> CGImage? {
-        let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+enum WindowThumbnails {
+    // Enumerate once per visible page. Never request permission on a shortcut.
+    @concurrent static func capture(_ entries: [Entry]) async -> [Entry.ID: CGImage] {
+        let visible = entries.filter { !$0.subdued && $0.window?.frame != nil }
+        guard !visible.isEmpty, !Task.isCancelled, CGPreflightScreenCaptureAccess(),
+            let content = try? await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+        else { return [:] }
+        var images = [Entry.ID: CGImage]()
+        for entry in visible {
+            guard !Task.isCancelled else { return [:] }
+            guard let window = entry.window, let frame = window.frame else { continue }
+            images[entry.id] = try? await capture(content, pid: entry.app.id, title: window.title, frame: frame)
+        }
+        return images
+    }
+
+    private static func capture(
+        _ content: SCShareableContent, pid: pid_t, title: String, frame: CGRect
+    ) async throws -> CGImage? {
         let matches = content.windows.filter {
             $0.owningApplication?.processID == pid && $0.windowLayer == 0 && $0.frame.matches(frame)
         }

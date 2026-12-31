@@ -144,8 +144,21 @@ struct WindowCatalog {
         unsupported.remove(pid)
     }
 
+    // Include other Spaces and keep running apps without a window reachable.
+    // A switch must never change the taskbar's user-defined order.
+    func switcherEntries(apps: [RunningApp], front: pid_t?) -> [Entry] {
+        var snapshot = self
+        let all = snapshot.entries(apps: apps, front: front, space: SpaceSnapshot())
+        let represented = Set(all.map(\.app.id))
+        return all
+            + apps.compactMap { app in
+                guard !represented.contains(app.id) else { return nil }
+                return Entry(app: app, window: nil, active: front == app.id && !app.hidden)
+            }
+    }
+
     mutating func entries(
-        apps: [RunningApp], front: pid_t?, trusted: Bool, space: SpaceSnapshot
+        apps: [RunningApp], front: pid_t?, space: SpaceSnapshot
     ) -> [Entry] {
         // AX returns the frontmost window first. Append new buttons in discovery
         // order and keep existing buttons in place through focus and Space changes.
@@ -158,7 +171,7 @@ struct WindowCatalog {
         }
         for app in apps {
             let foreground = front == app.id && !app.hidden
-            if !trusted || unsupported.contains(app.id) {
+            if unsupported.contains(app.id) {
                 add(Entry(app: app, window: nil, active: foreground))
                 continue
             }

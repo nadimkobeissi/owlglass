@@ -18,6 +18,7 @@ final class Preferences {
     var smartGrouping: Bool { didSet { defaults.set(smartGrouping, forKey: "smartGrouping") } }
     var minimizeButtons: Bool { didSet { defaults.set(minimizeButtons, forKey: "minimizeButtons") } }
     var numberShortcuts: Bool { didSet { defaults.set(numberShortcuts, forKey: "numberShortcuts") } }
+    var commandTab: Bool { didSet { defaults.set(commandTab, forKey: "commandTab") } }
     var pinList: PinList {
         didSet {
             let paths = pinList.applications.map(\.url.path)
@@ -42,6 +43,7 @@ final class Preferences {
         smartGrouping = defaults.object(forKey: "smartGrouping") as? Bool ?? true
         minimizeButtons = defaults.object(forKey: "minimizeButtons") as? Bool ?? true
         numberShortcuts = defaults.object(forKey: "numberShortcuts") as? Bool ?? true
+        commandTab = defaults.object(forKey: "commandTab") as? Bool ?? true
         pinList = PinList(
             applications: (defaults.stringArray(forKey: "pins") ?? []).map {
                 ApplicationItem(url: URL(filePath: $0))

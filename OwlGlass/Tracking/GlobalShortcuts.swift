@@ -35,7 +35,6 @@ final class GlobalShortcuts {
     @ObservationIgnored private var monitor: Any?
     @ObservationIgnored private var slots = 0
     @ObservationIgnored private var numbers = false
-    @ObservationIgnored private var trusted = false
     @ObservationIgnored private var minimize = false
 
     init() {
@@ -59,14 +58,13 @@ final class GlobalShortcuts {
         Self.current = nil
     }
 
-    func configure(slots: Int, numbers: Bool, trusted: Bool, minimize: Bool) {
+    func configure(slots: Int, numbers: Bool, minimize: Bool) {
         let count = min(slots, Shortcut.digits.count)
-        guard self.slots != count || self.numbers != numbers || self.trusted != trusted || self.minimize != minimize
+        guard self.slots != count || self.numbers != numbers || self.minimize != minimize
         else { return }
         self.minimize = minimize
         self.slots = count
         self.numbers = numbers
-        self.trusted = trusted
         refresh()
     }
 
@@ -164,11 +162,11 @@ final class GlobalShortcuts {
     private func refresh() {
         guard recording == nil, installed != nil else { return }
         var desired: [(Int, Shortcut)] = []
-        for command in ShortcutAction.allCases where command == .launcher || trusted {
+        for command in ShortcutAction.allCases {
             if let key = keys[command] { desired.append((command.rawValue, key)) }
         }
         // An explicit binding takes precedence over OwlGlass's default ⌘M handling.
-        if trusted && minimize && !desired.contains(where: { $0.1.matches(.minimize) }) {
+        if minimize && !desired.contains(where: { $0.1.matches(.minimize) }) {
             desired.append((Self.minimizeID, .minimize))
         }
         if numbers {

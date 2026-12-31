@@ -94,9 +94,9 @@ enum DisplayMode: String, CaseIterable {
     case mirror = "All windows on every display"
     case primary = "Main display only"
 
-    func rows(on screens: [Display], buttons: [Entry], trusted: Bool) -> [(Display, [Entry])] {
+    func rows(on screens: [Display], buttons: [Entry]) -> [(Display, [Entry])] {
         if self == .primary { return screens.prefix(1).map { ($0, buttons) } }
-        guard self == .separate, trusted, screens.count > 1 else { return screens.map { ($0, buttons) } }
+        guard self == .separate, screens.count > 1 else { return screens.map { ($0, buttons) } }
         // Assign each window once and preserve the taskbar order within each display.
         let byDisplay = Dictionary(grouping: buttons) { Display.bestMatch($0.window?.frame, in: screens) }
         return screens.map { ($0, byDisplay[$0.id] ?? []) }

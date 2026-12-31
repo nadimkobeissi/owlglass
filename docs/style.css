@@ -559,7 +559,7 @@ dialog form button {
   border-radius: 8px;
 }
 dialog button:hover { background: var(--shelf); }
-dialog img { width: 48px; height: 48px; float: left; margin: 0 8px 0 -4px; }
+#setup img { width: 48px; height: 48px; float: left; margin: 0 8px 0 -4px; }
 dialog h2 { font-size: 28px; line-height: 48px; margin-bottom: 20px; letter-spacing: -.02em; }
 dialog .primary { margin-block: 24px; width: fit-content; }
 dialog p + p { margin-top: 16px; }
@@ -715,7 +715,7 @@ dialog .dock-note { font-size: 14px; padding-top: 16px; border-top: 1px solid va
   footer small { order: 1; width: 100%; }
   footer .brand { margin-right: auto; }
   dialog { padding: 20px; }
-  dialog img { width: 40px; height: 40px; }
+  #setup img { width: 40px; height: 40px; }
   dialog h2 { font-size: 22px; line-height: 40px; }
   dialog p { font-size: 15px; }
   .commands { padding: 4px 12px 12px; font-size: 12px; }
@@ -731,7 +731,7 @@ dialog .dock-note { font-size: 14px; padding-top: 16px; border-top: 1px solid va
   footer { column-gap: 12px; }
   footer .brand { width: 100%; }
   dialog { padding: 16px; }
-  dialog img { display: none; }
+  #setup img { display: none; }
 }
 @media (max-width: 680px) and (max-height: 760px) {
   .hero { row-gap: 16px; }

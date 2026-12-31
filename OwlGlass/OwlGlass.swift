@@ -23,12 +23,40 @@ final class OwlGlassApp: NSObject, NSApplicationDelegate {
             alert.runModal()
             return
         }
+        application.setActivationPolicy(.accessory)
+        guard Desktop.hasWindowAccess else {
+            explainWindowAccess()
+            return
+        }
         // The controller reads saved pins and shortcuts during initialization.
         LegacyInstallation.migratePreferences(into: .standard)
         let delegate = OwlGlassApp()
         application.delegate = delegate
-        application.setActivationPolicy(.accessory)
         withExtendedLifetime(delegate) { application.run() }
+    }
+
+    private static func explainWindowAccess() {
+        let alert = NSAlert()
+        alert.messageText = "OwlGlass needs access to all apps"
+        let instructions: String
+        if #available(macOS 27.3, *) {
+            instructions = """
+                In Privacy & Security › System & App Protection Override, select OwlGlass or add it with +. \
+                Choose Override System Protections, allow access to all apps, then reopen OwlGlass.
+                """
+        } else {
+            instructions = """
+                In Privacy & Security › Accessibility, turn on OwlGlass, then reopen it. \
+                If it’s missing, use the + button to add it.
+                """
+        }
+        alert.informativeText = "OwlGlass uses this access to track, switch and resize windows.\n\n" + instructions
+        alert.addButton(withTitle: "Open System Settings…")
+        alert.addButton(withTitle: "Quit").keyEquivalent = "\u{1b}"
+        NSApp.activate()
+        if alert.runModal() == .alertFirstButtonReturn {
+            NSWorkspace.shared.openPrivacySettings("Accessibility")
+        }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -63,6 +91,7 @@ final class OwlGlassApp: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         controller.dismissPopup()
         controller.desktop.desktopSession.finish()
+        controller.switcher.stop()
         controller.shortcuts.stop()
         controller.minimizeButtons.stop()
         controller.dock.stop()

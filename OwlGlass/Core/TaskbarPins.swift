@@ -168,7 +168,7 @@ struct BarContents: Equatable {
     var unpinned: ArraySlice<BarItem> { visible.dropFirst(pinnedCount) }
 
     init(
-        screen: CGRect, density: Density, titles: Bool, clock: Bool, needsAccess: Bool,
+        screen: CGRect, density: Density, titles: Bool, clock: Bool,
         grouping: Bool, tasks: [Entry], pinList: PinList
     ) {
         let row = pinList.buttons(for: tasks)
@@ -180,7 +180,7 @@ struct BarContents: Equatable {
             let pinned = buttons.prefix { $0.pin != nil }.count
             return BarLayout(
                 screen: screen, density: density, titles: titles, clock: clock,
-                needsAccess: needsAccess, items: buttons.count - icons.count, pins: icons.count,
+                items: buttons.count - icons.count, pins: icons.count,
                 pinnedTasks: pinned - icons.count)
         }
         let initial = measure(row)
@@ -273,7 +273,7 @@ extension BarContents {
 
     func destination(_ point: CGPoint, asApp: Bool) -> BarDrop {
         guard point.y >= -12, point.y <= layout.frame.height + 12, point.x >= 0,
-            point.x < layout.frame.width - BarLayout.desktop - layout.accessWidth - layout.clockWidth
+            point.x < layout.frame.width - BarLayout.desktop - layout.clockWidth
         else { return .cancel }
         if point.x < taskX(0) - BarLayout.separator / 2 {
             // A drop between windows of one app cannot split its pin.

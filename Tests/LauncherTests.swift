@@ -44,13 +44,13 @@ struct LauncherTests {
         #expect(history.recent == [active.id, first.id])
     }
 
-    @Test func noSwitchBackBeforeASecondFocusAndAppOnlyFallback() {
+    @Test func noSwitchBackBeforeASecondFocus() {
         var history = WindowHistory()
         let running = Entry(app: app, window: nil, active: true)
         history.update([running], known: [])
         let index = LauncherIndex(
-            query: .init("  "), entries: [running], apps: [preview], pins: [], history: history, trusted: false)
-        #expect(index.groups().map(\.title) == ["Running"])
+            query: .init("  "), entries: [running], apps: [preview], pins: [], history: history)
+        #expect(index.groups().map(\.title) == ["Windows"])
         #expect(index.results() == [.window(running)])
         history.update([], known: [])
         #expect(history.recent.isEmpty)

@@ -10,9 +10,10 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
     let timer = DashboardTimer()
     let dock = DockSession()
     let shortcuts = GlobalShortcuts()
+    let switcher = WindowSwitcher()
     let minimizeButtons = MinimizeButtons()
     let updates = UpdateChecker()
-    var settingsTab = SettingsView.Tab.general
+    var settingsTab = SettingsView.Tab.taskbar
     @ObservationIgnored private var snapper: DragSnapper?
     private(set) var applications: [ApplicationItem] = []
     @ObservationIgnored private var bars: [Display.ID: BarController] = [:]
@@ -24,6 +25,12 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
     @ObservationIgnored private var lastDiscovery: ContinuousClock.Instant?
 
     func start() {
+        switcher.entries = { [weak self] in self?.desktop.switcherEntries ?? [] }
+        switcher.visibleEntries = { [weak self] in self?.desktop.entries ?? [] }
+        switcher.activate = { [weak self] entry in
+            self?.dismissPopup()
+            self?.desktop.select(entry, toggle: false)
+        }
         shortcuts.invoke = { [weak self] in self?.handleShortcut($0) }
         shortcuts.start()
         snapper = DragSnapper(desktop: desktop, preferences: preferences)
@@ -31,7 +38,6 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
         desktop.start()
         update()
         dock.start()
-        desktop.promptForPlacementIfNeeded()
         Task { [weak self] in
             await self?.updates.start { release in
                 guard let id = self?.desktop.displays.first?.id, let bar = self?.bars[id] else { return }
@@ -46,16 +52,19 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
         let live = desktop.knownWindowIDs
         if !preferences.pinList.windowIDs.isSubset(of: live) { preferences.pinList.retainWindows(live) }
         let active = withObservationTracking {
-            let trusted = desktop.trusted
-            let rows = preferences.mode.rows(on: desktop.displays, buttons: desktop.buttons, trusted: trusted)
+            let rows = preferences.mode.rows(on: desktop.displays, buttons: desktop.buttons)
             _ = preferences.appearance
             _ = preferences.numberShortcuts
+            _ = preferences.commandTab
+            _ = preferences.thumbnails
+            _ = shortcuts.recording
+            _ = shortcuts.keys
             _ = preferences.minimizeButtons
             _ = desktop.knownWindowIDs
             return rows.map { screen, tasks in
                 let contents = BarContents(
                     screen: screen.frame, density: preferences.density,
-                    titles: preferences.titles, clock: preferences.clock, needsAccess: !trusted,
+                    titles: preferences.titles, clock: preferences.clock,
                     grouping: preferences.smartGrouping, tasks: tasks, pinList: preferences.pinList)
                 return (screen, contents, desktop.fullScreenDisplays.contains(screen.id))
             }
@@ -64,9 +73,14 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
         }
 
         let slots = active.map { $0.1.visible.count }.max() ?? 0
+        switcher.appearance = preferences.appearance
+        switcher.thumbnails = preferences.thumbnails
+        switcher.configure(
+            enabled: preferences.commandTab && shortcuts.recording == nil
+                && !shortcuts.keys.usesCommandTab)
         minimizeButtons.configure(desktop, enabled: preferences.minimizeButtons)
         shortcuts.configure(
-            slots: slots, numbers: preferences.numberShortcuts, trusted: desktop.trusted,
+            slots: slots, numbers: preferences.numberShortcuts,
             minimize: preferences.minimizeButtons && minimizeTarget != nil)
         desktop.reserve(active.map { $0.1.layout.frame }, trackMinimizeButtons: preferences.minimizeButtons)
         fitSettings()
@@ -159,7 +173,10 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
         case .dashboard:
             timer.finishIfDue()
             panel.host(
-                DashboardView(timer: timer, presentation: panel.dashboard) { [weak self, weak panel, weak bar] height in
+                DashboardView(
+                    timer: timer, presentation: panel.dashboard,
+                    openSettings: { [weak self] in self?.showSettings(.dashboard) }
+                ) { [weak self, weak panel, weak bar] height in
                     guard let self, let panel, let bar, panel === self.popup, height > 0 else { return }
                     panel.contentHeight = height
                     self.position(panel, at: bar)
@@ -180,7 +197,7 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
         case .calculation(let value): copyResult(value)
         case .command(let command):
             switch command {
-            case .settings: showSettings(.general)
+            case .settings: showSettings(.taskbar)
             case .folders: showSettings(.search)
             case .shortcuts: showSettings(.shortcuts)
             case .desktop, .restore:

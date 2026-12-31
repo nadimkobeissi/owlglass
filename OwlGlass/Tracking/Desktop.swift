@@ -40,7 +40,19 @@ extension SpaceSnapshot {
 
 @Observable @MainActor
 final class Desktop {
-    private(set) var trusted = AXIsProcessTrusted()
+    // On 27.3 an untargeted AX check can succeed with access to just one app.
+    // Resolve the public constants at runtime for builds with the 27.0 SDK.
+    static var hasWindowAccess: Bool {
+        guard #available(macOS 27.3, *) else { return AXIsProcessTrusted() }
+        guard let services = CFBundleGetBundleWithIdentifier("com.apple.HIServices" as CFString),
+            let key = CFBundleGetDataPointerForName(
+                services, "kAXTrustedCheckOptionTargetBundleIdentifier" as CFString),
+            let all = CFBundleGetDataPointerForName(services, "kAXTrustedCheckTargetAllApplications" as CFString)
+        else { return false }
+        let options = [key.load(as: CFString.self): all.load(as: CFString.self)]
+        return AXIsProcessTrustedWithOptions(options as CFDictionary)
+    }
+
     private(set) var entries: [Entry] = []
     // Keep the high-frequency AX frames out of the SwiftUI view graph.
     // Hover capture and snapping always consult the latest entries.
@@ -53,6 +65,9 @@ final class Desktop {
     private(set) var canCapture = false
     let desktopSession = DesktopSession()
     var showingDesktop: Bool { desktopSession.showing }
+    var switcherEntries: [Entry] {
+        history.ordered(catalog.switcherEntries(apps: apps, front: front))
+    }
 
     @ObservationIgnored private var catalog = WindowCatalog()
     @ObservationIgnored private var space = SpaceSnapshot()
@@ -140,16 +155,11 @@ final class Desktop {
             }
         }
         let reconciliation = Task { [weak self] in
-            // Some apps omit AX events. Reconcile periodically, but while
-            // waiting for access only check the permission between refreshes.
-            var lastRefresh = ContinuousClock.now
-            while let trusted = self?.trusted {
-                try? await Task.sleep(for: .seconds(trusted ? 5 : 2), tolerance: .milliseconds(300))
+            // Some apps omit AX events. Reconcile periodically.
+            while self != nil {
+                try? await Task.sleep(for: .seconds(5), tolerance: .milliseconds(300))
                 guard !Task.isCancelled else { return }
-                if trusted || AXIsProcessTrusted() || ContinuousClock.now - lastRefresh >= .seconds(30) {
-                    self?.schedule()
-                    lastRefresh = .now
-                }
+                self?.schedule()
             }
         }
         listeners += [events, reconciliation]
@@ -160,7 +170,7 @@ final class Desktop {
     }
 
     func checkAfterDrag() {
-        guard trusted, !area.bars.isEmpty else { return }
+        guard !area.bars.isEmpty else { return }
         releaseCheck?.cancel()
         releaseCheck = Task { [weak self] in
             // Let the other app commit its last drag or live resize.
@@ -175,9 +185,9 @@ final class Desktop {
     /// Also catches background windows moved with Command and apps which
     /// omit AX move/resize events. Only read AX for affected processes.
     private func checkPlacement(afterRelease: Bool = false) async {
-        guard trusted, !area.bars.isEmpty, !Task.isCancelled else { return }
+        guard !area.bars.isEmpty, !Task.isCancelled else { return }
         let visible = await SpaceSnapshot.current(visibleOnly: true, owners: Set(probes.keys))
-        guard trusted, !Task.isCancelled else { return }
+        guard !Task.isCancelled else { return }
         let affected = checks.due(visible.overlaps(in: area), afterRelease: afterRelease)
         for pid in affected where probes[pid] != nil {
             // Replace stale visibility hints for the recheck, retaining
@@ -288,7 +298,7 @@ final class Desktop {
     }
 
     // A borderless player can stay on the desktop. Only yield the display
-    // it actually covers, even when Accessibility is unavailable.
+    // it actually covers.
     private func checkPresentation() {
         presentationCheck?.cancel()
         guard let pid = front, isPresenting else {
@@ -309,26 +319,16 @@ final class Desktop {
     }
 
     private func refresh(all: Bool, updateWorkspace: Bool) {
-        if all {
-            let permission = AXIsProcessTrusted()
-            if permission != trusted {
-                trusted = permission
-                scan?.cancel()
-                scan = nil
-                space = SpaceSnapshot()
-                releaseCheck?.cancel()
-                finalReads.removeAll()
-                checks = PlacementChecks()
-                probes.removeAll()
-                reading.removeAll()
-                catalog = WindowCatalog()
-            }
+        if all && !Self.hasWindowAccess {
+            // Use the ordinary quit path to restore the Dock and release shortcuts.
+            NSApp.terminate(nil)
+            return
         }
         // A live resize can emit many events. Avoid synchronous Launch
         // Services queries for every running background process on each.
         if updateWorkspace { readWorkspace() }
 
-        if trusted, !updateWorkspace, !all,
+        if !updateWorkspace, !all,
             pending.allSatisfy({ changes[$0] != nil && probes[$0] != nil })
         {
             for pid in pending.subtracting(reading) { read(pid) }
@@ -336,12 +336,6 @@ final class Desktop {
         }
         let live = Set(apps.map(\.id))
         for pid in probes.keys where !live.contains(pid) { remove(pid) }
-        guard trusted else {
-            pending.removeAll()
-            changes.removeAll()
-            publish()
-            return
-        }
         for pid in live where probes[pid] == nil {
             probes[pid] = WindowProbe(pid: pid)
             pending.insert(pid)
@@ -405,7 +399,7 @@ final class Desktop {
         let known = catalog.knownWindowIDs
         let changed = knownWindowIDs != known
         if changed { knownWindowIDs = known }
-        let list = catalog.entries(apps: apps, front: front, trusted: trusted, space: space)
+        let list = catalog.entries(apps: apps, front: front, space: space)
         let updated = list != entries
         if changed || updated {
             var next = history
@@ -423,7 +417,7 @@ final class Desktop {
         area = next
         self.trackMinimizeButtons = trackMinimizeButtons
         checks = PlacementChecks()
-        if trusted { schedule() }
+        schedule()
     }
 
     func reorder(_ items: [Entry]) {
@@ -437,7 +431,7 @@ final class Desktop {
         // A process can own multiple overlapping windows of exactly the
         // same size. Verify the moved window's AX identity before snapping.
         for candidate in candidates {
-            guard !Task.isCancelled, trusted else { return nil }
+            guard !Task.isCancelled else { return nil }
             guard
                 visible.byApp[candidate.owner]?.contains(where: {
                     candidate.follows($0.rect, pointer: point, area: area)
@@ -450,10 +444,6 @@ final class Desktop {
     }
 
     func snap(_ position: SnapPosition, owner: pid_t? = nil, window: UUID? = nil, display: Display.ID? = nil) {
-        guard trusted else {
-            requestAccessibility()
-            return
-        }
         guard let pid = owner ?? NSWorkspace.shared.frontmostApplication?.processIdentifier,
             let probe = probes[pid]
         else {
@@ -469,7 +459,7 @@ final class Desktop {
 
     func move(_ entry: Entry, to display: Display.ID) {
         let pid = entry.app.id
-        guard let window = entry.window, let probe = probes[pid], trusted else { return }
+        guard let window = entry.window, let probe = probes[pid] else { return }
         Task {
             let moved = await probe.move(window.id, to: display, in: area)
             if moved { select(entry, toggle: false) } else { NSSound.beep() }
@@ -478,31 +468,8 @@ final class Desktop {
     }
 
     func toggleDesktop() {
-        guard trusted || showingDesktop else {
-            requestAccessibility()
-            return
-        }
         desktopSession.toggle(entries)
         schedule()
-    }
-
-    func promptForPlacementIfNeeded() {
-        let defaults = UserDefaults.standard
-        let key = "didRequestWindowPlacement"
-        guard !trusted, !defaults.bool(forKey: key) else { return }
-        defaults.set(true, forKey: key)
-        promptForAccessibility()
-    }
-
-    private func promptForAccessibility() {
-        // The SDK declares kAXTrustedCheckOptionPrompt as a mutable global.
-        let options = ["AXTrustedCheckOptionPrompt": true]
-        _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
-    }
-
-    func requestAccessibility() {
-        promptForAccessibility()
-        NSWorkspace.shared.openPrivacySettings("Accessibility")
     }
 
     func checkCaptureAccess() {

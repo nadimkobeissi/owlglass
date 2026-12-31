@@ -559,6 +559,9 @@ function setupLauncher(panel, tasks, activate, workspace) {
   panel.hidden = false;
   return {
     update,
+    get recentWindows() {
+      return recent.filter(item => !item.task.hidden).map(item => ({ ...item, status: status(item) }));
+    },
     show(container) {
       inlineSearch = { text: input.value, scope: scope.value };
       container.append(panel);

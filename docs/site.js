@@ -33,7 +33,8 @@ document.addEventListener('keydown', event => {
 });
 matchMedia('(max-width: 760px)').addEventListener('change', closeNavigation);
 
-const setup = document.querySelector('dialog');
+const setup = document.querySelector('#setup');
+const switcher = document.querySelector('#window-switcher');
 const copyCommands = setup.querySelector('.copy-commands');
 const copyStatus = copyCommands.querySelector('span');
 const copyLabel = copyStatus.textContent;
@@ -48,20 +49,22 @@ copyCommands.addEventListener('click', async () => {
   }
 });
 setup.addEventListener('close', () => { copyStatus.textContent = copyLabel; });
-for (const link of document.querySelectorAll('[aria-haspopup="dialog"]')) {
+for (const link of document.querySelectorAll('a[aria-haspopup="dialog"]')) {
   link.addEventListener('click', event => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     setup.showModal();
   });
 }
-setup.addEventListener('click', event => {
-  if (event.target !== setup) return;
-  const { left, right, top, bottom } = setup.getBoundingClientRect();
-  if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) {
-    setup.close();
-  }
-});
+for (const dialog of [setup, switcher]) {
+  dialog.addEventListener('click', event => {
+    if (event.target !== dialog) return;
+    const { left, right, top, bottom } = dialog.getBoundingClientRect();
+    if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) {
+      dialog.close();
+    }
+  });
+}
 
 const demo = document.querySelector('.demo');
 const tasks = [...demo.querySelectorAll('.windows button')];
@@ -78,6 +81,12 @@ const dashboard = setupDashboard(panel, clock);
 const workspace = setupDesktop(document.querySelector('.hero'), tasks, windowContent, activate, closePopups,
   () => launcherDemo.update());
 const launcherDemo = setupLauncher(document.querySelector('.launcher-panel'), tasks, activate, workspace);
+setupSwitcher(switcher, launcherDemo, windowContent, task => {
+  task.focus({ preventScroll: true });
+  activate(task, false, false);
+  document.querySelector('.hero').scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  demo.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+});
 let previewTimer;
 
 // Window identity is independent of the app, including in the hover preview.
@@ -229,7 +238,7 @@ document.addEventListener('focusin', event => {
   else if (!dashboardPopup.hidden && !dashboardPopup.contains(event.target) && event.target !== clock) closePopups();
 });
 document.addEventListener('keydown', event => {
-  if (event.isComposing || event.defaultPrevented || setup.open) return;
+  if (event.isComposing || event.defaultPrevented || setup.open || switcher.open) return;
   if ((event.code === 'Space' || event.key === ' ') && event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
     if (!search.contains(event.target) && event.target.closest?.('input, select, textarea, [contenteditable]')) return;
     event.preventDefault();
