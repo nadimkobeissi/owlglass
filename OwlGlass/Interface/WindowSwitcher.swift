@@ -155,8 +155,10 @@ final class WindowSwitcher {
     fileprivate func endHover() {
         guard hovered != nil else { return }
         hovered = nil
-        preview?.dismiss()
+        hidePreview()
     }
+
+    fileprivate func hidePreview() { preview?.dismiss() }
 
     fileprivate func showPreview(_ entry: Entry, image: CGImage?) {
         guard let panel, hovered == entry.id, let tile = panel.tiles[entry.id], let area = panel.screen?.visibleFrame
@@ -270,26 +272,20 @@ private struct SwitcherStrip: View {
                         tile(entry, selected: entry.id == selected.id)
                     }
                 }
-                HStack(spacing: 8) {
-                    Text(selected.app.name).fontWeight(.semibold)
-                    if selected.title != selected.app.name {
-                        Text(selected.title).opacity(0.82).truncationMode(.middle)
-                    }
-                    if selected.subdued { Text(selected.status).foregroundStyle(.secondary) }
-                    if cycle.entries.count > capacity {
-                        Spacer(minLength: 4)
-                        Text("\(cycle.index + 1) / \(cycle.entries.count)")
-                            .monospacedDigit().foregroundStyle(.secondary)
-                    }
+                // In icon mode the footer can often show the entire hover card.
+                // Let SwiftUI measure the text, including the page counter.
+                ViewThatFits(in: .horizontal) {
+                    if !previews && !selected.title.contains(where: \.isNewline) { footer(cycle) }
+                    footer(cycle)
+                        .task(id: preview) {
+                            guard let preview else { return }
+                            do { try await Task.sleep(for: .milliseconds(150)) } catch { return }
+                            switcher.showPreview(preview.entry, image: preview.image)
+                        }
+                        .onDisappear { switcher.hidePreview() }
                 }
-                .lineLimit(1).font(.system(size: 13)).padding(.horizontal, 12)
             }
             .padding(12)
-            .task(id: preview) {
-                guard let preview else { return }
-                do { try await Task.sleep(for: .milliseconds(150)) } catch { return }
-                switcher.showPreview(preview.entry, image: preview.image)
-            }
             .task(id: page.map(\.id)) {
                 guard previews else { return }
                 let ids = Set(page.map(\.id))
@@ -297,6 +293,25 @@ private struct SwitcherStrip: View {
                 if !Task.isCancelled { images = results }
             }
         }
+    }
+
+    private func footer(_ cycle: WindowCycle) -> some View {
+        let selected = cycle.selected
+        return HStack(spacing: 8) {
+            Text(selected.app.name).fontWeight(.semibold)
+            if selected.title != selected.app.name {
+                Text(selected.title).opacity(0.82).truncationMode(.middle)
+            }
+            if selected.subdued || (!previews && switcher.hovered == selected.id) {
+                Text(selected.status).foregroundStyle(.secondary)
+            }
+            if cycle.entries.count > capacity {
+                Spacer(minLength: 4)
+                Text("\(cycle.index + 1) / \(cycle.entries.count)")
+                    .monospacedDigit().foregroundStyle(.secondary)
+            }
+        }
+        .lineLimit(1).font(.system(size: 13)).padding(.horizontal, 12)
     }
 
     private func tile(_ entry: Entry, selected: Bool) -> some View {

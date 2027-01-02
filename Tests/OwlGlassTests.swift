@@ -166,6 +166,19 @@ struct TrackingTests {
 
 @Suite("Taskbar layout")
 struct LayoutTests {
+    @Test func documentTitlesKeepTheirExtensionVisible() {
+        func filename(_ title: String) -> Bool {
+            Entry(app: editor, window: window(title), active: false).hasFilenameTitle
+        }
+        #expect(filename("Quarterly Report 2026.pdf"))
+        #expect(filename("Final draft.v3.DOCX"))
+        #expect(filename("Photos.7z"))
+        #expect(!filename("Swift 6.4"))
+        #expect(!filename("A long title. Another sentence"))
+        #expect(!filename("Inbox"))
+        #expect(!filename(""))
+    }
+
     @Test func displayModesPreserveOrderAndKeepEmptyTaskbars() {
         let screens = (0..<3).map { index in
             let rect = CGRect(x: index * 1200, y: 0, width: 1200, height: 900)

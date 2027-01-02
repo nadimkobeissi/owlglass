@@ -41,6 +41,11 @@ struct Entry: Identifiable, Equatable, Sendable {
 
     var id: ID { window.map { .window($0.id) } ?? .application(app.id) }
     var title: String { window?.title.nonEmpty ?? app.name }
+    var hasFilenameTitle: Bool {
+        guard let title = window?.title, title != app.name else { return false }
+        let suffix = (title as NSString).pathExtension
+        return suffix.contains(where: \.isLetter) && suffix.allSatisfy { $0.isLetter || $0.isNumber }
+    }
     var subdued: Bool { app.hidden || window?.minimized == true }
     func sameButton(as other: Entry, displays: [Display]) -> Bool {
         guard app == other.app, active == other.active, id == other.id else { return false }

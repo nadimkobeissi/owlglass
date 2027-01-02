@@ -157,7 +157,7 @@ final class OwlGlassController: NSObject, NSWindowDelegate {
         let closing = popup?.kind == kind && presentingBar === bar
         dismissPopup()
         guard !closing else { return }
-        bar.preview(nil)
+        bar.dismissPreview()
         bar.presenting = true
         presentingBar = bar
         let panel = TaskbarPopup(kind)

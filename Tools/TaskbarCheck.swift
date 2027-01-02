@@ -82,6 +82,7 @@ final class TaskbarCheck: NSObject, NSApplicationDelegate {
         check("Taskbar stays hidden through updates during borderless playback", !window.isVisible)
         bar.update(screen: screen, contents: model())
         check("Taskbar returns after playback", window.isVisible)
+        await checkTaskPreviews(at: bar)
 
         @MainActor func mouse(_ type: NSEvent.EventType, at x: CGFloat, y: CGFloat = 23, option: Bool = false) {
             guard
@@ -210,10 +211,47 @@ final class TaskbarCheck: NSObject, NSApplicationDelegate {
         }
     }
 
+    private var preview: NSWindow? {
+        NSApp.windows.first { $0 is GlassPanel && $0.isVisible && $0.ignoresMouseEvents }
+    }
+
+    private func checkTaskPreviews(at bar: BarController) async {
+        let entries = bar.contents.visible.flatMap(\.entries)
+        defer { bar.dismissPreview() }
+        bar.preview(entries[0], x: 200, hovering: true)
+        try? await Task.sleep(for: .milliseconds(180))
+        check("First task preview waits for a deliberate hover", preview == nil)
+        guard await wait(until: { preview != nil }), let card = preview else {
+            check("Task preview opens", false)
+            return
+        }
+        bar.preview(entries[0], x: 200, hovering: false)
+        try? await Task.sleep(for: .milliseconds(25))
+        check("Preview bridges the gap between buttons", preview === card)
+        bar.preview(entries[1], x: 420, hovering: true)
+        bar.preview(entries[0], x: 200, hovering: false)
+        try? await Task.sleep(for: .milliseconds(200))
+        check(
+            "The same panel moves promptly to the next task despite a late exit",
+            preview === card && card.frame.midX == bar.layout.frame.minX + 420)
+        bar.preview(entries[1], x: 420, hovering: false)
+        check("Leaving the taskbar dismisses the preview", await wait { preview == nil })
+        bar.preview(entries[0], x: 200, hovering: true)
+        try? await Task.sleep(for: .milliseconds(180))
+        check("Returning to the bar restores the initial delay", preview == nil)
+        bar.preview(entries[0], x: 200, hovering: false)
+        try? await Task.sleep(for: .milliseconds(310))
+        check("A cancelled hover never opens a card", preview == nil)
+    }
+
     private func checkSwitcher(apps: [RunningApp], windows: [WindowInfo]) async {
         let switcher = WindowSwitcher()
         defer { switcher.stop() }
         var live = zip(apps, windows).map { Entry(app: $0, window: $1, active: $0 == apps[0]) }
+        let long = WindowInfo(
+            id: windows[2].id, title: String(repeating: "A long document title ", count: 8),
+            frame: nil, minimized: false, focused: false, canClose: true)
+        live[2] = Entry(app: apps[2], window: long, active: false)
         var picks = [Entry.ID]()
         switcher.entries = { live }
         switcher.activate = { picks.append($0.id) }
@@ -254,13 +292,15 @@ final class TaskbarCheck: NSObject, NSApplicationDelegate {
         check(
             "Switcher stays nonactivating and can cover full-screen apps",
             !panel.canBecomeKey && panel.collectionBehavior.contains([.canJoinAllApplications, .fullScreenAuxiliary]))
+        mouse(.mouseMoved, in: panel, at: CGPoint(x: 200, y: 80))
+        try? await Task.sleep(for: .milliseconds(260))
+        check("A complete switcher footer needs no card", switcher.hovered == live[1].id && preview == nil)
         mouse(.mouseMoved, in: panel, at: CGPoint(x: panel.frame.width / 2 + 64, y: 80))
         check("Hover selects without activating", switcher.cycle?.selected.id == live[2].id && picks.count == 2)
-        let preview = { NSApp.windows.first { $0 is GlassPanel && $0.isVisible && $0.ignoresMouseEvents } }
-        check("Hover shows a preview without stealing clicks", await wait { preview() != nil })
+        check("A truncated switcher title still gets a hover card", await wait { preview != nil })
         key(kVK_RightArrow)
         try? await Task.sleep(for: .milliseconds(50))
-        check("Keyboard continues from hovered window", switcher.cycle?.index == 3 && preview() == nil)
+        check("Keyboard continues from hovered window", switcher.cycle?.index == 3 && preview == nil)
         key(kVK_RightArrow)
         check("Arrow keys wrap around", switcher.cycle?.index == 0)
         mouse(.mouseMoved, in: panel, at: CGPoint(x: 200, y: 80))
@@ -284,6 +324,16 @@ final class TaskbarCheck: NSObject, NSApplicationDelegate {
         release()
         check("Clicking a tile picks that window only once", picks.count == 4 && picks.last == live[3].id)
         switcher.stop()
+        if CGPreflightScreenCaptureAccess() {
+            // The test has no capturable windows. Exercise the thumbnail layout's icon fallback.
+            switcher.thumbnails = true
+            key(kVK_Tab)
+            guard await wait(until: { switcher.panel?.isVisible == true }), let strip = switcher.panel else { exit(2) }
+            mouse(.mouseMoved, in: strip, at: CGPoint(x: 100, y: 80))
+            check("Thumbnail mode keeps the hover card for short titles", await wait { preview != nil })
+            switcher.stop()
+            switcher.thumbnails = false
+        }
         key(kVK_Tab)
         live.remove(at: 1)
         release()
@@ -356,11 +406,12 @@ final class TaskbarCheck: NSObject, NSApplicationDelegate {
     }
 
     private func keyEvent(
-        _ code: Int, _ characters: String, in panel: TaskbarPopup, modifiers: NSEvent.ModifierFlags = []
+        _ code: Int, _ characters: String, in panel: TaskbarPopup, modifiers: NSEvent.ModifierFlags = [],
+        type: NSEvent.EventType = .keyDown
     ) -> NSEvent {
         guard
             let event = NSEvent.keyEvent(
-                with: .keyDown, location: .zero, modifierFlags: modifiers,
+                with: type, location: .zero, modifierFlags: modifiers,
                 timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
                 context: nil, characters: characters, charactersIgnoringModifiers: characters,
                 isARepeat: false, keyCode: UInt16(code))
@@ -406,6 +457,18 @@ final class TaskbarCheck: NSObject, NSApplicationDelegate {
             })
         press(kVK_DownArrow, "\u{F701}", in: panel)
         check("Down arrow selects the new result", state.current == .application(item))
+        func flags(_ modifiers: NSEvent.ModifierFlags) {
+            panel.sendEvent(keyEvent(kVK_Command, "", in: panel, modifiers: modifiers, type: .flagsChanged))
+        }
+        flags([.command, .capsLock])
+        check("Command activates the Finder hint with Caps Lock on", state.commandHeld)
+        flags([.command, .shift])
+        check("Additional shortcut modifiers suppress the Finder hint", !state.commandHeld)
+        flags(.command)
+        flags([])
+        check(
+            "Releasing Command restores the default action",
+            !state.commandHeld && state.current == .application(item))
         press(kVK_Return, "\r", in: panel)
         check("Return submits the highlighted result", await wait { submitted == .application(item) })
         press(kVK_DownArrow, "\u{F701}", in: panel)

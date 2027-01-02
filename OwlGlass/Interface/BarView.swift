@@ -128,7 +128,7 @@ struct BarView: View {
         let showing = app.desktop.showingDesktop
         let label = showing ? "Restore Windows" : "Show Desktop"
         return Button {
-            bar.preview(nil)
+            bar.dismissPreview()
             app.dismissPopup()
             app.desktop.toggleDesktop()
         } label: {
@@ -254,7 +254,7 @@ struct BarView: View {
         .onHover { inside in
             guard let entry = pin.window, let index = bar.contents.pins.firstIndex(where: { $0.id == .pin(pin.id) })
             else { return }
-            bar.preview(inside ? entry : nil, x: bar.contents.pinX(index) + side / 2)
+            bar.preview(entry, x: bar.contents.pinX(index) + side / 2, hovering: inside)
         }
         .accessibilityAction(named: Text("Unpin")) { app.preferences.pinList.remove(pin.id) }
     }
@@ -302,6 +302,7 @@ struct BarView: View {
 
     private var clock: some View {
         let sizes = layout.density.clockFontSizes
+        let countdown = app.timer.countdown
         return Button {
             app.togglePopup(.dashboard, at: bar)
         } label: {
@@ -317,19 +318,50 @@ struct BarView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             }
+            .padding(.trailing, countdown == nil ? 0 : 10)
             .frame(width: layout.clockWidth, height: side)
             .modifier(Rollover())
         }
         .overlay(alignment: .topTrailing) {
-            if let active = app.timer.countdown {
-                Image(systemName: active.state == .finished ? "bell.fill" : "timer")
+            if let countdown {
+                TimerBadge(countdown: countdown)
                     .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(active.state == .finished ? Color.orange : .accentColor)
-                    .accessibilityLabel(active.state == .finished ? "Timer finished" : active.phase.title)
+                    .foregroundStyle(countdown.state == .finished ? Color.orange : .accentColor)
+                    .frame(width: 12, height: 12)
+                    .offset(x: 2, y: -1)
                     .allowsHitTesting(false)
             }
         }
         .help("Dashboard")
+    }
+}
+
+private struct TimerBadge: View {
+    let countdown: Countdown
+
+    var body: some View {
+        switch countdown.state {
+        case .running(let end):
+            // A 12-point ring needs only a few dozen steps, even for long timers.
+            let start = end.addingTimeInterval(-countdown.duration)
+            TimelineView(.periodic(from: start, by: max(1, countdown.duration / 90))) { context in
+                let fraction = countdown.remaining(at: context.date) / countdown.duration
+                ZStack {
+                    Circle().stroke(lineWidth: 1.5).opacity(0.22)
+                    Circle().trim(from: 0, to: fraction)
+                        .stroke(style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+                .padding(1)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(countdown.phase.title)
+                .accessibilityValue(Text("\(fraction, format: .percent.precision(.fractionLength(0))) remaining"))
+            }
+        case .paused:
+            Image(systemName: "pause.fill").accessibilityLabel("\(countdown.phase.title) paused")
+        case .finished:
+            Image(systemName: "bell.fill").accessibilityLabel("Timer finished")
+        }
     }
 }
 
@@ -393,7 +425,7 @@ private struct TaskButton: View {
                         )
                         .foregroundStyle(.primary.opacity(entry.subdued ? 0.6 : 1))
                         .lineLimit(1)
-                        .truncationMode(.tail)
+                        .truncationMode(!group.grouped && entry.hasFilenameTitle ? .middle : .tail)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if group.grouped && !compactCount {
@@ -437,11 +469,11 @@ private struct TaskButton: View {
         }
         .onHover { inside in
             hovered = inside
-            bar.preview(inside && !group.grouped ? entry : nil, x: centerX)
+            if !group.grouped { bar.preview(entry, x: centerX, hovering: inside) }
         }
         .modifier(
             FileHover {
-                bar.preview(nil)
+                bar.dismissPreview()
                 if group.grouped { bar.choosing = group.id } else { desktop.select(entry, toggle: false) }
             }
         )
@@ -561,7 +593,7 @@ private struct WindowChoices: View {
         .padding(9).frame(width: 302)
         .onAppear {
             bar.presenting = true
-            bar.preview(nil)
+            bar.dismissPreview()
         }
         .onDisappear { bar.presenting = false }
     }

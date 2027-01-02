@@ -7,6 +7,7 @@ import SwiftUI
 @MainActor
 final class HoverPreview {
     private var task: Task<Void, Never>?
+    private var target: Entry.ID?
     private let panel: GlassPanel
 
     init(joinsFullScreen: Bool = false) {
@@ -18,13 +19,31 @@ final class HoverPreview {
 
     func dismiss() {
         task?.cancel()
+        target = nil
         panel.orderOut(nil)
         panel.glass.contentView = nil
     }
 
+    func leave(_ id: Entry.ID) {
+        guard target == id else { return }
+        task?.cancel()
+        target = nil
+        guard panel.isVisible else { return }
+        // Keep the card across the small gaps between buttons. A new hover
+        // cancels this dismissal and reuses the visible panel.
+        task = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(120))
+            guard !Task.isCancelled else { return }
+            self?.dismiss()
+        }
+    }
+
     func show(_ entry: Entry, x: CGFloat, bar: BarController) {
+        task?.cancel()
+        target = entry.id
+        let delay: Duration = panel.isVisible ? .milliseconds(60) : .milliseconds(430)
         task = Task { [weak self, weak bar] in
-            try? await Task.sleep(for: .milliseconds(430))
+            try? await Task.sleep(for: delay)
             guard let self, let bar, !Task.isCancelled else { return }
             let position = { (size: CGSize) in bar.popupFrame(size: size, center: x) }
             present(entry, image: nil, appearance: bar.app.preferences.appearance, position: position)

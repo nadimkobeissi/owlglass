@@ -13,6 +13,7 @@ Pinned apps keep their order on the left. When you open a pinned app, its icon b
 | To | Do this |
 | --- | --- |
 | Switch or minimize | Click a window to bring it forward. Click the active window again to minimize it. Right-click for window controls. |
+| Preview windows | Hover over a window button until its card appears. Move along the bar to preview other windows without waiting again. |
 | Reorder | Drag a window or group left or right. Dragging a pinned app among the pins moves its windows together. Release outside the bar to cancel. |
 | Pin one window | Drag it onto the owl or choose **Pin Window** from the launcher’s **…** menu. Its window badge stays until you unpin it, close the window, or quit OwlGlass. |
 | Pin an app | Hold Option while dragging it into the pin area, drag a whole group there, or choose **Pin App** from a launcher result’s **…** menu. App pins persist across launches. |
@@ -26,7 +27,7 @@ Pinned apps keep their order on the left. When you open a pinned app, its icon b
 
 Press **⌘Tab** to return to the last window you used, even in the same app. Hold **⌘** to see windows in recent-use order on the display under the pointer. Tap **Tab** or use the arrow keys to move. **⇧Tab** goes back.
 
-Hover over a window to select it and see its title and status. Click, release **⌘** or press Return to switch. Escape cancels and leaves the original window in front.
+Hover over a window to select it and see its title and status below the icons. If the title doesn’t fit, a card shows more of it. Click, release **⌘** or press Return to switch. Escape cancels and leaves the original window in front.
 
 The switcher includes minimized and hidden windows, windows OwlGlass knows about on other Spaces, and running apps with no open windows. Turn on **Show window thumbnails** in **Settings → Windows** to see larger previews on hover. Windows without a thumbnail show their app icon.
 
@@ -59,7 +60,7 @@ For a known location, type a path such as `~/Downloads` or `/Applications` in Al
 
 ### Actions
 
-Right-click a result, click **…** or press **⌘K**. The available actions depend on the result.
+Right-click a result, click **…** or press **⌘K**. The available actions depend on the result. With a file, folder or app selected, hold **⌘** to see **Show in Finder** in the footer and press Return to reveal it.
 
 | Result | Available actions |
 | --- | --- |
@@ -91,7 +92,7 @@ Click the gear to open **Settings → Dashboard**. You can show or hide the cloc
 
 - **System activity** shows CPU usage and memory pressure while visible.
 - **Now Playing** follows the system player or controls Music or Spotify directly. Drag the slider to seek.
-- **Timers** accept minutes or durations like `1h 30m`, up to 24 hours. **Focus 25** offers a five-minute break after each session and 15 minutes after the fourth. Closing the dashboard keeps the timer running. Quitting OwlGlass clears it.
+- **Timers** accept minutes or durations like `1h 30m`, up to 24 hours. **Focus 25** offers a five-minute break after each session and 15 minutes after the fourth. A ring beside the clock shows the time remaining, even with the dashboard closed. It changes to a pause symbol when paused and a bell when the timer finishes. Quitting OwlGlass clears the timer.
 - **Reminders** lists incomplete items. Click a circle to complete one. Add to your default list from **Today** (includes overdue items), **Upcoming** (due tomorrow) or **All** (undated unless you enter a time).
 - **Calendar** switches between week and month when you click the month name. Select a day, then click an event for details or to open it in Calendar. Enter `Lunch 13:00` for a one-hour event in your default calendar, or just a title for an all-day event.
 

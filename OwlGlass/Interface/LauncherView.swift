@@ -29,6 +29,7 @@ final class LauncherState {
         set { request = LauncherQuery(newValue, scope: scope) }
     }
     var selection: SearchHit.ID?
+    var commandHeld = false
     private var matches: FileMatches?
     @ObservationIgnored private var cache: (index: LauncherIndex, rows: [Row])?
 
@@ -247,6 +248,7 @@ struct LauncherView: View {
                     Text("Navigate")
                 }
                 if let current {
+                    let reveal = state.commandHeld && current.location != nil
                     Menu {
                         LauncherActions(state: state, hit: current)
                     } label: {
@@ -256,8 +258,12 @@ struct LauncherView: View {
                     .menuIndicator(.hidden)
                     .fixedSize()
                     .padding(.leading, 7)
-                    Image(systemName: "return").padding(.leading, 7)
-                    Text(current.action)
+                    HStack(spacing: 2) {
+                        if reveal { Image(systemName: "command") }
+                        Image(systemName: "return")
+                    }
+                    .padding(.leading, 7)
+                    Text(reveal ? "Show in Finder" : current.action)
                 }
             }
             .foregroundStyle(.primary.opacity(0.65))

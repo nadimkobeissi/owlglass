@@ -96,6 +96,7 @@ final class TaskbarPopup: GlassPanel {
 
     func present() {
         alphaValue = 0
+        launcher?.commandHeld = commandOnly(NSEvent.modifierFlags)
         if kind == .dashboard { phase = .measuring }
         makeKeyAndOrderFront(nil)
         guard kind == .dashboard else {
@@ -237,6 +238,7 @@ final class TaskbarPopup: GlassPanel {
     // The field editor consumes arrow keys before SwiftUI's move commands.
     // Leave them alone while an input method is composing text.
     override func sendEvent(_ event: NSEvent) {
+        if event.type == .flagsChanged { launcher?.commandHeld = commandOnly(event.modifierFlags) }
         if event.type == .keyDown, launcherShortcut(event) { return }
         if event.type == .keyDown, let launcher,
             event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty,
@@ -273,8 +275,12 @@ final class TaskbarPopup: GlassPanel {
         if editor?.hasMarkedText() != true { launcher.escape(editor: editor) }
     }
 
+    private func commandOnly(_ flags: NSEvent.ModifierFlags) -> Bool {
+        flags.intersection([.command, .option, .control, .shift]) == .command
+    }
+
     private func launcherShortcut(_ event: NSEvent) -> Bool {
-        guard let launcher, event.modifierFlags.intersection([.command, .option, .control, .shift]) == .command,
+        guard let launcher, commandOnly(event.modifierFlags),
             (firstResponder as? NSTextView)?.hasMarkedText() != true, let hit = launcher.current
         else { return false }
         if event.charactersIgnoringModifiers == "k" {
@@ -402,12 +408,18 @@ final class BarController {
         if replaceContent { panel.host(BarView(bar: self)) }
     }
 
-    func preview(_ entry: Entry?, x: CGFloat = 0) {
+    func dismissPreview() {
         hover.dismiss()
-        if let entry, !presenting, drag == nil {
-            let current = app.desktop.entries.first { $0.id == entry.id } ?? entry
-            hover.show(current, x: layout.frame.minX + x, bar: self)
+    }
+
+    func preview(_ entry: Entry, x: CGFloat, hovering: Bool) {
+        guard hovering else {
+            hover.leave(entry.id)
+            return
         }
+        guard !presenting, drag == nil else { return }
+        let current = app.desktop.entries.first { $0.id == entry.id } ?? entry
+        hover.show(current, x: layout.frame.minX + x, bar: self)
     }
 
     func popupFrame(size: CGSize, center: CGFloat) -> CGRect {
