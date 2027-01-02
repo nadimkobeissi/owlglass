@@ -230,32 +230,34 @@ struct LauncherIndex: Equatable {
     var showingDesktop = false
 
     /// Scan standard application locations and their subfolders, skipping bundle contents.
-    @concurrent static func discover() async -> [ApplicationItem] { scan() }
-
-    // DirectoryEnumerator is synchronous, so iterate it off the main actor.
-    private static func scan() -> [ApplicationItem] {
-        let manager = FileManager.default
+    @concurrent static func discover() async -> [ApplicationItem] {
         let paths = [
             URL(filePath: "/Applications"), URL(filePath: "/System/Applications"),
-            manager.homeDirectoryForCurrentUser.appending(path: "Applications"),
+            FileManager.default.homeDirectoryForCurrentUser.appending(path: "Applications"),
         ]
+        let finder = URL(filePath: "/System/Library/CoreServices/Finder.app")
+        // macOS exposes Safari through a hidden symlink that the directory scan skips.
+        let safari = URL(filePath: "/Applications/Safari.app")
+        return scan(paths, including: [finder, safari])
+    }
+
+    // DirectoryEnumerator is synchronous, so iterate it off the main actor.
+    static func scan(_ paths: [URL], including apps: [URL] = []) -> [ApplicationItem] {
         var found: [ApplicationItem] = []
         var ids: Set<String> = []
         func add(_ url: URL) {
+            // Menu bar apps like Docker set LSUIElement and can still be opened by the user.
             guard let bundle = Bundle(url: url), let id = bundle.bundleIdentifier,
                 id != Bundle.main.bundleIdentifier,
                 bundle.object(forInfoDictionaryKey: "LSBackgroundOnly") as? Bool != true,
-                bundle.object(forInfoDictionaryKey: "LSUIElement") as? Bool != true,
                 ids.insert(id).inserted
             else { return }
             found.append(ApplicationItem(url: url))
         }
-        add(URL(filePath: "/System/Library/CoreServices/Finder.app"))
-        // macOS exposes Safari through a hidden symlink that the directory scan skips.
-        add(URL(filePath: "/Applications/Safari.app"))
+        for app in apps { add(app) }
         for path in paths {
             guard
-                let files = manager.enumerator(
+                let files = FileManager.default.enumerator(
                     at: path, includingPropertiesForKeys: [],
                     options: [.skipsHiddenFiles, .skipsPackageDescendants])
             else { continue }

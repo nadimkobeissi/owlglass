@@ -66,6 +66,28 @@ struct LauncherTests {
         }
     }
 
+    @Test func discoversMenuBarAppsButSkipsBackgroundOnlyApps() throws {
+        let files = FileManager.default
+        let root = files.temporaryDirectory.appending(path: UUID().uuidString)
+        try files.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? files.removeItem(at: root) }
+        for (name, flag) in [("Docker", "LSUIElement"), ("Helper", "LSBackgroundOnly")] {
+            let contents = root.appending(path: "\(name).app/Contents")
+            try files.createDirectory(at: contents, withIntermediateDirectories: true)
+            let info: [String: Any] = ["CFBundleIdentifier": "test.\(name)", "CFBundlePackageType": "APPL", flag: true]
+            let data = try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+            try data.write(to: contents.appending(path: "Info.plist"))
+        }
+
+        let apps = LauncherIndex.scan([root])
+        #expect(apps.map(\.name) == ["Docker"])
+        let docker = try #require(apps.first)
+        for scope in [LauncherScope.all, .apps] {
+            let index = LauncherIndex(query: .init("docker", scope: scope), entries: [], apps: apps, pins: [])
+            #expect(index.results() == [.application(docker)])
+        }
+    }
+
     @Test func literalNamesBeatAbbreviationsAndExactAppNamesWinTies() {
         let view = entry("View")
         let same = entry("Preview")
